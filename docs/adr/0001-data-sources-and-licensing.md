@@ -1,0 +1,32 @@
+# 1. Data sources and licensing
+
+Date: 2026-11-27. Status: accepted.
+
+## Context
+
+The public War API returns six fields per structure (`teamId`, `iconType`, `x`, `y`, `flags`,
+`viewDirection`). It has no stockpile contents, no player-built structures, no roads and no
+recipes. Everything else must come from other sources.
+
+## Decision
+
+| Data                       | Source                                   | Licence                             |
+| -------------------------- | ---------------------------------------- | ----------------------------------- |
+| Live structures, war state | War API via our server proxy             | README terms; respect cache headers |
+| Region art, map icons      | `clapfoot/warapi` `Images/`              | CC BY-NC 4.0                        |
+| Hex layout table           | `notbadjon/foxhole-hexes`                | MIT                                 |
+| Stockpile contents         | game clipboard export pasted by the user | user's own data                     |
+| Item catalog               | `xurxogr/foxhole-stockpiles`             | MIT                                 |
+| Recipes, vehicles          | foxhole.wiki.gg Cargo tables             | CC BY-NC-SA 4.0                     |
+| Road graph                 | LogiWaze `road_source.geojson`           | **none**                            |
+
+- The app is non-commercial and shows attribution in the UI and `public/ATTRIBUTION.txt`.
+- LogiWaze road data is used for private local use only. The downloaded source and the
+  generated graph are gitignored and never pushed or deployed publicly until its author
+  gives permission. Without the graph the planner falls back to straight-line legs.
+- The planner depends on our own graph format, so the road source can be replaced.
+
+## Consequences
+
+Ten regions added in Update 63 have no road data; legs there are flagged approximate.
+Recipes are a re-runnable snapshot and may lag the game.

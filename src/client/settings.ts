@@ -1,0 +1,71 @@
+import { useSyncExternalStore } from 'react'
+import { createLocalStore } from './store/local-store'
+import type { TeamId } from '#/shared/warapi-types'
+
+export type Faction = Exclude<TeamId, 'NONE'>
+export type GatherMethod = 'hammer' | 'sledgehammer' | 'harvester'
+
+export interface Settings {
+  /** Faction is chosen per war: players can switch sides between wars. */
+  factionByWar: Record<string, Faction>
+  gatherMethod: GatherMethod
+  /** Stockpiles newer than this are used freely by the planner. */
+  stockpileFreshHours: number
+  /** Stockpiles older than this are ignored by the planner. */
+  stockpileMaxHours: number
+  allowMpf: boolean
+  allowMines: boolean
+  safeRoutesOnly: boolean
+  /** Items and vehicles the user marked as not yet unlocked by tech. */
+  lockedTech: Array<string>
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  factionByWar: {},
+  gatherMethod: 'sledgehammer',
+  stockpileFreshHours: 6,
+  stockpileMaxHours: 24,
+  allowMpf: false,
+  allowMines: false,
+  safeRoutesOnly: true,
+  lockedTech: [],
+}
+
+const store = createLocalStore<Partial<Settings>>('foxmap:settings:v1', {})
+
+let snapshot: Settings = DEFAULT_SETTINGS
+let snapshotSource: unknown = null
+
+// Keep the same object identity until the stored value changes, as
+// useSyncExternalStore requires.
+function current(): Settings {
+  const raw = store.get()
+  if (raw !== snapshotSource) {
+    snapshotSource = raw
+    snapshot = { ...DEFAULT_SETTINGS, ...raw }
+  }
+  return snapshot
+}
+
+export const settingsStore = {
+  get: current,
+  patch: (p: Partial<Settings>) => store.set({ ...current(), ...p }),
+  setFaction: (warId: string, faction: Faction) =>
+    store.set({
+      ...current(),
+      factionByWar: { ...current().factionByWar, [warId]: faction },
+    }),
+  subscribe: store.subscribe,
+}
+
+export function useSettings(): Settings {
+  return useSyncExternalStore(store.subscribe, current, () => DEFAULT_SETTINGS)
+}
+
+export function factionFor(
+  settings: Settings,
+  warId: string | undefined,
+): Faction | null {
+  if (!warId) return null
+  return settings.factionByWar[warId] ?? null
+}

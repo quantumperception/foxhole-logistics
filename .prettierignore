@@ -1,0 +1,11 @@
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+# Generated data and captured fixtures
+src/shared/data
+tests/fixtures
+public/map
+src/routeTree.gen.ts
+.output
+.data-cache
+.asset-cache

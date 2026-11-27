@@ -1,0 +1,812 @@
+{
+  "MapIconMedical:NONE": {
+    "x": 2,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconMedical:COLONIALS": {
+    "x": 52,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconMedical:WARDENS": {
+    "x": 102,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconVehicle:NONE": {
+    "x": 152,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconVehicle:COLONIALS": {
+    "x": 202,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconVehicle:WARDENS": {
+    "x": 252,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconManufacturing:NONE": {
+    "x": 302,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconManufacturing:COLONIALS": {
+    "x": 352,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconManufacturing:WARDENS": {
+    "x": 402,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconShipyard:NONE": {
+    "x": 452,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconShipyard:COLONIALS": {
+    "x": 502,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconShipyard:WARDENS": {
+    "x": 552,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTechCenter:NONE": {
+    "x": 602,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTechCenter:COLONIALS": {
+    "x": 652,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTechCenter:WARDENS": {
+    "x": 702,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSalvage:NONE": {
+    "x": 752,
+    "y": 2,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSalvage:COLONIALS": {
+    "x": 2,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSalvage:WARDENS": {
+    "x": 52,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconComponents:NONE": {
+    "x": 102,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconComponents:COLONIALS": {
+    "x": 152,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconComponents:WARDENS": {
+    "x": 202,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFuel:NONE": {
+    "x": 252,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFuel:COLONIALS": {
+    "x": 302,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFuel:WARDENS": {
+    "x": 352,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSulfur:NONE": {
+    "x": 402,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSulfur:COLONIALS": {
+    "x": 452,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSulfur:WARDENS": {
+    "x": 502,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconKeep:NONE": {
+    "x": 552,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconKeep:COLONIALS": {
+    "x": 602,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconKeep:WARDENS": {
+    "x": 652,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconObservationTower:NONE": {
+    "x": 702,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconObservationTower:COLONIALS": {
+    "x": 752,
+    "y": 52,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconObservationTower:WARDENS": {
+    "x": 2,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFort:NONE": {
+    "x": 52,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFort:COLONIALS": {
+    "x": 102,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFort:WARDENS": {
+    "x": 152,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTroopShip:NONE": {
+    "x": 202,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTroopShip:COLONIALS": {
+    "x": 252,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTroopShip:WARDENS": {
+    "x": 302,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSulfurMine:NONE": {
+    "x": 352,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSulfurMine:COLONIALS": {
+    "x": 402,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSulfurMine:WARDENS": {
+    "x": 452,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconStorageFacility:NONE": {
+    "x": 502,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconStorageFacility:COLONIALS": {
+    "x": 552,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconStorageFacility:WARDENS": {
+    "x": 602,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFactory:NONE": {
+    "x": 652,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFactory:COLONIALS": {
+    "x": 702,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFactory:WARDENS": {
+    "x": 752,
+    "y": 102,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSafehouse:NONE": {
+    "x": 2,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSafehouse:COLONIALS": {
+    "x": 52,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSafehouse:WARDENS": {
+    "x": 102,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketSite:NONE": {
+    "x": 152,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketSite:COLONIALS": {
+    "x": 202,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketSite:WARDENS": {
+    "x": 252,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSalvageMine:NONE": {
+    "x": 302,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSalvageMine:COLONIALS": {
+    "x": 352,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSalvageMine:WARDENS": {
+    "x": 402,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconConstructionYard:NONE": {
+    "x": 452,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconConstructionYard:COLONIALS": {
+    "x": 502,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconConstructionYard:WARDENS": {
+    "x": 552,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconComponentMine:NONE": {
+    "x": 602,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconComponentMine:COLONIALS": {
+    "x": 652,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconComponentMine:WARDENS": {
+    "x": 702,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRelicBase:NONE": {
+    "x": 752,
+    "y": 152,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRelicBase:COLONIALS": {
+    "x": 2,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRelicBase:WARDENS": {
+    "x": 52,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconMassProductionFactory:NONE": {
+    "x": 102,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconMassProductionFactory:COLONIALS": {
+    "x": 152,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconMassProductionFactory:WARDENS": {
+    "x": 202,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSeaport:NONE": {
+    "x": 252,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSeaport:COLONIALS": {
+    "x": 302,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSeaport:WARDENS": {
+    "x": 352,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconCoastalGun:NONE": {
+    "x": 402,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconCoastalGun:COLONIALS": {
+    "x": 452,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconCoastalGun:WARDENS": {
+    "x": 502,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSoulFactory:NONE": {
+    "x": 552,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSoulFactory:COLONIALS": {
+    "x": 602,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconSoulFactory:WARDENS": {
+    "x": 652,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTownBaseTier1:NONE": {
+    "x": 702,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTownBaseTier1:COLONIALS": {
+    "x": 752,
+    "y": 202,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTownBaseTier1:WARDENS": {
+    "x": 2,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTownBaseTier2:NONE": {
+    "x": 52,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTownBaseTier2:COLONIALS": {
+    "x": 102,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTownBaseTier2:WARDENS": {
+    "x": 152,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTownBaseTier3:NONE": {
+    "x": 202,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTownBaseTier3:COLONIALS": {
+    "x": 252,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconTownBaseTier3:WARDENS": {
+    "x": 302,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconStormCannon:NONE": {
+    "x": 352,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconStormCannon:COLONIALS": {
+    "x": 402,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconStormCannon:WARDENS": {
+    "x": 452,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconIntelCenter:NONE": {
+    "x": 502,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconIntelCenter:COLONIALS": {
+    "x": 552,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconIntelCenter:WARDENS": {
+    "x": 602,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconCoal:NONE": {
+    "x": 652,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconCoal:COLONIALS": {
+    "x": 702,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconCoal:WARDENS": {
+    "x": 752,
+    "y": 252,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconOilWell:NONE": {
+    "x": 2,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconOilWell:COLONIALS": {
+    "x": 52,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconOilWell:WARDENS": {
+    "x": 102,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketTarget:NONE": {
+    "x": 152,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketTarget:COLONIALS": {
+    "x": 202,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketTarget:WARDENS": {
+    "x": 252,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketGroundZero:NONE": {
+    "x": 302,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketGroundZero:COLONIALS": {
+    "x": 352,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketGroundZero:WARDENS": {
+    "x": 402,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketSiteWithRocket:NONE": {
+    "x": 452,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketSiteWithRocket:COLONIALS": {
+    "x": 502,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconRocketSiteWithRocket:WARDENS": {
+    "x": 552,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFacilityMineOilRig:NONE": {
+    "x": 602,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFacilityMineOilRig:COLONIALS": {
+    "x": 652,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconFacilityMineOilRig:WARDENS": {
+    "x": 702,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconWeatherStation:NONE": {
+    "x": 752,
+    "y": 302,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconWeatherStation:COLONIALS": {
+    "x": 2,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconWeatherStation:WARDENS": {
+    "x": 52,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconMortarHouse:NONE": {
+    "x": 102,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconMortarHouse:COLONIALS": {
+    "x": 152,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconMortarHouse:WARDENS": {
+    "x": 202,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftDepot:NONE": {
+    "x": 252,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftDepot:COLONIALS": {
+    "x": 302,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftDepot:WARDENS": {
+    "x": 352,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftFactory:NONE": {
+    "x": 402,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftFactory:COLONIALS": {
+    "x": 452,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftFactory:WARDENS": {
+    "x": 502,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftRadar:NONE": {
+    "x": 552,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftRadar:COLONIALS": {
+    "x": 602,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftRadar:WARDENS": {
+    "x": 652,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftRunwayT1:NONE": {
+    "x": 702,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftRunwayT1:COLONIALS": {
+    "x": 752,
+    "y": 352,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftRunwayT1:WARDENS": {
+    "x": 2,
+    "y": 402,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftRunwayT2:NONE": {
+    "x": 52,
+    "y": 402,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftRunwayT2:COLONIALS": {
+    "x": 102,
+    "y": 402,
+    "width": 48,
+    "height": 48
+  },
+  "MapIconAircraftRunwayT2:WARDENS": {
+    "x": 152,
+    "y": 402,
+    "width": 48,
+    "height": 48
+  },
+  "Unknown:NONE": {
+    "x": 202,
+    "y": 402,
+    "width": 48,
+    "height": 48
+  },
+  "Unknown:COLONIALS": {
+    "x": 252,
+    "y": 402,
+    "width": 48,
+    "height": 48
+  },
+  "Unknown:WARDENS": {
+    "x": 302,
+    "y": 402,
+    "width": 48,
+    "height": 48
+  }
+}

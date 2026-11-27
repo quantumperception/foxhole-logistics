@@ -1,0 +1,756 @@
+// Places a run's tasks at sites, orders them, and builds the timeline.
+//
+// 1. Candidates: for every task, the usable sites of its kind (friendly, reachable).
+// 2. Baseline: exact search over visiting order and site choice that respects task
+//    dependencies and minimises travel time (timers are the same wherever they run).
+// 3. Interleaving: productions become "start" + "collect" visits; a collect is moved
+//    later whenever doing other work during the timer lowers total active time.
+
+import { Router, travelSeconds } from './router'
+import { hasCapability } from './site-kinds'
+import { HANDLING_SEC } from './timing'
+import type { TeamId } from '../warapi-types'
+import type { Faction, Requirements, Task } from './requirements'
+import type { RoadGraph, SpeedProfile } from './road-graph'
+
+export interface PlanSite {
+  id: string
+  label: string
+  wx: number
+  wy: number
+  /** War API iconType; null for pinned sites. */
+  iconType: number | null
+  team: TeamId
+  /** Pinned sites only: what the site can do. */
+  capabilities: Array<string>
+}
+
+export interface Transport {
+  name: string
+  speed: SpeedProfile
+  slots: number
+}
+
+export interface PlanRunInput {
+  graph: RoadGraph | null
+  /** Vertices the run may not enter (enemy ground, blocked points). */
+  blocked?: (v: number) => boolean
+  sites: ReadonlyArray<PlanSite>
+  destinationId: string
+  start: { wx: number; wy: number } | null
+  requirements: Requirements
+  faction: Faction
+  transport: Transport
+  /** For vehicle runs: speed of the delivered vehicle once it exists. */
+  drivenSpeed: SpeedProfile | null
+  candidatesPerTask?: number
+}
+
+export type StepAction =
+  'gather' | 'produce' | 'start' | 'collect' | 'pickup' | 'deliver'
+
+export interface PlanStep {
+  taskId: string
+  action: StepAction
+  title: string
+  detail: string
+  siteId: string | null
+  siteLabel: string
+  wx: number | null
+  wy: number | null
+  /** Active-clock time of arrival. */
+  arriveSec: number
+  /** Time spent working here (gathering, loading). */
+  workSec: number
+  /** Time spent waiting on a timer here; for a phase break this is not active time. */
+  waitSec: number
+  phase: number
+  phaseBreak: boolean
+  estimate: boolean
+  /** What this step yields, for re-planning a run that is partly done. */
+  item: string
+  units: number
+  dependsOn: Array<string>
+}
+
+export interface PlanLeg {
+  /** Index of the step this leg arrives at. */
+  toStep: number
+  path: Array<[number, number]>
+  metres: number
+  travelSec: number
+  approximate: boolean
+  /** Trips needed to move the cargo carried on this leg. */
+  loads: number
+}
+
+export interface PlanTotals {
+  activeSec: number
+  elapsedSec: number
+  travelSec: number
+  workSec: number
+  waitSec: number
+  metres: number
+  phases: number
+}
+
+export interface LogiPlan {
+  /** False when no route exists at all. */
+  ok: boolean
+  /** False when some task could not be placed (missing facility, locked tech). */
+  complete: boolean
+  /** Some site this run needs cannot be reached by road from the destination. */
+  noLandRoute: boolean
+  steps: Array<PlanStep>
+  legs: Array<PlanLeg>
+  totals: PlanTotals
+  /** Active time of the plan before interleaving, for comparison. */
+  sequentialActiveSec: number
+  warnings: Array<string>
+  missing: Array<string>
+}
+
+const START_ID = '__start'
+const MAX_EXACT_TASKS = 13
+
+const isResourceType = (t: number) =>
+  [20, 21, 22, 23, 32, 38, 40, 61, 62, 75].includes(t)
+
+function eligibleSites(task: Task, input: PlanRunInput): Array<PlanSite> {
+  if (task.fixedSiteId) {
+    return input.sites.filter((s) => s.id === task.fixedSiteId)
+  }
+  const kind = task.site
+  if (kind.type === 'world') {
+    return input.sites.filter(
+      (s) =>
+        s.iconType !== null &&
+        kind.iconTypes.includes(s.iconType) &&
+        // Production must be ours; resource fields are neutral ground.
+        (s.team === input.faction ||
+          (s.team === 'NONE' && isResourceType(s.iconType))),
+    )
+  }
+  return input.sites.filter(
+    (s) =>
+      s.iconType === null && hasCapability(s.capabilities, kind.capability),
+  )
+}
+
+const dist2 = (a: { wx: number; wy: number }, b: { wx: number; wy: number }) =>
+  (a.wx - b.wx) ** 2 + (a.wy - b.wy) ** 2
+
+function nearestOf(
+  sites: ReadonlyArray<PlanSite>,
+  to: { wx: number; wy: number },
+  k: number,
+): Array<PlanSite> {
+  return [...sites].sort((a, b) => dist2(a, to) - dist2(b, to)).slice(0, k)
+}
+
+const fmtQty = (n: number) => n.toLocaleString('en-US')
+
+function describe(task: Task): { title: string; detail: string } {
+  const amount =
+    task.unit === 'vehicles'
+      ? task.qty === 1
+        ? task.item
+        : `${fmtQty(task.qty)} × ${task.item}`
+      : task.unit === 'crates'
+        ? `${fmtQty(task.qty)} crate${task.qty === 1 ? '' : 's'} of ${task.item}`
+        : `${fmtQty(task.qty)} ${task.item}`
+  const bring = task.inputs.map((i) => `${fmtQty(i.qty)} ${i.item}`).join(', ')
+  switch (task.kind) {
+    case 'gather':
+      return { title: `Gather ${amount}`, detail: '' }
+    case 'pickup':
+      return { title: `Pick up ${amount}`, detail: '' }
+    case 'deliver':
+      return {
+        title:
+          task.unit === 'vehicles'
+            ? `Deliver ${task.item}`
+            : `Deliver ${task.inputs
+                .map(
+                  (i) =>
+                    `${fmtQty(i.qty)} crate${i.qty === 1 ? '' : 's'} of ${i.item}`,
+                )
+                .join(', ')}`,
+        detail: '',
+      }
+    case 'produce':
+      return {
+        title: `${task.unit === 'vehicles' ? 'Build' : 'Make'} ${amount}`,
+        detail: bring ? `Uses ${bring}` : '',
+      }
+  }
+}
+
+interface Event {
+  task: number
+  type: 'gather' | 'pickup' | 'submit' | 'collect'
+}
+
+export function planRun(input: PlanRunInput): LogiPlan {
+  const { requirements, transport } = input
+  const warnings = [...requirements.warnings]
+  const missing = [...requirements.missing]
+  const destination = input.sites.find((s) => s.id === input.destinationId)
+  const empty: LogiPlan = {
+    ok: false,
+    complete: false,
+    noLandRoute: false,
+    steps: [],
+    legs: [],
+    totals: {
+      activeSec: 0,
+      elapsedSec: 0,
+      travelSec: 0,
+      workSec: 0,
+      waitSec: 0,
+      metres: 0,
+      phases: 1,
+    },
+    sequentialActiveSec: 0,
+    warnings,
+    missing,
+  }
+  if (!destination) {
+    missing.push('The destination no longer exists on the map.')
+    return empty
+  }
+
+  const router = new Router(input.graph, input.blocked)
+  router.add(destination.id, destination.wx, destination.wy)
+  if (input.start) router.add(START_ID, input.start.wx, input.start.wy, true)
+
+  const deliver = requirements.tasks.find(
+    (t) => t.id === requirements.deliverId,
+  )!
+  const work = requirements.tasks.filter((t) => t.kind !== 'deliver')
+  const K = input.candidatesPerTask ?? (work.length > 10 ? 4 : 6)
+
+  // --- 1. Candidates -------------------------------------------------------
+  const placed: Array<Task> = []
+  const candidates: Array<Array<PlanSite>> = []
+  const unplaced: Array<Task> = []
+  let noLandRoute = false
+  const candidateById = new Map<string, Array<PlanSite>>()
+  for (const task of work) {
+    const eligible = eligibleSites(task, input)
+    // Near the destination, plus near wherever each input is likely to come from, so a
+    // refinery next to the chosen field is considered even if it is far from the drop.
+    const picked = new Map<string, PlanSite>()
+    for (const s of nearestOf(eligible, destination, K)) picked.set(s.id, s)
+    for (const depId of task.dependsOn) {
+      for (const depSite of candidateById.get(depId) ?? []) {
+        const near = nearestOf(eligible, depSite, 1)[0] as PlanSite | undefined
+        if (near) picked.set(near.id, near)
+      }
+    }
+    if (input.start) {
+      const near = nearestOf(eligible, input.start, 1)[0] as
+        PlanSite | undefined
+      if (near) picked.set(near.id, near)
+    }
+    let list = [...picked.values()]
+    for (const s of list) router.add(s.id, s.wx, s.wy)
+    // Drop sites with no land route to the destination.
+    list = list.filter((s) =>
+      Number.isFinite(router.cost(s.id, destination.id).roadCost),
+    )
+    list = nearestOf(list, destination, Math.max(K, 8))
+    if (list.length === 0) {
+      unplaced.push(task)
+      if (eligible.length === 0) {
+        if (task.site.type === 'world') {
+          missing.push(
+            `No friendly ${task.site.label} is on the map for ${task.item}.`,
+          )
+        } else if (!missing.some((m) => m.includes(task.item))) {
+          missing.push(`${task.item} needs a ${task.site.label}: pin a site.`)
+        }
+      } else {
+        noLandRoute = true
+        missing.push(
+          `No land route from any ${task.site.label} to the destination.`,
+        )
+      }
+      continue
+    }
+    placed.push(task)
+    candidates.push(list)
+    candidateById.set(task.id, list)
+  }
+
+  const n = placed.length
+  const indexOf = new Map(placed.map((t, i) => [t.id, i]))
+  const depMask = placed.map((t) =>
+    t.dependsOn.reduce((m, id) => {
+      const i = indexOf.get(id)
+      return i === undefined ? m : m | (1 << i)
+    }, 0),
+  )
+  // Which tasks consume task i's output (bit n = the final delivery).
+  const consumerMask = placed.map((t) => {
+    let m = deliver.dependsOn.includes(t.id) ? 1 << n : 0
+    placed.forEach((c, j) => {
+      if (c.dependsOn.includes(t.id)) m |= 1 << j
+    })
+    return m
+  })
+
+  /** Inventory slots being hauled once the tasks in `mask` are done. */
+  const carried = (mask: number): number => {
+    let slots = 0
+    for (let i = 0; i < n; i++) {
+      if (!(mask & (1 << i))) continue
+      if (consumerMask[i] & ~mask) slots += placed[i].cargoSlots
+    }
+    return slots
+  }
+  // Both depend only on which tasks are done, and the search asks millions of times.
+  const loadsCache = new Uint16Array(1 << Math.min(n, 20))
+  const loadsFor = (mask: number) => {
+    if (loadsCache[mask] === 0) {
+      loadsCache[mask] = Math.max(
+        1,
+        Math.ceil(carried(mask) / Math.max(1, transport.slots)),
+      )
+    }
+    return loadsCache[mask]
+  }
+  const vehicleMask = placed.reduce(
+    (m, t, i) => (t.unit === 'vehicles' ? m | (1 << i) : m),
+    0,
+  )
+  const drivenIsSlower =
+    input.drivenSpeed !== null && input.drivenSpeed.road < transport.speed.road
+  const speedFor = (mask: number): SpeedProfile =>
+    drivenIsSlower && mask & vehicleMask ? input.drivenSpeed! : transport.speed
+  /** Travel seconds between two points given what has been done so far. */
+  const legSeconds = (from: string, to: string, mask: number): number => {
+    if (from === to) return 0
+    const t = travelSeconds(router.cost(from, to), speedFor(mask))
+    return t * (2 * loadsFor(mask) - 1)
+  }
+
+  // --- 2. Baseline order and sites ----------------------------------------
+  const order: Array<number> = []
+  const chosen: Array<number> = new Array<number>(n).fill(0)
+
+  if (n > 0 && n <= MAX_EXACT_TASKS) {
+    const maxK = Math.max(...candidates.map((c) => c.length))
+    const states = (1 << n) * n * maxK
+    const best = new Float64Array(states).fill(Infinity)
+    const parent = new Int32Array(states).fill(-1)
+    const idx = (mask: number, i: number, c: number) =>
+      (mask * n + i) * maxK + c
+    for (let i = 0; i < n; i++) {
+      if (depMask[i] !== 0) continue
+      candidates[i].forEach((site, c) => {
+        best[idx(1 << i, i, c)] = input.start
+          ? legSeconds(START_ID, site.id, 0)
+          : 0
+      })
+    }
+    const full = (1 << n) - 1
+    for (let mask = 1; mask <= full; mask++) {
+      for (let i = 0; i < n; i++) {
+        if (!(mask & (1 << i))) continue
+        for (let c = 0; c < candidates[i].length; c++) {
+          const here = best[idx(mask, i, c)]
+          if (!Number.isFinite(here)) continue
+          const from = candidates[i][c].id
+          for (let j = 0; j < n; j++) {
+            if (mask & (1 << j)) continue
+            if ((depMask[j] & mask) !== depMask[j]) continue
+            const nextMask = mask | (1 << j)
+            for (let c2 = 0; c2 < candidates[j].length; c2++) {
+              const t = here + legSeconds(from, candidates[j][c2].id, mask)
+              const k = idx(nextMask, j, c2)
+              if (t < best[k]) {
+                best[k] = t
+                parent[k] = idx(mask, i, c)
+              }
+            }
+          }
+        }
+      }
+    }
+    let end = -1
+    let endCost = Infinity
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < candidates[i].length; c++) {
+        const here = best[idx(full, i, c)]
+        if (!Number.isFinite(here)) continue
+        const t = here + legSeconds(candidates[i][c].id, destination.id, full)
+        if (t < endCost) {
+          endCost = t
+          end = idx(full, i, c)
+        }
+      }
+    }
+    if (end === -1) {
+      missing.push('No land route connects the sites this run needs.')
+      return { ...empty, missing, noLandRoute: true }
+    }
+    for (let k = end; k !== -1; k = parent[k]) {
+      const c = k % maxK
+      const i = Math.floor(k / maxK) % n
+      order.push(i)
+      chosen[i] = c
+    }
+    order.reverse()
+  } else if (n > 0) {
+    // Too many tasks for the exact search: nearest available task first.
+    warnings.push(
+      'This run has many steps, so the route is a good one rather than the best possible.',
+    )
+    let mask = 0
+    let at: string | null = input.start ? START_ID : null
+    while (order.length < n) {
+      let pick = -1
+      let pickC = 0
+      let pickT = Infinity
+      for (let j = 0; j < n; j++) {
+        if (mask & (1 << j)) continue
+        if ((depMask[j] & mask) !== depMask[j]) continue
+        for (let c = 0; c < candidates[j].length; c++) {
+          const t = at ? legSeconds(at, candidates[j][c].id, mask) : 0
+          if (t < pickT) {
+            pickT = t
+            pick = j
+            pickC = c
+          }
+        }
+      }
+      if (pick === -1) break
+      order.push(pick)
+      chosen[pick] = pickC
+      mask |= 1 << pick
+      at = candidates[pick][pickC].id
+    }
+  }
+
+  const siteOf = (i: number) => candidates[i][chosen[i]]
+
+  // --- 3. Timeline, with interleaving --------------------------------------
+  const baseline: Array<Event> = order.flatMap((i): Array<Event> => {
+    const t = placed[i]
+    if (t.kind === 'gather') return [{ task: i, type: 'gather' }]
+    if (t.kind === 'pickup') return [{ task: i, type: 'pickup' }]
+    return [
+      { task: i, type: 'submit' },
+      { task: i, type: 'collect' },
+    ]
+  })
+
+  interface Sim {
+    activeSec: number
+    elapsedSec: number
+    travelSec: number
+    workSec: number
+    waitSec: number
+    rows: Array<{
+      event: Event
+      arriveSec: number
+      workSec: number
+      waitSec: number
+      travelSec: number
+      loads: number
+      phase: number
+      phaseBreak: boolean
+      from: string | null
+    }>
+    final: {
+      travelSec: number
+      loads: number
+      from: string | null
+      phase: number
+    }
+  }
+
+  const simulate = (events: ReadonlyArray<Event>): Sim => {
+    let active = 0
+    let elapsed = 0
+    let travelTotal = 0
+    let workTotal = 0
+    let waitTotal = 0
+    let mask = 0
+    let phase = 1
+    let at: string | null = input.start ? START_ID : null
+    const ready = new Map<number, number>()
+    const rows: Sim['rows'] = []
+    for (const event of events) {
+      const task = placed[event.task]
+      const site = siteOf(event.task)
+      const travel = at ? legSeconds(at, site.id, mask) : 0
+      const loads = at && at !== site.id ? loadsFor(mask) : 1
+      active += travel
+      elapsed += travel
+      travelTotal += travel
+      const arrive = active
+      let workSec = 0
+      let wait = 0
+      let phaseBreak = false
+      if (event.type === 'gather') {
+        workSec = task.durationSec
+        mask |= 1 << event.task
+      } else if (event.type === 'pickup') {
+        workSec = HANDLING_SEC
+        mask |= 1 << event.task
+      } else if (event.type === 'submit') {
+        workSec = HANDLING_SEC
+        ready.set(event.task, elapsed + workSec + task.durationSec)
+      } else {
+        wait = Math.max(0, (ready.get(event.task) ?? 0) - elapsed)
+        if (task.splitsPhase && wait > 0) {
+          // Order now, come back later: the wait is not active time.
+          phaseBreak = true
+          elapsed += wait
+          phase += 1
+        } else {
+          active += wait
+          elapsed += wait
+        }
+        waitTotal += wait
+        mask |= 1 << event.task
+      }
+      active += workSec
+      elapsed += workSec
+      workTotal += workSec
+      rows.push({
+        event,
+        arriveSec: arrive,
+        workSec,
+        waitSec: wait,
+        travelSec: travel,
+        loads,
+        phase: phaseBreak ? phase - 1 : phase,
+        phaseBreak,
+        from: at,
+      })
+      at = site.id
+    }
+    const finalTravel = at ? legSeconds(at, destination.id, mask) : 0
+    active += finalTravel
+    elapsed += finalTravel
+    travelTotal += finalTravel
+    return {
+      activeSec: active,
+      elapsedSec: elapsed,
+      travelSec: travelTotal,
+      workSec: workTotal,
+      waitSec: waitTotal,
+      rows,
+      final: {
+        travelSec: finalTravel,
+        loads: at && at !== destination.id ? loadsFor(mask) : 1,
+        from: at,
+        phase,
+      },
+    }
+  }
+
+  const sequential = simulate(baseline)
+  let events = baseline
+  let current = sequential
+  // Move one "collect" later at a time while that lowers active time.
+  for (let round = 0; round < 24; round++) {
+    let improved: { events: Array<Event>; sim: Sim } | null = null
+    for (let ci = 0; ci < events.length; ci++) {
+      if (events[ci].type !== 'collect') continue
+      const p = events[ci].task
+      const without = events.filter((_, k) => k !== ci)
+      for (let pos = ci + 1; pos <= without.length; pos++) {
+        // Anything that needs p's output must stay after the collect.
+        const moved = without[pos - 1]
+        if (depMask[moved.task] & (1 << p)) break
+        const trial = [
+          ...without.slice(0, pos),
+          events[ci],
+          ...without.slice(pos),
+        ]
+        const sim = simulate(trial)
+        if (
+          sim.activeSec <
+          (improved?.sim.activeSec ?? current.activeSec) - 1
+        ) {
+          improved = { events: trial, sim }
+        }
+      }
+    }
+    if (!improved) break
+    events = improved.events
+    current = improved.sim
+  }
+
+  // --- 4. Steps and legs ---------------------------------------------------
+  const steps: Array<PlanStep> = []
+  const legs: Array<PlanLeg> = []
+  let metres = 0
+  const addLeg = (
+    from: string | null,
+    to: string,
+    travelSec: number,
+    loads: number,
+  ) => {
+    if (!from || from === to) return
+    const path = router.path(from, to)
+    metres += path.metres * (2 * loads - 1)
+    legs.push({
+      toStep: steps.length,
+      path: path.points,
+      metres: path.metres,
+      travelSec,
+      approximate: router.cost(from, to).approximate,
+      loads,
+    })
+  }
+
+  for (let r = 0; r < current.rows.length; r++) {
+    const row = current.rows[r]
+    const task = placed[row.event.task]
+    const site = siteOf(row.event.task)
+    const text = describe(task)
+    const next = current.rows[r + 1] as Sim['rows'][number] | undefined
+    const merged =
+      row.event.type === 'submit' &&
+      next !== undefined &&
+      next.event.type === 'collect' &&
+      next.event.task === row.event.task
+    addLeg(row.from, site.id, row.travelSec, row.loads)
+    const common = {
+      taskId: task.id,
+      siteId: site.id,
+      siteLabel: site.label,
+      wx: site.wx,
+      wy: site.wy,
+      arriveSec: row.arriveSec,
+      estimate: task.estimate,
+      item: task.item,
+      units: task.units,
+      dependsOn: task.dependsOn,
+    }
+    if (merged) {
+      steps.push({
+        ...common,
+        action: 'produce',
+        title: text.title,
+        detail: text.detail,
+        workSec: row.workSec,
+        waitSec: next.waitSec,
+        phase: next.phase,
+        phaseBreak: next.phaseBreak,
+      })
+      r++
+      continue
+    }
+    const action: StepAction =
+      row.event.type === 'submit'
+        ? 'start'
+        : row.event.type === 'collect'
+          ? 'collect'
+          : row.event.type
+    steps.push({
+      ...common,
+      action,
+      title:
+        action === 'start'
+          ? `Start: ${text.title.toLowerCase()}`
+          : action === 'collect'
+            ? `Collect ${task.item}`
+            : text.title,
+      detail: action === 'collect' ? '' : text.detail,
+      workSec: row.workSec,
+      waitSec: row.waitSec,
+      phase: row.phase,
+      phaseBreak: row.phaseBreak,
+    })
+  }
+
+  for (const task of unplaced) {
+    const text = describe(task)
+    steps.push({
+      taskId: task.id,
+      action: task.kind === 'produce' ? 'produce' : task.kind,
+      title: text.title,
+      detail: `Not on the route: no ${task.site.label} available.`,
+      siteId: null,
+      siteLabel: task.site.label,
+      wx: null,
+      wy: null,
+      arriveSec: 0,
+      workSec: 0,
+      waitSec: 0,
+      phase: current.final.phase,
+      phaseBreak: false,
+      estimate: task.estimate,
+      item: task.item,
+      units: task.units,
+      dependsOn: task.dependsOn,
+    })
+  }
+
+  addLeg(
+    current.final.from,
+    destination.id,
+    current.final.travelSec,
+    current.final.loads,
+  )
+  const deliverText = describe(deliver)
+  steps.push({
+    taskId: deliver.id,
+    action: 'deliver',
+    title: deliverText.title,
+    detail: '',
+    siteId: destination.id,
+    siteLabel: destination.label,
+    wx: destination.wx,
+    wy: destination.wy,
+    arriveSec: current.activeSec,
+    workSec: 0,
+    waitSec: 0,
+    phase: current.final.phase,
+    phaseBreak: false,
+    estimate: false,
+    item: deliver.item,
+    units: 0,
+    dependsOn: deliver.dependsOn,
+  })
+
+  if (legs.some((l) => l.approximate)) {
+    warnings.push(
+      'Some legs are straight-line estimates because there is no road data there.',
+    )
+  }
+  if (legs.some((l) => l.loads > 1)) {
+    warnings.push(
+      `Some legs carry more than one ${transport.name} load and are driven several times.`,
+    )
+  }
+  if (placed.some((t) => t.kind === 'produce')) {
+    warnings.push('Production queues are assumed to be empty.')
+  }
+
+  return {
+    ok: true,
+    complete: missing.length === 0 && unplaced.length === 0,
+    noLandRoute,
+    steps,
+    legs,
+    totals: {
+      activeSec: current.activeSec,
+      elapsedSec: current.elapsedSec,
+      travelSec: current.travelSec,
+      workSec: current.workSec,
+      waitSec: current.waitSec,
+      metres,
+      phases: current.final.phase,
+    },
+    sequentialActiveSec: sequential.activeSec,
+    warnings,
+    missing,
+  }
+}

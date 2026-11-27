@@ -1,0 +1,3336 @@
+[
+  {
+    "code": "AAAmmo",
+    "name": "950-70b Anti-Aircraft Shell",
+    "category": "HeavyAmmo",
+    "locales": {
+      "de": "950-70b Luftabwehrgranate",
+      "fr": "Obus Antiaérien 950-70b",
+      "pt": "950-70b Projétil Antiaéreo",
+      "ru": "950-70b Зенитный снаряд",
+      "zh": "950-70b防空炮弹"
+    }
+  },
+  {
+    "code": "AircraftAmmo",
+    "name": "20mm",
+    "category": "HeavyAmmo",
+    "locales": { "fr": "20 mm", "pt": "20 mm", "ru": "20мм" }
+  },
+  {
+    "code": "AircraftBomberC",
+    "name": "V-1 Tzykalia",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftBomberW",
+    "name": "Tulka P4 Welkinrive",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftDiveC",
+    "name": "Mergo-4 “Myrmidon”",
+    "category": null,
+    "locales": { "de": "Mergo-4 \"Myrmidon\"" }
+  },
+  {
+    "code": "AircraftFighter2C",
+    "name": "Daimon aK-5 “Harpy”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftFighterC",
+    "name": "Toxot-902 “Blind Silver”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftFighterW",
+    "name": "Luminary Mk. II Harbinger",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftParatrooperC",
+    "name": "V-5b Pegasus",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftParatrooperW",
+    "name": "Rinnspeir Mk. I Zealot",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftPartLargeEngineC",
+    "name": "Colonial Aircraft Engine (Large)",
+    "category": "Parts",
+    "locales": {
+      "de": "Colonial Flugzeugmotor (Groß)",
+      "fr": "Moteur d'Avion Colonial (Grand)",
+      "pt": "Motor de Aeronave Colonial (Grande)",
+      "ru": "Колониальный авиадвигатель (Большой)",
+      "zh": "Colonial飞行器引擎 (大型)"
+    }
+  },
+  {
+    "code": "AircraftPartLargeEngineW",
+    "name": "Warden Aircraft Engine (Large)",
+    "category": "Parts",
+    "locales": {
+      "fr": "Moteur d'Avion Warden (Grand)",
+      "pt": "Motor de Aeronave Warden (Grande)",
+      "ru": "Варденский авиадвигатель (Большой)",
+      "zh": "Warden飞行器引擎 (大型)"
+    }
+  },
+  {
+    "code": "AircraftPartLargeEngineWreckedC",
+    "name": "Damaged Colonial Aircraft Engine (Large)",
+    "category": "Parts",
+    "locales": {
+      "fr": "Moteur d'Avion Colonial Endommagé (Grand)",
+      "pt": "Motor de Aeronave Colonial Danificado (Grande)",
+      "ru": "Повреждённый Колониальный авиадвигатель (Большой)",
+      "zh": "受损的Colonial飞行器引擎 (大型)"
+    }
+  },
+  {
+    "code": "AircraftPartLargeEngineWreckedW",
+    "name": "Damaged Warden Aircraft Engine (Large)",
+    "category": "Parts",
+    "locales": {
+      "fr": "Moteur d'Avion Warden Endommagé (Grand)",
+      "pt": "Motor de Aeronave Warden Danificado (Grande)",
+      "ru": "Повреждённый Варденский авиадвигатель (Большой)",
+      "zh": "受损的Warden飞行器引擎 (大型)"
+    }
+  },
+  {
+    "code": "AircraftPartLargeMechanicalC",
+    "name": "Colonial Aircraft Mechanical Parts (Large)",
+    "category": "Parts",
+    "locales": {
+      "de": "Colonial mechanisches Flugzeugteil (Groß)",
+      "fr": "Pièces Mécaniques d'Avion Colonial (Grand)",
+      "pt": "Peças Mecânicas de Aeronaves Coloniais (Grandes)",
+      "ru": "Авиационные детали Колонистов (Большие)",
+      "zh": "Colonial飞行器机械组件 (大型)"
+    }
+  },
+  {
+    "code": "AircraftPartLargeMechanicalW",
+    "name": "Warden Aircraft Mechanical Parts (Large)",
+    "category": "Parts",
+    "locales": {
+      "de": "Warden mechanisches Flugzeugteil (Groß)",
+      "fr": "Pièces Mécaniques d'Avion Warden (Grand)",
+      "pt": "Peças Mecânicas para Aeronaves Warden (Grandes)",
+      "ru": "Авиационный двигатель Варденов (Большой)",
+      "zh": "Warden飞行器机械组件 (大型)"
+    }
+  },
+  {
+    "code": "AircraftPartLargeMechanicalWreckedC",
+    "name": "Damaged Colonial Aircraft Mechanical Parts (Large)",
+    "category": "Parts",
+    "locales": {
+      "fr": "Pièces Mécaniques d'Avion Colonial Endommagées (Grand)",
+      "pt": "Peças Mecânicas Danificadas de Aeronaves Coloniais (Grandes)",
+      "ru": "Повреждённые авиационные детали Колонистов (Большие)",
+      "zh": "受损的Colonial飞行器机械组件 (大型)"
+    }
+  },
+  {
+    "code": "AircraftPartLargeMechanicalWreckedW",
+    "name": "Damaged Warden Aircraft Mechanical Parts (Large)",
+    "category": "Parts",
+    "locales": {
+      "de": "Beschädigtes Warden mechanisches Flugzeugteil (Groß)",
+      "fr": "Pièces Mécaniques d'Avion Warden Endommagées (Grand)",
+      "pt": "Peças Mecânicas Danificadas da Aeronave Warden (Grandes)",
+      "ru": "Повреждённый авиационный двигатель Варденов (Большой)",
+      "zh": "受损的Warden飞行器机械组件 (大型)"
+    }
+  },
+  {
+    "code": "AircraftPartSmallEngineC",
+    "name": "Colonial Aircraft Engine (Small)",
+    "category": "Parts",
+    "locales": {
+      "de": "Colonial Flugzeugmotor (Klein)",
+      "fr": "Moteur d'Avion Colonial (Petit)",
+      "pt": "Motor de Aeronave Colonial (Pequeno)",
+      "ru": "Колониальный авиадвигатель (Малый)",
+      "zh": "Colonial飞行器引擎 (小型)"
+    }
+  },
+  {
+    "code": "AircraftPartSmallEngineW",
+    "name": "Warden Aircraft Engine (Small)",
+    "category": "Parts",
+    "locales": {
+      "de": "Warden Flugzeugmotor (Klein)",
+      "fr": "Moteur d'Avion Warden (Petit)",
+      "pt": "Motor de Aeronave Warden (Pequeno)",
+      "ru": "Варденский авиадвигатель (Малый)",
+      "zh": "Warden飞行器引擎 (小型)"
+    }
+  },
+  {
+    "code": "AircraftPartSmallEngineWreckedC",
+    "name": "Damaged Colonial Aircraft Engine (Small)",
+    "category": "Parts",
+    "locales": {
+      "fr": "Moteur d'Avion Colonial Endommagé (Petit)",
+      "pt": "Motor de Aeronave Colonial Danificado (Pequeno)",
+      "ru": "Повреждённый Колониальный авиадвигатель (Малый)",
+      "zh": "受损的Colonial飞行器引擎 (小型)"
+    }
+  },
+  {
+    "code": "AircraftPartSmallEngineWreckedW",
+    "name": "Damaged Warden Aircraft Engine (Small)",
+    "category": "Parts",
+    "locales": {
+      "de": "Beschädigter Warden Flugzeugmotor (klein)",
+      "fr": "Moteur d'Avion Warden Endommagé (Petit)",
+      "pt": "Motor de Aeronave Warden Danificado (Pequeno)",
+      "ru": "Повреждённый авиационный двигатель Варденов (малый)",
+      "zh": "受损的Warden飞行器引擎 (小型)"
+    }
+  },
+  {
+    "code": "AircraftPartSmallMechanicalC",
+    "name": "Colonial Aircraft Mechanical Parts (Small)",
+    "category": "Parts",
+    "locales": {
+      "fr": "Pièces Mécaniques d'Avion Colonial (Petit)",
+      "pt": "Peças Mecânicas de Aeronaves Coloniais (Pequenas)",
+      "ru": "Авиационные детали Колонистов (Малые)",
+      "zh": "Colonial飞行器机械组件 (小型)"
+    }
+  },
+  {
+    "code": "AircraftPartSmallMechanicalW",
+    "name": "Warden Aircraft Mechanical Parts (Small)",
+    "category": "Parts",
+    "locales": {
+      "fr": "Pièces Mécaniques d'Avion Warden (Petit)",
+      "pt": "Peças Mecânicas para Aeronaves Warden (Pequenas)",
+      "ru": "Авиационные детали Варденов (Малые)",
+      "zh": "Warden飞行器机械组件 (小型)"
+    }
+  },
+  {
+    "code": "AircraftPartSmallMechanicalWreckedC",
+    "name": "Damaged Colonial Aircraft Mechanical Parts (Small)",
+    "category": "Parts",
+    "locales": {
+      "fr": "Pièces Mécaniques d'Avion Colonial Endommagées (Petit)",
+      "pt": "Peças Mecânicas Danificadas de Aeronaves Coloniais (Pequenas)",
+      "ru": "Повреждённые авиационные детали Колонистов (Малые)",
+      "zh": "受损的Colonial飞行器机械组件 (小型)"
+    }
+  },
+  {
+    "code": "AircraftPartSmallMechanicalWreckedW",
+    "name": "Damaged Warden Aircraft Mechanical Parts (Small)",
+    "category": "Parts",
+    "locales": {
+      "fr": "Pièces Mécaniques d'Avion Warden Endommagées (Petit)",
+      "pt": "Peças Mecânicas Danificadas da Aeronave Warden (Pequenas)",
+      "ru": "Повреждённые авиационные детали Варденов (Малые)",
+      "zh": "受损的Warden飞行器机械组件 (小型)"
+    }
+  },
+  {
+    "code": "AircraftScout2C",
+    "name": "A59 Venti “Perdix”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftScout2W",
+    "name": "Luminary Mk. VI Emissary",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftScoutC",
+    "name": "A51 Venti “Daedalus”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftScoutW",
+    "name": "Luminary Mk. IV Herald",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftTorpedoAmmo",
+    "name": "Tenta Torpedo",
+    "category": "HeavyAmmo",
+    "locales": {
+      "fr": "Torpille Tenta",
+      "ru": "Торпеда Tenta",
+      "zh": "Tenta鱼雷"
+    }
+  },
+  {
+    "code": "AircraftTorpedoW",
+    "name": "M925 Austringer Man-O-War",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AircraftWaterW",
+    "name": "Tulka I1.9 White Raven",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AirSirenT",
+    "name": "Air Raid Siren",
+    "category": "Utility",
+    "locales": {
+      "fr": "Sirène de Raid Aérien",
+      "pt": "Sirene de Ataque Aéreo",
+      "ru": "Сирена воздушной тревоги",
+      "zh": "空袭警报器"
+    }
+  },
+  {
+    "code": "Aluminum",
+    "name": "Aluminum",
+    "category": "Supplies",
+    "locales": {
+      "de": "Aluminium",
+      "fr": "Aluminium",
+      "pt": "Alumínio",
+      "ru": "Алюминий",
+      "zh": "铝"
+    }
+  },
+  {
+    "code": "AluminumA",
+    "name": "Aluminum Alloy",
+    "category": "Supplies",
+    "locales": {
+      "de": "Aluminiumlegierung",
+      "fr": "Alliage d'Aluminium",
+      "pt": "Liga de alumínio",
+      "ru": "Алюминиевый сплав",
+      "zh": "铝合金"
+    }
+  },
+  {
+    "code": "AmbulanceC",
+    "name": "R-12 - “Salus” Ambulance",
+    "category": null,
+    "locales": {
+      "de": "R-12 - “Salus” Krankenwagen",
+      "fr": "Ambulance R-12 - \"Salus\"",
+      "pt": "Ambulância R-12 - “Salus”",
+      "ru": "Скорая помощь R-12 - “Salus”",
+      "zh": "R-12 - “Salus”救护车"
+    }
+  },
+  {
+    "code": "AmbulanceFlameC",
+    "name": "R-12b - “Salva” Flame Truck",
+    "category": null,
+    "locales": {
+      "de": "R-12b - “Salva” Feuerwehrwagen",
+      "fr": "Camion d'incendie R-12b - \"Salva\"",
+      "pt": "R-12b - “Salva” Caminhão de Bombeiros",
+      "ru": "Пожарный автомобиль R-12b - “Salva”",
+      "zh": "R-12b - “Salva”消防车"
+    }
+  },
+  {
+    "code": "AmbulanceFlameW",
+    "name": "Dunne Dousing Engine 3r",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AmbulanceW",
+    "name": "Dunne Responder 3e",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "AmmoUniformW",
+    "name": "Specialist’s Overcoat",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Spezialisten Mantel",
+      "fr": "Manteau de Spécialiste",
+      "pt": "Uniforme Specialist’s Overcoat",
+      "ru": "Шинель специалиста",
+      "zh": "专业技术兵制服"
+    }
+  },
+  {
+    "code": "ArmoredCar2LargeW",
+    "name": "O’Brien V.101 Freeman",
+    "category": null,
+    "locales": { "de": "O'Brien V.101 Freeman" }
+  },
+  {
+    "code": "ArmoredCar2MultiW",
+    "name": "O’Brien v.200 Squire",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ArmoredCar2TwinW",
+    "name": "O’Brien V.190 Knave",
+    "category": null,
+    "locales": { "de": "O'Brien V.190 Knave", "pt": "O’Brien v.190 Knave" }
+  },
+  {
+    "code": "ArmoredCarATW",
+    "name": "O’Brien V.113 Gravekeeper",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ArmoredCarC",
+    "name": "T3 “Xiphos”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ArmoredCarFlameW",
+    "name": "O’Brien V.130 Wild Jack",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ArmoredCarMobilityW",
+    "name": "O’Brien V.121 Highlander",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ArmoredCarOffensiveC",
+    "name": "T5 “Percutio”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ArmoredCarTwinC",
+    "name": "T8 “Gemini”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ArmoredCarW",
+    "name": "O’Brien V.110",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ArmourUniformC",
+    "name": "Velian Flak Vest",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Velianische Splitterschutzweste",
+      "fr": "Gilet pare-balles Velian",
+      "pt": "Uniforme Velian Flak Vest",
+      "ru": "Велианский бронежилет",
+      "zh": "Velian防弹背心"
+    }
+  },
+  {
+    "code": "ArmourUniformW",
+    "name": "Gunner’s Breastplate",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Grabenrüstung",
+      "fr": "Cuirasse",
+      "pt": "Peitoral de Artilheiro",
+      "ru": "Стальная кираса",
+      "zh": "炮手胸甲"
+    }
+  },
+  {
+    "code": "AssaultRifleAmmo",
+    "name": "7.92mm",
+    "category": "SmallArms",
+    "locales": { "de": "7,92mm", "fr": "7,92 mm", "ru": "7.92-мм" }
+  },
+  {
+    "code": "AssaultRifleC",
+    "name": "Catara mo.II",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "AssaultRifleHeavyC",
+    "name": "“Dusk” ce.III",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "AssaultRifleHeavyW",
+    "name": "Booker Storm Rifle Model 838",
+    "category": "SmallArms",
+    "locales": {
+      "de": "Booker Sturmgewehr Modell 838",
+      "fr": "Fusil d'Assaut Booker Model 838",
+      "pt": "Booker Storm Rifle Modelo 838",
+      "ru": "Штурмовая винтовка Booker Model 838",
+      "zh": "Booker风暴步枪Model 838"
+    }
+  },
+  {
+    "code": "AssaultRifleW",
+    "name": "Aalto Storm Rifle 24",
+    "category": "SmallArms",
+    "locales": {
+      "de": "Aalto Sturmgewehr 24",
+      "fr": "Fusil d'Assaut Aalto 24",
+      "ru": "Штурмовая винтовка Aalto 24",
+      "zh": "Aalto风暴步枪24"
+    }
+  },
+  {
+    "code": "ATAmmo",
+    "name": "68mm",
+    "category": "HeavyAmmo",
+    "locales": { "fr": "68 mm", "ru": "68мм" }
+  },
+  {
+    "code": "ATGrenadeW",
+    "name": "BF5 White Ash Flask Grenade",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "BF5 White Ash Flaschengranate",
+      "fr": "Grenade Flacon BF5 White Ash",
+      "pt": "Granada Flask BF5 White Ash",
+      "ru": "Граната BF5 White Ash Flask",
+      "zh": "BF5 White Ash烧瓶手榴弹"
+    }
+  },
+  {
+    "code": "ATLargeAmmo",
+    "name": "94.5mm",
+    "category": "HeavyAmmo",
+    "locales": { "de": "94,5mm", "fr": "94,5 mm", "ru": "94.5мм" }
+  },
+  {
+    "code": "ATLaunchedGrenadeW",
+    "name": "B2 Varsi Anti-Tank Grenade",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "ATRifleAmmo",
+    "name": "14.5mm",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "ATRifleAssaultW",
+    "name": "228 Satterley Heavy Storm Rifle",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "ATRifleAutomaticW",
+    "name": "Booker Greyhound Model 910",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "ATRifleLightC",
+    "name": "“Dawn” Ve.II",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "ATRifleSniperC",
+    "name": "“Quickhatch” Rt.I",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "ATRifleTC",
+    "name": "“Typhon” ra.XII",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "ATRifleW",
+    "name": "Neville Anti-Tank Rifle",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "Neville Panzerbüchse",
+      "fr": "Fusil Antichar Neville",
+      "pt": "Rifle anti-tanque Neville",
+      "ru": "Противотанковое ружье Neville ",
+      "zh": "Neville反坦克步枪"
+    }
+  },
+  {
+    "code": "ATRPGAmmo",
+    "name": "AP/RPG",
+    "category": "HeavyArms",
+    "locales": { "ru": "Бронебойный/РПГ", "zh": "穿甲/火箭弹" }
+  },
+  {
+    "code": "ATRPGC",
+    "name": "Venom c.II 35",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "ATRPGHeavyC",
+    "name": "Bane 45",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "ATRPGHeavyW",
+    "name": "Carnyx Anti-Tank Rocket Launcher",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "Carnyx Panzerabwehrraketenwerfer",
+      "fr": "Lance-Roquette Antichar Carnyx",
+      "pt": "Lançador de foguetes antitanque Carnyx",
+      "ru": "РПГ \"Carnyx\"",
+      "zh": "Carnyx反坦克火箭发射器"
+    }
+  },
+  {
+    "code": "ATRPGIndirectAmmo",
+    "name": "ARC/RPG",
+    "category": "HeavyArms",
+    "locales": { "ru": "Бронебойный навесной/РПГ", "zh": "曲射/火箭弹" }
+  },
+  {
+    "code": "ATRPGLightC",
+    "name": "Ignifist 30",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "ATRPGTW",
+    "name": "Mounted Bonesaw MK.3",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "Montierte Bonesaw MK.3",
+      "fr": "Bonesaw MK.3 Monté",
+      "pt": "Bonesaw MK.3 Montada",
+      "ru": "Станковый Bonesaw MK.3",
+      "zh": "架设式Bonesaw MK.3"
+    }
+  },
+  {
+    "code": "ATRPGW",
+    "name": "Bonesaw MK.3",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "Bandages",
+    "name": "Bandages",
+    "category": "Medical",
+    "locales": {
+      "de": "Verbände",
+      "pt": "Bandagens",
+      "ru": "Бинты",
+      "zh": "绷带"
+    }
+  },
+  {
+    "code": "BannerTC",
+    "name": "Legion Vexillum",
+    "category": "Utility",
+    "locales": {
+      "fr": "Vexillum de Légion",
+      "pt": "Estandarte da Legião",
+      "ru": "Флаг Колонистов",
+      "zh": "军团旌旗"
+    }
+  },
+  {
+    "code": "BannerTW",
+    "name": "War Ensign",
+    "category": "Utility",
+    "locales": {
+      "de": "Standarte",
+      "fr": "Étendard de Guerre",
+      "pt": "Estandarte de Guerra",
+      "ru": "Флаг Варденов",
+      "zh": "战旗"
+    }
+  },
+  {
+    "code": "BarbedWireMaterials",
+    "name": "Barbed Wire",
+    "category": "Utility",
+    "locales": {
+      "de": "Stacheldraht",
+      "fr": "Fil Barbelé",
+      "pt": "Arame Farpado",
+      "ru": "Колючая проволока",
+      "zh": "铁丝网"
+    }
+  },
+  {
+    "code": "Barge",
+    "name": "BMS - Aquatipper",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "BattleTankAmmo",
+    "name": "75mm",
+    "category": "HeavyAmmo",
+    "locales": { "fr": "75 mm", "ru": "75-мм" }
+  },
+  {
+    "code": "Bayonet",
+    "name": "Buckhorn CCQ-18",
+    "category": "Utility",
+    "locales": {}
+  },
+  {
+    "code": "Binoculars",
+    "name": "Binoculars",
+    "category": "Utility",
+    "locales": {
+      "de": "Fernglas",
+      "fr": "Jumelles",
+      "pt": "Binóculos",
+      "ru": "Бинокль",
+      "zh": "望远镜"
+    }
+  },
+  {
+    "code": "BloodPlasma",
+    "name": "Blood Plasma",
+    "category": "Medical",
+    "locales": {
+      "de": "Blutplasma",
+      "fr": "Plasma Sanguin",
+      "pt": "Plasma sanguíneo",
+      "ru": "Плазма",
+      "zh": "血浆"
+    }
+  },
+  {
+    "code": "BomberAmmo",
+    "name": "Mark II Raidbreaker",
+    "category": "HeavyAmmo",
+    "locales": {}
+  },
+  {
+    "code": "BusC",
+    "name": "R-15 - “Chariot”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "BusW",
+    "name": "Dunne Caravaner 2f",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "Cloth",
+    "name": "Basic Materials",
+    "category": "Supplies",
+    "locales": {
+      "de": "Basis-Materialien",
+      "fr": "Matériaux Basiques",
+      "pt": "Materiais Básicos",
+      "ru": "Базовые материалы",
+      "zh": "基础材料"
+    }
+  },
+  {
+    "code": "Coal",
+    "name": "Coal",
+    "category": "Supplies",
+    "locales": {
+      "de": "Kohle",
+      "fr": "Charbon",
+      "pt": "Carvão",
+      "ru": "Уголь",
+      "zh": "煤"
+    }
+  },
+  {
+    "code": "Components",
+    "name": "Components",
+    "category": "Supplies",
+    "locales": {
+      "de": "Komponenten",
+      "fr": "Composants",
+      "pt": "Componentes",
+      "ru": "Компоненты",
+      "zh": "零件"
+    }
+  },
+  {
+    "code": "Concrete",
+    "name": "Concrete Materials",
+    "category": "Supplies",
+    "locales": {
+      "de": "Beton-Material",
+      "fr": "Béton",
+      "pt": "Concreto",
+      "ru": "Бетон",
+      "zh": "混凝土材料"
+    }
+  },
+  {
+    "code": "ConcreteMixer",
+    "name": "Concrete Mixer",
+    "category": null,
+    "locales": {
+      "de": "Betonmischer",
+      "fr": "Bétonnière",
+      "pt": "Betoneira",
+      "ru": "Бетономешалка",
+      "zh": "混凝土搅拌机"
+    }
+  },
+  {
+    "code": "Construction",
+    "name": "BMS - Universal Assembly Rig",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ConstructionEquipment",
+    "name": "Construction Equipment",
+    "category": null,
+    "locales": {
+      "de": "Baumaschine",
+      "fr": "Équipement de Construction",
+      "pt": "Equipamentos de Construção",
+      "ru": "Строительное оборудование",
+      "zh": "施工设备"
+    }
+  },
+  {
+    "code": "ConstructionUtility",
+    "name": "BMS - Fabricator",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "Copper",
+    "name": "Copper",
+    "category": "Supplies",
+    "locales": {
+      "de": "Kupfer",
+      "fr": "Cuivre",
+      "pt": "Cobre",
+      "ru": "Медь",
+      "zh": "铜"
+    }
+  },
+  {
+    "code": "CopperA",
+    "name": "Copper Alloy",
+    "category": "Supplies",
+    "locales": {
+      "de": "Kupferlegierung",
+      "fr": "Alliage de Cuivre",
+      "pt": "Liga de Cobre",
+      "ru": "Медный сплав",
+      "zh": "铜合金"
+    }
+  },
+  {
+    "code": "Crane",
+    "name": "BMS - Class 2 Mobile Auto-Crane",
+    "category": null,
+    "locales": {
+      "de": "BMS - Klasse 2 Mobiler Auto-Kran",
+      "fr": "Grue Mobile BMS de Classe 2",
+      "pt": "BMS - Guindaste Autopropulsado Classe 2",
+      "ru": "Мобильный автокран БМС 2 класса",
+      "zh": "BMS -2型 移动式吊车"
+    }
+  },
+  {
+    "code": "DemolitionRocketAmmo",
+    "name": "Shatter Missile",
+    "category": "HeavyAmmo",
+    "locales": {
+      "fr": "Missile Briseur",
+      "pt": "Míssil de Estilhaço",
+      "ru": "Разрушающая ракета",
+      "zh": "Shatter火箭弹"
+    }
+  },
+  {
+    "code": "DepthChargeAmmo",
+    "name": "Model-7 “Evie”",
+    "category": "HeavyAmmo",
+    "locales": {}
+  },
+  {
+    "code": "DestroyerTankFlameW",
+    "name": "Noble Firebrand Mk. XVII",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "DestroyerTankW",
+    "name": "Noble Widow MK. XIV",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "Diesel",
+    "name": "Diesel",
+    "category": "Supplies",
+    "locales": { "ru": "Дизель", "zh": "柴油" }
+  },
+  {
+    "code": "DiveBomberAmmo",
+    "name": "912 Shrike Rounds",
+    "category": "HeavyAmmo",
+    "locales": {}
+  },
+  {
+    "code": "EmplacedAAC",
+    "name": "DAE 5b “Zeal”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "EmplacedAAW",
+    "name": "Leary AA-70 Bolas",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "EmplacedATLargeW",
+    "name": "Huber Starbreaker 94.5mm",
+    "category": null,
+    "locales": {
+      "de": "Huber Starbreaker 94,5mm",
+      "fr": "Huber Starbreaker 94,5 mm",
+      "ru": "Huber Starbreaker 94.5мм"
+    }
+  },
+  {
+    "code": "EmplacedATW",
+    "name": "Leary Shellbore 68mm",
+    "category": null,
+    "locales": {
+      "fr": "Leary Shellbore 68 mm",
+      "pt": "Leary Shellbore 68 mm",
+      "ru": "Leary Shellbore 68-мм"
+    }
+  },
+  {
+    "code": "EmplacedCannonLargeC",
+    "name": "DAE 2a-1 “Ruptura”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "EmplacedHeavyArtilleryC",
+    "name": "50-500 “Thunderbolt” Cannon",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "EmplacedHeavyArtilleryW",
+    "name": "Huber Exalt 150mm",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "EmplacedIndirectC",
+    "name": "DAE 1o-3 “Polybolos”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "EmplacedInfantryC",
+    "name": "DAE 1b-2 “Serra”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "EmplacedInfantryW",
+    "name": "Leary Snare Trap 20",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "EmplacedLightArtilleryW",
+    "name": "Huber Lariat 120mm",
+    "category": null,
+    "locales": {
+      "fr": "Huber Lariat 120 mm",
+      "pt": "Huber Lariat 120 mm",
+      "ru": "Huber Lariat 120мм"
+    }
+  },
+  {
+    "code": "EmplacedMultiC",
+    "name": "DAE 3b-2 “Hades’ Net”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "EngineerUniformC",
+    "name": "Fabri Rucksack",
+    "category": "Uniforms",
+    "locales": {
+      "fr": "Sac à dos Fabri",
+      "pt": "Uniforme Fabri Rucksack",
+      "ru": "Рюкзак Fabri",
+      "zh": "Fabri背包"
+    }
+  },
+  {
+    "code": "EngineerUniformW",
+    "name": "Sapper Gear",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Pionierausrüstung",
+      "fr": "Tenue de Sapeur",
+      "pt": "Uniforme Sapper Gear",
+      "ru": "Сапёрное снаряжение",
+      "zh": "工程兵制服"
+    }
+  },
+  {
+    "code": "Explosive",
+    "name": "Explosive Powder",
+    "category": "Supplies",
+    "locales": {
+      "de": "Explosives Pulver",
+      "fr": "Poudre Explosive",
+      "pt": "Pó Explosivo",
+      "ru": "Порох",
+      "zh": "爆炸火药"
+    }
+  },
+  {
+    "code": "ExplosiveLightC",
+    "name": "Hydra’s Whisper",
+    "category": "Utility",
+    "locales": {}
+  },
+  {
+    "code": "ExplosiveTripod",
+    "name": "Havoc Charge",
+    "category": "Utility",
+    "locales": {
+      "de": "\"Havoc\" Explosivladung",
+      "fr": "Charge Havoc",
+      "ru": "Хавок Заряд"
+    }
+  },
+  {
+    "code": "FacilityCoal1",
+    "name": "Coke",
+    "category": "Supplies",
+    "locales": {
+      "de": "Koks",
+      "pt": "Coque",
+      "ru": "Коксовый уголь",
+      "zh": "焦炭"
+    }
+  },
+  {
+    "code": "FacilityComponents1",
+    "name": "Damaged Components",
+    "category": "Supplies",
+    "locales": {
+      "de": "Beschädigte Komponenten",
+      "fr": "Composants Endommagés",
+      "pt": "Componentes Danificados",
+      "ru": "Повреждённые компоненты",
+      "zh": "受损的零件"
+    }
+  },
+  {
+    "code": "FacilityMaterials1",
+    "name": "Construction Materials",
+    "category": "Supplies",
+    "locales": {
+      "de": "Konstruktionsmaterial",
+      "fr": "Matériaux de Construction",
+      "pt": "Materiais de Construção",
+      "ru": "Строительные материалы",
+      "zh": "建筑材料"
+    }
+  },
+  {
+    "code": "FacilityMaterials10",
+    "name": "Unstable Substances",
+    "category": "Supplies",
+    "locales": {
+      "de": "Instabile Substanzen",
+      "fr": "Substances Instables",
+      "pt": "Substâncias instáveis",
+      "ru": "Нестабильные материалы",
+      "zh": "不稳定物质"
+    }
+  },
+  {
+    "code": "FacilityMaterials11",
+    "name": "Thermal Shielding",
+    "category": "Supplies",
+    "locales": {
+      "de": "Hitzeschild",
+      "fr": "Blindage Thermique",
+      "pt": "Proteção Térmica",
+      "ru": "Теплозащитные экраны",
+      "zh": "热屏蔽层"
+    }
+  },
+  {
+    "code": "FacilityMaterials12",
+    "name": "Rare Materials",
+    "category": "Supplies",
+    "locales": {
+      "de": "Seltene Materialien",
+      "fr": "Matériaux Rares",
+      "pt": "Materiais Raros",
+      "ru": "Редкие материалы",
+      "zh": "稀有材料"
+    }
+  },
+  {
+    "code": "FacilityMaterials2",
+    "name": "Processed Construction Materials",
+    "category": "Supplies",
+    "locales": {
+      "de": "Verarbeitetes Konstruktionsmaterial",
+      "fr": "Matériaux de Construction Traités",
+      "pt": "Materiais de Construção Processados",
+      "ru": "Обработанные строительные материалы",
+      "zh": "精制建筑材料"
+    }
+  },
+  {
+    "code": "FacilityMaterials3",
+    "name": "Steel Construction Materials",
+    "category": "Supplies",
+    "locales": {
+      "de": "Stahl-Konstruktionsmaterial",
+      "fr": "Matériaux de Construction en Acier",
+      "pt": "Materiais de construção em aço",
+      "ru": "Сталь",
+      "zh": "钢制建筑材料"
+    }
+  },
+  {
+    "code": "FacilityMaterials4",
+    "name": "Assembly Materials I",
+    "category": "Supplies",
+    "locales": {
+      "de": "Montagematerial I",
+      "fr": "Matériaux d'Assemblage I",
+      "pt": "Materiais de Montagem I",
+      "ru": "Сборочные материалы I",
+      "zh": "装配材料 I"
+    }
+  },
+  {
+    "code": "FacilityMaterials5",
+    "name": "Assembly Materials II",
+    "category": "Supplies",
+    "locales": {
+      "de": "Montagematerial II",
+      "fr": "Matériaux d'Assemblage II",
+      "pt": "Materiais de Montagem II",
+      "ru": "Сборочные материалы II",
+      "zh": "装配材料 II"
+    }
+  },
+  {
+    "code": "FacilityMaterials6",
+    "name": "Assembly Materials III",
+    "category": "Supplies",
+    "locales": {
+      "de": "Montagematerial III",
+      "fr": "Matériaux d'Assemblage III",
+      "pt": "Materiais de Montagem III",
+      "ru": "Сборочные материалы III",
+      "zh": "装配材料 III"
+    }
+  },
+  {
+    "code": "FacilityMaterials7",
+    "name": "Assembly Materials IV",
+    "category": "Supplies",
+    "locales": {
+      "de": "Montagematerial IV",
+      "fr": "Matériaux d'Assemblage IV",
+      "pt": "Materiais de Montagem IV",
+      "ru": "Сборочные материалы IV",
+      "zh": "装配材料 IV"
+    }
+  },
+  {
+    "code": "FacilityMaterials8",
+    "name": "Assembly Materials V",
+    "category": "Supplies",
+    "locales": {
+      "de": "Montagematerial V",
+      "fr": "Matériaux d'Assemblage V",
+      "pt": "Materiais de Montagem V",
+      "ru": "Сборочные материалы V",
+      "zh": "装配材料 V"
+    }
+  },
+  {
+    "code": "FacilityMaterials9",
+    "name": "Rare Alloys",
+    "category": "Supplies",
+    "locales": {
+      "de": "Seltene Legierungen",
+      "fr": "Alliages Rares",
+      "pt": "Ligas Raras",
+      "ru": "Редкие сплавы",
+      "zh": "稀有合金"
+    }
+  },
+  {
+    "code": "FacilityOil1",
+    "name": "Heavy Oil",
+    "category": "Supplies",
+    "locales": {
+      "de": "Schweröl",
+      "fr": "Pétrole Lourd",
+      "pt": "Óleo pesado",
+      "ru": "Тяжелое топливо",
+      "zh": "重油"
+    }
+  },
+  {
+    "code": "FacilityOil2",
+    "name": "Enriched Oil",
+    "category": "Supplies",
+    "locales": {
+      "de": "Angereichertes Öl",
+      "fr": "Pétrole Enrichi",
+      "pt": "Óleo enriquecido",
+      "ru": "Обогащенное топливо",
+      "zh": "浓缩油"
+    }
+  },
+  {
+    "code": "FieldAT2C",
+    "name": "GA6 “Cestus”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "FieldAT2W",
+    "name": "Duncan’s Coin 14.5mm",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "FieldATC",
+    "name": "AA-2 “Battering Ram”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "FieldATDamageW",
+    "name": "Balfour Rampart 68mm",
+    "category": null,
+    "locales": {
+      "fr": "Balfour Rampart 68 mm",
+      "pt": "Balfour Rampart 68 mm",
+      "ru": "Balfour Rampart 68-мм"
+    }
+  },
+  {
+    "code": "FieldATW",
+    "name": "Collins Cannon 68mm",
+    "category": null,
+    "locales": {
+      "de": "Collins Geschütz 68mm",
+      "fr": "Canon Collins de 68 mm",
+      "pt": "Arma de campo de 68 mm \"Collins\"",
+      "ru": "Collins орудие 68-мм"
+    }
+  },
+  {
+    "code": "FieldCannonDamageC",
+    "name": "40-45 “Smelter”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "FieldCannonW",
+    "name": "Balfour Wolfhound 40mm",
+    "category": null,
+    "locales": {
+      "fr": "Balfour Wolfhound 40 mm",
+      "pt": "Balfour Wolfhound 40 mm",
+      "ru": "Balfour Wolfhound 40мм"
+    }
+  },
+  {
+    "code": "FieldMGC",
+    "name": "G40 “Sagittarii”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "FieldMGW",
+    "name": "Swallowtail 988/127-2",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "FieldMortarC",
+    "name": "30-250 “Tisiphone” Field Cannon",
+    "category": null,
+    "locales": {
+      "de": "30-250 \"Tisiphone\" Feldkanone",
+      "fr": "Canon de Campagne 30-250 “Tisiphone”",
+      "pt": "30-250 Canhão de Campo “Tisiphone”",
+      "ru": "Полевая пушка 30-250 “Tisiphone”",
+      "zh": "30-250 “Tisiphone”野战炮"
+    }
+  },
+  {
+    "code": "FieldMortarW",
+    "name": "Balfour Falconer 250mm",
+    "category": null,
+    "locales": { "ru": "Balfour Falconer 250-мм" }
+  },
+  {
+    "code": "FireRocketAmmo",
+    "name": "4C-Fire Rocket",
+    "category": "HeavyAmmo",
+    "locales": {
+      "de": "4C-Feuer Rakete",
+      "fr": "Roquette Incendiaire 4C",
+      "pt": "Foguete Incendiário - 4C",
+      "ru": "4C-Зажигательная ракета",
+      "zh": "4C-燃烧火箭弹"
+    }
+  },
+  {
+    "code": "FirstAidKit",
+    "name": "First Aid Kit",
+    "category": "Medical",
+    "locales": {
+      "de": "Verbandskasten",
+      "fr": "Trousse de Premiers Soins",
+      "pt": "Kit de primeiros-socorros",
+      "ru": "Набор Первой Помощи",
+      "zh": "医疗箱"
+    }
+  },
+  {
+    "code": "FlameAmmo",
+    "name": "Flame Ammo",
+    "category": "HeavyAmmo",
+    "locales": {
+      "de": "Brennstoff",
+      "fr": "Munitions Incendiaires",
+      "pt": "Munição de Incendiária",
+      "ru": "Огнемётное топливо",
+      "zh": "喷火器燃料"
+    }
+  },
+  {
+    "code": "FlameBackpackC",
+    "name": "“Molten Wind” v.II Ammo",
+    "category": "Utility",
+    "locales": {
+      "de": "“Molten Wind” v.II Brennstoff",
+      "fr": "Munitions de \"Molten Wind\" v.II",
+      "pt": "Munição de Molten Wind v.II",
+      "ru": "Топливо “Molten Wind” v.II",
+      "zh": "“Molten Wind” v.II燃料"
+    }
+  },
+  {
+    "code": "FlameBackpackW",
+    "name": "Willow's Bane Ammo",
+    "category": "Utility",
+    "locales": {
+      "de": "Willow's Bane Munition",
+      "fr": "Munition pour Willow's Bane",
+      "pt": "Munição da Willow's Bane",
+      "ru": "Топливо для Willow's Bane",
+      "zh": "Willow's Bane燃料"
+    }
+  },
+  {
+    "code": "FlameTorchC",
+    "name": "“Molten Wind” v.II Flame Torch",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "“Molten Wind” v.II Flammenwerfer",
+      "fr": "Torche \"Molten Wind\" v.II",
+      "ru": "Огнемет “Molten Wind” v.II",
+      "zh": "“Molten Wind” v.II火焰喷射器"
+    }
+  },
+  {
+    "code": "FlameTorchW",
+    "name": "Willow’s Bane Model 845",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "FlatbedTruck",
+    "name": "BMS - Packmule Flatbed",
+    "category": null,
+    "locales": {
+      "de": "BMS - Packmule Schwerlasttransporter",
+      "fr": "Camion Plateau BMS - Packmule",
+      "ru": "Бортовой грузовик BMS - Packmule",
+      "zh": "BMS - Packmule 平板卡车"
+    }
+  },
+  {
+    "code": "FortConstructionPart",
+    "name": "Construction Parts",
+    "category": null,
+    "locales": {
+      "de": "Konstruktions-Teilstücke",
+      "fr": "Pièces de Construction",
+      "pt": "Peças de Construção",
+      "ru": "Строительные детали",
+      "zh": "建筑部件"
+    }
+  },
+  {
+    "code": "FortGarrisonStationPart",
+    "name": "Underground Fortress Parts",
+    "category": null,
+    "locales": {
+      "de": "Untergrundfestung Teilstücke",
+      "fr": "Pièces de Forteresse Souterraine",
+      "pt": "Partes do Bunker Subterrâneo",
+      "ru": "Детали Подземной крепости",
+      "zh": "地下要塞部件"
+    }
+  },
+  {
+    "code": "FortIntelCenterPart",
+    "name": "Intelligence Center Parts",
+    "category": null,
+    "locales": {
+      "de": "Aufklärungsstützpunktkomponenten",
+      "fr": "Pièces de Centre de renseignement",
+      "pt": "Peças do Centro de Inteligência",
+      "ru": "Разведывательный Центр",
+      "zh": "情报中心部件"
+    }
+  },
+  {
+    "code": "FortLargeRadarPart",
+    "name": "SC-3 Aerial Interceptor Array Parts",
+    "category": null,
+    "locales": {
+      "de": "Flugzeug-Radar Teile",
+      "fr": "Pièces de Radar d'Avion",
+      "pt": "Peças de Radar Aéreo",
+      "ru": "Детали авиационного радара",
+      "zh": "飞行器雷达部件"
+    }
+  },
+  {
+    "code": "FortLRArtilleryPart",
+    "name": "Storm Cannon Parts",
+    "category": null,
+    "locales": {
+      "de": "Storm Cannon Teilstücke",
+      "fr": "Pièces de Canon Storm",
+      "pt": "Peças do Storm Cannon",
+      "ru": "Детали Штурмового Орудия",
+      "zh": "风暴巨炮部件"
+    }
+  },
+  {
+    "code": "FortStructurePart",
+    "name": "Structure Parts",
+    "category": null,
+    "locales": {
+      "de": "Struktur Teilstücke",
+      "fr": "Pièces de Structure",
+      "pt": "Partes da Estrutura",
+      "ru": "Ящик с сооружениями",
+      "zh": "建筑部件"
+    }
+  },
+  {
+    "code": "FortWeatherStationPart",
+    "name": "Weather Station Parts",
+    "category": null,
+    "locales": {
+      "de": "Wetterstation Teilstücke",
+      "fr": "Pièces de Station Météo",
+      "pt": "Partes da Estação Meteorológica",
+      "ru": "Детали погодной станции",
+      "zh": "气象站部件"
+    }
+  },
+  {
+    "code": "Freighter",
+    "name": "BMS - Ironship",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "FreighterLight",
+    "name": "Das Krokodil by VAC",
+    "category": null,
+    "locales": {
+      "de": "Das Krokodil von VAC",
+      "fr": "Das Krokodil par VAC",
+      "pt": "VAC - Das Krokodil",
+      "zh": "VAC制造：Das Krokodil"
+    }
+  },
+  {
+    "code": "GasMask",
+    "name": "Gas Mask",
+    "category": "Utility",
+    "locales": {
+      "de": "Gasmaske",
+      "fr": "Masque à gaz",
+      "pt": "Mascara de gás",
+      "ru": "Противогаз",
+      "zh": "防毒面具"
+    }
+  },
+  {
+    "code": "GasMaskFilter",
+    "name": "Gas Mask Filter",
+    "category": "Utility",
+    "locales": {
+      "de": "Atemschutzfilter",
+      "fr": "Filtre de Masque à Gaz",
+      "pt": "Filtro de Máscara de Gás",
+      "ru": "Фильтр для противогаза",
+      "zh": "防毒面具滤嘴"
+    }
+  },
+  {
+    "code": "GreenAsh",
+    "name": "Green Ash Grenade",
+    "category": "SmallArms",
+    "locales": {
+      "de": "Green Ash Granate",
+      "fr": "Grenade Green Ash",
+      "pt": "Grenada de Green Ash",
+      "ru": "Газовая граната",
+      "zh": "Green Ash手榴弹"
+    }
+  },
+  {
+    "code": "GrenadeAdapter",
+    "name": "The Ospreay",
+    "category": "Utility",
+    "locales": {
+      "de": "Der Ospreay",
+      "fr": "L'Ospreay",
+      "pt": "O \"Ospreay\"",
+      "ru": "Подствольный гранатомёт",
+      "zh": "Ospreay枪榴弹发射器"
+    }
+  },
+  {
+    "code": "GrenadeC",
+    "name": "Bomastone Grenade",
+    "category": "SmallArms",
+    "locales": {
+      "de": "Bomastone Granate",
+      "fr": "Grenade Bomastone",
+      "pt": "Granada de fragmentação Bomastone",
+      "ru": "Граната Bomastone",
+      "zh": "Bomastone手榴弹"
+    }
+  },
+  {
+    "code": "GrenadeLauncherC",
+    "name": "KLG901-2 Lunaire F",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "GrenadeLauncherTC",
+    "name": "Mounted Fissura gd.I",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "Montierte Fissura gd.I",
+      "fr": "Fissura gd.I monté",
+      "pt": "Fissura gd.I Montada",
+      "ru": "Станковый Fissura gd.I",
+      "zh": "架设式Fissura gd.I"
+    }
+  },
+  {
+    "code": "GrenadeUniformC",
+    "name": "Grenadier’s Baldric",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Granatengurt",
+      "fr": "Baudrier de Grenadiers",
+      "pt": "Uniforme Grenadier’s Baldric",
+      "ru": "Перевязь гренадера",
+      "zh": "掷弹兵专用肩带"
+    }
+  },
+  {
+    "code": "GrenadeW",
+    "name": "A3 Harpa Fragmentation Grenade",
+    "category": "SmallArms",
+    "locales": {
+      "de": "A3 Harpa Splittergranate",
+      "fr": "Grenade à Fragmentation A3 Harpa",
+      "pt": "Granada de Fragmentação A3 Harpa",
+      "ru": "Осколочная граната A3 Harpa",
+      "zh": "A3 Harpa破片手榴弹"
+    }
+  },
+  {
+    "code": "GroundMaterials",
+    "name": "Gravel",
+    "category": "Supplies",
+    "locales": {
+      "de": "Schotter/Kies",
+      "fr": "Gravier",
+      "pt": "Cascalho",
+      "ru": "Гравий",
+      "zh": "砂砾"
+    }
+  },
+  {
+    "code": "Gunboat2C",
+    "name": "Type B - “Lucian”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "Gunboat2W",
+    "name": "81f-f Ronan Blackguard",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "GunboatC",
+    "name": "Type C - “Charon”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "GunboatW",
+    "name": "74b-1 Ronan Gunship",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "HalfTrackArtilleryC",
+    "name": "HH-d “Peltast”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "HalfTrackC",
+    "name": "HH-a “Javelin”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "HalfTrackDefensiveC",
+    "name": "HH-b “Hoplite”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "HalftrackMultiW",
+    "name": "Niska-Rycker Mk. IX Skycaller",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "HalfTrackOffensiveW",
+    "name": "Niska Mk. II Blinder",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "HalfTrackTwinW",
+    "name": "Niska Mk. III Scar Twin",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "HalfTrackW",
+    "name": "Niska Mk. I Gun Motor Carriage",
+    "category": null,
+    "locales": {
+      "de": "Niska Mk. I motorisierter Waffenträger",
+      "fr": "Semi-chenillé Niska Mk. I",
+      "pt": "Transporte Armado Motorizado \"Niska\" Mk. I",
+      "ru": "Полугусеничный Бронетранспортер Niska Mk. I"
+    }
+  },
+  {
+    "code": "Harvester",
+    "name": "BMS - Scrap Hauler",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "HeavyArtilleryAmmo",
+    "name": "150mm",
+    "category": "HeavyAmmo",
+    "locales": { "fr": "150 mm", "ru": "150-мм" }
+  },
+  {
+    "code": "HeavyExplosive",
+    "name": "Heavy Explosive Powder",
+    "category": "Supplies",
+    "locales": {
+      "de": "Hochexplosives Pulver",
+      "fr": "Poudre Explosive Lourde",
+      "pt": "Pólvora Explosiva Pesada",
+      "ru": "Тяжёлый порох",
+      "zh": "重型爆炸火药"
+    }
+  },
+  {
+    "code": "HeavyTruckC",
+    "name": "AU-A150 Taurine Rigger",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "HeavyTruckW",
+    "name": "Cnute Cliffwrest",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "HEGrenade",
+    "name": "Mammon 91-b",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "HELaunchedGrenade",
+    "name": "Tremola Grenade GPb-1",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "Tremola Granate GPb-1",
+      "fr": "Grenade Tremola GPb-1",
+      "pt": "Granada Tremola GPb-1",
+      "ru": "Граната Tremola Gpb-1",
+      "zh": "Tremola GPb-1高爆枪榴弹"
+    }
+  },
+  {
+    "code": "HERocketAmmo",
+    "name": "3C-High Explosive Rocket",
+    "category": "HeavyAmmo",
+    "locales": {
+      "de": "3C-Hochexplosiv Rakete",
+      "fr": "Roquette Explosif Lourd 3C",
+      "pt": "Foguete Altamente Explosivo-3C",
+      "ru": "3C-Фугасная ракета",
+      "zh": "3C-高爆火箭弹"
+    }
+  },
+  {
+    "code": "InfantryMine",
+    "name": "Crow’s Foot Mine",
+    "category": "Utility",
+    "locales": {}
+  },
+  {
+    "code": "Iron",
+    "name": "Iron",
+    "category": "Supplies",
+    "locales": {
+      "de": "Eisen",
+      "fr": "Fer",
+      "pt": "Ferro",
+      "ru": "Железо",
+      "zh": "铁"
+    }
+  },
+  {
+    "code": "IronA",
+    "name": "Iron Alloy",
+    "category": "Supplies",
+    "locales": {
+      "de": "Eisenlegierung",
+      "fr": "Alliage de Fer",
+      "pt": "Liga de Ferro",
+      "ru": "Железный сплав",
+      "zh": "铁合金"
+    }
+  },
+  {
+    "code": "ISGTC",
+    "name": "Daucus isg.III",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "LandingCraftC",
+    "name": "AB-8 “Acheron”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LandingCraftOffensiveC",
+    "name": "AB-11 “Doru”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LandingCraftW",
+    "name": "Mulloy LPC",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LargeFieldATC",
+    "name": "945g “Stygian Bolt”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LargeFieldCannonW",
+    "name": "Balfour Stockade 75mm",
+    "category": null,
+    "locales": {
+      "fr": "Balfour Stockade 75 mm",
+      "pt": "Balfour Stockade 75 mm",
+      "ru": "Balfour Stockade 75-мм"
+    }
+  },
+  {
+    "code": "LargeFieldLightArtilleryC",
+    "name": "120-68 “Koronides” Field Gun",
+    "category": null,
+    "locales": {
+      "de": "120-68 “Koronides” Feldartillerie",
+      "fr": "Canon de campagne 120-68 \"Koronides\"",
+      "pt": "Artilharia de Campo 120-68 \"Koronides\"",
+      "ru": "Артиллерийское орудие 120-68 “Koronides”",
+      "zh": "120-68 “Koronides”野战榴弹炮"
+    }
+  },
+  {
+    "code": "LargeFieldMortarC",
+    "name": "40-250 “Alekto” Heavy Cannon",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LargeFieldMultiW",
+    "name": "Rycker 4/3-F Wasp Nest",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightAAAmmo",
+    "name": "Absol Anti-Aircraft Rounds",
+    "category": "HeavyAmmo",
+    "locales": {
+      "de": "Absol Flugabwehr Geschosse",
+      "fr": "Munitions Antiaériennes Absol",
+      "pt": "Munição Antiaérea Absol",
+      "ru": "Зенитный снаряд “Absol”",
+      "zh": "Absol防空炮弹"
+    }
+  },
+  {
+    "code": "LightArtilleryAmmo",
+    "name": "120mm",
+    "category": "HeavyAmmo",
+    "locales": { "fr": "120 mm", "ru": "120-мм" }
+  },
+  {
+    "code": "LightBoatInfantryC",
+    "name": "K-81e “Sombre”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightBoatInfantryW",
+    "name": "68A-4 Ronan Fathomer",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightTank2InfantryC",
+    "name": "HC-2 “Scorpion”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightTank3C",
+    "name": "HA-1 “Sagaris”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightTank3W",
+    "name": "Sharkey-Devitt Birdeater Mk. I",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightTankAmmo",
+    "name": "40mm",
+    "category": "HeavyAmmo",
+    "locales": { "fr": "40 mm", "ru": "40-мм" }
+  },
+  {
+    "code": "LightTankArtilleryW",
+    "name": "Devitt-Caine Mk. IV MMR",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightTankC",
+    "name": "H-5 “Hatchet”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightTankDefensiveW",
+    "name": "Devitt Ironhide Mk. IV",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightTankFlameC",
+    "name": "H-19 “Vulcan”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightTankMobilityC",
+    "name": "H-8 “Kranesca”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightTankOffensiveC",
+    "name": "H-10 “Pelekys”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LightTankW",
+    "name": "Devitt Mk. III",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "LiquidContainer",
+    "name": "Liquid Container",
+    "category": null,
+    "locales": {
+      "de": "Flüssigkeiten Container",
+      "fr": "Conteneur de Liquide",
+      "pt": "Recipiente de líquido",
+      "ru": "Жидкостный контейнер",
+      "zh": "液体罐"
+    }
+  },
+  {
+    "code": "ListeningKit",
+    "name": "Listening Kit",
+    "category": "Utility",
+    "locales": {
+      "de": "Abhör Set",
+      "fr": "Kit d'écoute",
+      "pt": "Kit de Escuta",
+      "ru": "Набор для прослушивания",
+      "zh": "侦听设备"
+    }
+  },
+  {
+    "code": "LRArtilleryAmmo",
+    "name": "300mm",
+    "category": "HeavyAmmo",
+    "locales": { "fr": "300 mm", "ru": "300-мм" }
+  },
+  {
+    "code": "MaceW",
+    "name": "Falias Raiding Club",
+    "category": "Utility",
+    "locales": {}
+  },
+  {
+    "code": "MaintenanceSupplies",
+    "name": "Maintenance Supplies",
+    "category": "Supplies",
+    "locales": {
+      "de": "Wartungsausrüstung",
+      "fr": "Fournitures de Maintenance",
+      "pt": "Suprimentos de Manutenção",
+      "ru": "Припасы Обслуживания",
+      "zh": "维护补给"
+    }
+  },
+  {
+    "code": "MaterialPlatform",
+    "name": "Material Pallet",
+    "category": null,
+    "locales": {
+      "de": "Materialpalette",
+      "fr": "Palette de matériaux",
+      "pt": "Palete",
+      "ru": "Поддон для материалов",
+      "zh": "材料运货板"
+    }
+  },
+  {
+    "code": "MedicUniformC",
+    "name": "Medic Fatigues",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Sanitäter Uniform",
+      "fr": "Tenue de Médecin",
+      "pt": "Uniforme Médico",
+      "ru": "Медицинская форма",
+      "zh": "医疗兵制服"
+    }
+  },
+  {
+    "code": "MedicUniformW",
+    "name": "Physician’s Jacket",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Sanitäter Uniform",
+      "fr": "Veste de Médecin",
+      "pt": "Uniforme Médico Physician’s Jacket",
+      "ru": "Куртка врача",
+      "zh": "外科医生夹克"
+    }
+  },
+  { "code": "MediumBoatC", "name": "Strider", "category": null, "locales": {} },
+  {
+    "code": "MediumBoatW",
+    "name": "Rinnspeir Ornitier-Class Gunship",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTank2C",
+    "name": "86K-a “Bardiche”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTank2IndirectW",
+    "name": "Gallagher Thornfall Mk. VI",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTank2MultiW",
+    "name": "Gallagher Highwayman Mk. III",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTank2RangeW",
+    "name": "Gallagher Outlaw Mk. II",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTank2TwinC",
+    "name": "86K-c “Ranseur”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTank2W",
+    "name": "Gallagher Brigand Mk. I",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTank3C",
+    "name": "90T-v “Nemesis”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTankATW",
+    "name": "Silverhand Lordscar - Mk. X",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTankC",
+    "name": "85K-b “Falchion”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTankLargeC",
+    "name": "85V-g “Talos”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTankOffensiveC",
+    "name": "85K-a “Spatha”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTankSiegeW",
+    "name": "Silverhand Chieftain - Mk. VI",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MediumTankW",
+    "name": "Silverhand - Mk. IV",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "Metal",
+    "name": "Salvage",
+    "category": "Supplies",
+    "locales": {
+      "de": "Schrott",
+      "fr": "Ferraille",
+      "pt": "Sucata",
+      "ru": "Металлолом",
+      "zh": "废料"
+    }
+  },
+  {
+    "code": "MetalBeamMaterials",
+    "name": "Metal Beam",
+    "category": "Utility",
+    "locales": {
+      "de": "Metallträger",
+      "fr": "Poutrelle Métallique",
+      "pt": "Viga de Metal",
+      "ru": "Металлическая балка",
+      "zh": "钢梁"
+    }
+  },
+  {
+    "code": "MGAmmo",
+    "name": "12.7mm",
+    "category": "SmallArms",
+    "locales": { "de": "12,7mm", "fr": "12,7mm", "ru": "12.7-мм" }
+  },
+  {
+    "code": "MGC",
+    "name": "KRN886-127 Gast Machine Gun",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "MGTC",
+    "name": "Lamentum mm.IV",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "MGTW",
+    "name": "Malone Ratcatcher MK.1",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "MGW",
+    "name": "Malone MK.2",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "MineBoat",
+    "name": "Bellweather by VAC",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MiniTankAmmo",
+    "name": "30mm",
+    "category": "HeavyArms",
+    "locales": { "fr": "30 mm", "ru": "30мм" }
+  },
+  {
+    "code": "MiniTorpedoAmmo",
+    "name": "Quillback Torpedo",
+    "category": "HeavyAmmo",
+    "locales": {
+      "fr": "Torpille Quillback",
+      "pt": "Torpedo Quillback",
+      "ru": "Торпеда \"Quillback\"",
+      "zh": "Quillback鱼雷"
+    }
+  },
+  {
+    "code": "Mortar",
+    "name": "Cremari Mortar",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "Cremari Mörser",
+      "fr": "Mortier Cremari",
+      "pt": "Morteiro Cremari",
+      "ru": "Миномёт Cremari",
+      "zh": "Cremari迫击炮"
+    }
+  },
+  {
+    "code": "MortarAmmo",
+    "name": "Mortar Shell",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "Mörsergranate",
+      "fr": "Obus de Mortier",
+      "pt": "Munição de Morteiro",
+      "ru": "Минометный Снаряд",
+      "zh": "迫击炮炮弹"
+    }
+  },
+  {
+    "code": "MortarAmmoFL",
+    "name": "Flare Mortar Shell",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "Mörser Leuchtraketen-Geschoss",
+      "fr": "Obus de Mortier Éclairant",
+      "pt": "Munição Sinalizadora de Morteiro",
+      "ru": "Осветительный Минометный Снаряд",
+      "zh": "迫击炮照明弹"
+    }
+  },
+  {
+    "code": "MortarAmmoFlame",
+    "name": "Incendiary Mortar Shell",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "Brand-Mörsermunition",
+      "fr": "Obus de Mortier Incendiaire",
+      "pt": "Munição de morteiro incendiário",
+      "ru": "Зажигательный минометный снаряд",
+      "zh": "迫击炮燃烧弹"
+    }
+  },
+  {
+    "code": "MortarAmmoSH",
+    "name": "Shrapnel Mortar Shell",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "Mörser Schrapnellgranate",
+      "fr": "Obus de Mortier à Fragmentation",
+      "pt": "Projétil Estilhaçante de Morteiro",
+      "ru": "Осколочный минометный снаряд",
+      "zh": "迫击炮破片弹"
+    }
+  },
+  {
+    "code": "MortarTankAmmo",
+    "name": "250mm “Purity” Shell",
+    "category": "HeavyAmmo",
+    "locales": {}
+  },
+  {
+    "code": "MortarTankAmmoBR",
+    "name": "250mm “Fury” Shell",
+    "category": "HeavyAmmo",
+    "locales": {}
+  },
+  {
+    "code": "MortarTankC",
+    "name": "HC-7 “Ballista”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MotorcycleC",
+    "name": "03MM “Caster”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MotorcycleOffensiveC",
+    "name": "00MS “Stinger”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "MotorcycleW",
+    "name": "Kivela Power Wheel 80-1",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "NavalUniformC",
+    "name": "Remex Garb",
+    "category": "Uniforms",
+    "locales": {}
+  },
+  {
+    "code": "NavalUniformW",
+    "name": "Gentleman’s Peacoat",
+    "category": "Uniforms",
+    "locales": {}
+  },
+  {
+    "code": "OfficerUniformC",
+    "name": "Officialis’ Attire",
+    "category": "Uniforms",
+    "locales": {
+      "fr": "Tenue d'Officialis",
+      "pt": "Uniforme Officialis’ Attire",
+      "ru": "Наряд чиновника",
+      "zh": "军官的衣着"
+    }
+  },
+  {
+    "code": "OfficerUniformW",
+    "name": "Officer’s Regalia",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Offizieruniform",
+      "fr": "Parure d'Officier",
+      "pt": "Uniforme Officer’s Regalia",
+      "ru": "Офицерская регалия",
+      "zh": "军官的制服"
+    }
+  },
+  {
+    "code": "Oil",
+    "name": "Oil",
+    "category": "Supplies",
+    "locales": {
+      "de": "Öl",
+      "fr": "Pétrole",
+      "pt": "Óleo crú",
+      "ru": "Нефть",
+      "zh": "石油"
+    }
+  },
+  {
+    "code": "ParatrooperBackpack",
+    "name": "Paratrooper’s Ruck",
+    "category": "Utility",
+    "locales": {
+      "de": "Fallschirmjäger Rucksack",
+      "fr": "Sac de Parachutiste",
+      "pt": "Bolsa de Paraquedista",
+      "ru": "Рюкзак Десантника",
+      "zh": "伞兵背包"
+    }
+  },
+  {
+    "code": "ParatrooperUniformC",
+    "name": "Auster’s Harness",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Auster’s Gurt",
+      "fr": "Harnais Auster",
+      "pt": "Uniforme Auster’s Harness",
+      "ru": "Форма Остера",
+      "zh": "南风部队背带"
+    }
+  },
+  {
+    "code": "ParatrooperUniformW",
+    "name": "Cloudrunner’s Vesture",
+    "category": "Uniforms",
+    "locales": {}
+  },
+  {
+    "code": "Petrol",
+    "name": "Petrol",
+    "category": "Supplies",
+    "locales": { "de": "Benzin", "fr": "Essence", "ru": "Бензин", "zh": "汽油" }
+  },
+  {
+    "code": "PilotMask",
+    "name": "Flight Mask",
+    "category": "Utility",
+    "locales": {
+      "fr": "Masque de Vol",
+      "pt": "Máscara de Piloto",
+      "ru": "Маска пилота",
+      "zh": "飞行面罩"
+    }
+  },
+  {
+    "code": "PilotUniformC",
+    "name": "Lodesman’s Lorica",
+    "category": "Uniforms",
+    "locales": {}
+  },
+  {
+    "code": "PilotUniformW",
+    "name": "Aviator’s Raiment",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Fliegergewand",
+      "fr": "Vêtement d'Aviateur",
+      "pt": "Uniforme de Aviador",
+      "ru": "Одежда Авиатора",
+      "zh": "飞行员戎装"
+    }
+  },
+  {
+    "code": "PipeMaterials",
+    "name": "Pipe",
+    "category": "Supplies",
+    "locales": {
+      "de": "Rohr bzw. \"Pipe\"",
+      "fr": "Tuyau",
+      "pt": "Cano",
+      "ru": "Труба",
+      "zh": "管道"
+    }
+  },
+  {
+    "code": "PistolAmmo",
+    "name": "8mm",
+    "category": "SmallArms",
+    "locales": { "fr": "8 mm", "ru": "8-мм" }
+  },
+  {
+    "code": "PistolC",
+    "name": "Ferro 879",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "PistolLightW",
+    "name": "Cascadier 873",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "PistolW",
+    "name": "Ahti Model 2",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "Radio",
+    "name": "Radio",
+    "category": "Utility",
+    "locales": {
+      "de": "Funkgerät",
+      "pt": "Rádio",
+      "ru": "Рация",
+      "zh": "无线电"
+    }
+  },
+  {
+    "code": "RadioBackpack",
+    "name": "Radio Backpack",
+    "category": "Utility",
+    "locales": {
+      "de": "Rucksack-Funkgerät",
+      "fr": "Transmetteur Radio",
+      "pt": "Mochila de Rádio",
+      "ru": "Радиорюкзак",
+      "zh": "无线电背包"
+    }
+  },
+  {
+    "code": "RainUniformC",
+    "name": "Legionary’s Oilcoat",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Legionärs-Ölmantel",
+      "fr": "Ciré du Légionnaire",
+      "pt": "Uniforme Legionary’s Oilcoat",
+      "ru": "Легионерский дождевик",
+      "zh": "军团油布雨衣"
+    }
+  },
+  {
+    "code": "RareMetal",
+    "name": "Rare Metal",
+    "category": "Supplies",
+    "locales": {
+      "de": "Seltenes Metall",
+      "fr": "Métal Rare",
+      "pt": "Metal Raro",
+      "ru": "Редкий металл",
+      "zh": "稀有金属"
+    }
+  },
+  {
+    "code": "RelicMaterials",
+    "name": "Relic Materials",
+    "category": "Supplies",
+    "locales": {
+      "de": "Relikt-Materialien",
+      "fr": "Anciens Matériaux",
+      "pt": "Materiais Relíquia",
+      "ru": "Реликтовые материалы",
+      "zh": "遗迹材料"
+    }
+  },
+  {
+    "code": "ResourceContainer",
+    "name": "Resource Container",
+    "category": null,
+    "locales": {
+      "de": "Rohstoff Container",
+      "fr": "Conteneur de ressources",
+      "pt": "Contêiner de recursos",
+      "ru": "Контейнер для ресурсов",
+      "zh": "资源集装箱"
+    }
+  },
+  {
+    "code": "Revolver",
+    "name": "Cometa T2-9",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "RevolverAmmo",
+    "name": ".44 Mag",
+    "category": "SmallArms",
+    "locales": { "ru": ".44 Магнум", "zh": ".44弹" }
+  },
+  {
+    "code": "RifleAmmo",
+    "name": "7.62mm",
+    "category": "SmallArms",
+    "locales": { "de": "7,62mm", "fr": "7,62 mm", "ru": "7.62-мм" }
+  },
+  {
+    "code": "RifleAutomaticC",
+    "name": "Catena rt.IV Auto-Rifle",
+    "category": "SmallArms",
+    "locales": {
+      "de": "Catena rt.IV Automatikgewehr",
+      "fr": "Fusil Auto Catena rt.IV",
+      "pt": "Rifle Automático Catena rt.IV",
+      "ru": "Автоматическая винтовка Catena rt.IV",
+      "zh": "Catena IV型自动步枪"
+    }
+  },
+  {
+    "code": "RifleAutomaticW",
+    "name": "Sampo Auto-Rifle 77",
+    "category": "SmallArms",
+    "locales": {
+      "de": "Sampo Selbstladegewehr 77",
+      "fr": "Fusil Auto Sampo 77",
+      "pt": "Rifle Automático Sampo 77",
+      "ru": "Автоматическая винтовка Sampo 77",
+      "zh": "Sampo 77式自动步枪"
+    }
+  },
+  {
+    "code": "RifleC",
+    "name": "Argenti r.II Rifle",
+    "category": "SmallArms",
+    "locales": {
+      "de": "Argenti r.II Gewehr",
+      "fr": "Fusil Argenti r.II",
+      "pt": "Rifle Argenti r.II",
+      "ru": "Винтовка Argenti r.II",
+      "zh": "Argenti r.II步枪"
+    }
+  },
+  {
+    "code": "RifleHeavyC",
+    "name": "Volta r.I Repeater",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "RifleHeavyW",
+    "name": "The Hangman 757",
+    "category": "SmallArms",
+    "locales": {
+      "de": "Die Hangman 757",
+      "fr": "Le Hangman 757",
+      "pt": "O Hangman 757",
+      "ru": "Хангман 757",
+      "zh": "Hangman 757式步枪"
+    }
+  },
+  {
+    "code": "RifleLightC",
+    "name": "Fuscina pi.I",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "RifleLightW",
+    "name": "Blakerow 871",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "RifleLongC",
+    "name": "KRR2-790 Omen",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "RifleLongW",
+    "name": "Clancy Cinder M3",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "RifleShortW",
+    "name": "No.2B Hawthorne",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "RifleW",
+    "name": "No.2 Loughcaster",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "RocketPartBottom",
+    "name": "A0E-9 Rocket Booster",
+    "category": null,
+    "locales": {
+      "de": "A0E-9 Raktenbooster",
+      "fr": "Propulseur de Fusée A0E-9",
+      "pt": "Propulsor de Foguete A0E-9",
+      "ru": "A0E-9 Ракетный Ускоритель",
+      "zh": "A0E-9火箭助推器"
+    }
+  },
+  {
+    "code": "RocketPartCenter",
+    "name": "A0E-9 Rocket Body",
+    "category": null,
+    "locales": {
+      "de": "A0E-9 Raketenkörper",
+      "fr": "Corps de Fusée A0E-9",
+      "pt": "Chassi do Foguete A0E-9",
+      "ru": "Корпус ракеты A0E-9",
+      "zh": "A0E-9火箭箭体"
+    }
+  },
+  {
+    "code": "RocketPartTop",
+    "name": "A0E-9 Rocket Warhead",
+    "category": null,
+    "locales": {
+      "de": "A0E-9 Raketensprengkopf",
+      "fr": "Ogive de Fusée A0E-9",
+      "pt": "Ogiva de foguete A0E-9",
+      "ru": "A0E-9 Ракетная боеголовка",
+      "zh": "A0E-9火箭战斗部"
+    }
+  },
+  {
+    "code": "RpgAmmo",
+    "name": "RPG",
+    "category": "HeavyArms",
+    "locales": { "fr": "Roquette", "ru": "РПГ" }
+  },
+  {
+    "code": "RPGTW",
+    "name": "Cutler Foebreaker",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "RpgW",
+    "name": "Cutler Launcher 4",
+    "category": "HeavyArms",
+    "locales": {}
+  },
+  {
+    "code": "SandbagMaterials",
+    "name": "Sandbag",
+    "category": "Utility",
+    "locales": {
+      "de": "Sandsack",
+      "fr": "Sac de sable",
+      "pt": "Saco de Areia",
+      "ru": "Мешок с песком",
+      "zh": "沙袋"
+    }
+  },
+  {
+    "code": "SatchelChargeT",
+    "name": "Havoc Charge Detonator",
+    "category": "Utility",
+    "locales": {
+      "de": "\"Havoc\" Ladung Zünder",
+      "fr": "Détonateur de Charge Havoc",
+      "pt": "Detonador da Havoc Charge",
+      "ru": "Детонатор Хавок Заряда",
+      "zh": "Havoc Charge起爆器"
+    }
+  },
+  {
+    "code": "SatchelChargeW",
+    "name": "Alligator Charge",
+    "category": "Utility",
+    "locales": {}
+  },
+  {
+    "code": "ScoutTankMultiW",
+    "name": "King Jester Mk. I-1",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ScoutTankOffensiveW",
+    "name": "King Gallant Mk. II",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ScoutTankW",
+    "name": "King Spire Mk. I",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ScoutUniformC",
+    "name": "Recon Camo",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Späher Tarnkleidung",
+      "fr": "Camouflage de Reconnaissance",
+      "pt": "Uniforme Recon",
+      "ru": "Камуфляж разведчика",
+      "zh": "侦察迷彩服"
+    }
+  },
+  {
+    "code": "ScoutUniformW",
+    "name": "Outrider’s Mantle",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Outriders Mantel",
+      "fr": "Manteau d'Éclaireur",
+      "pt": "Uniforme Outrider’s Mantle",
+      "ru": "Дозорная мантия",
+      "zh": "斥候斗篷"
+    }
+  },
+  {
+    "code": "ScoutVehicleMobilityC",
+    "name": "UV-05a “Argonaut”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ScoutVehicleOffensiveC",
+    "name": "UV-24 “Icarus”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ScoutVehicleOffensiveW",
+    "name": "Drummond Spitfire 100d",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ScoutVehicleUtilityC",
+    "name": "UV-5c “Odyssey”",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ScoutVehicleUtilityW",
+    "name": "Drummond Loscann 55c",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ScoutVehicleW",
+    "name": "Drummond 100a",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "ShipPart1",
+    "name": "Naval Hull Segments",
+    "category": null,
+    "locales": {
+      "de": "Schiffsrumpfsegmente",
+      "fr": "Sections de Coque Navale",
+      "pt": "Segmentos Navais",
+      "ru": "Корабельный сегмент корпуса",
+      "zh": "军舰船体分段"
+    }
+  },
+  {
+    "code": "ShipPart2",
+    "name": "Naval Shell Plating",
+    "category": null,
+    "locales": {
+      "de": "Marinepanzerung",
+      "fr": "Placage de Coque Navale",
+      "pt": "Revestimento do casco do navio",
+      "ru": "Корабельная обшивка корпуса",
+      "zh": "军舰外壳覆层"
+    }
+  },
+  {
+    "code": "ShipPart3",
+    "name": "Naval Turbine Components",
+    "category": null,
+    "locales": {
+      "de": "Marine Turbinen Komponenten",
+      "fr": "Composants de Turbines Navales",
+      "pt": "Componentes de turbinas navais",
+      "ru": "Компоненты морских турбин",
+      "zh": "军舰涡轮部件"
+    }
+  },
+  {
+    "code": "ShippingContainer",
+    "name": "Shipping Container",
+    "category": null,
+    "locales": {
+      "de": "Frachtcontainer",
+      "fr": "Conteneur de transport",
+      "pt": "Contêiner de Transporte",
+      "ru": "Грузовой контейнер",
+      "zh": "货运集装箱"
+    }
+  },
+  {
+    "code": "ShotgunAmmo",
+    "name": "Buckshot",
+    "category": "SmallArms",
+    "locales": {
+      "de": "Schrotmunition",
+      "fr": "Chevrotines",
+      "pt": "Cartucho de Escopeta",
+      "ru": "Дробь",
+      "zh": "散弹"
+    }
+  },
+  {
+    "code": "ShotgunC",
+    "name": "KRF1-750 Dragonfly",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "ShotgunW",
+    "name": "No.4 The Pillory Scattergun",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "Shovel",
+    "name": "Shovel",
+    "category": "Utility",
+    "locales": {
+      "de": "Schaufel",
+      "fr": "Pelle",
+      "pt": "Pá",
+      "ru": "Лопата",
+      "zh": "铲子"
+    }
+  },
+  {
+    "code": "SledgeHammer",
+    "name": "Sledge Hammer",
+    "category": "Utility",
+    "locales": {
+      "de": "Vorschlaghammer",
+      "fr": "Masse",
+      "pt": "Marreta",
+      "ru": "Кувалда",
+      "zh": "大锤"
+    }
+  },
+  {
+    "code": "SMGAmmo",
+    "name": "9mm",
+    "category": "SmallArms",
+    "locales": { "fr": "9 mm", "ru": "9-мм" }
+  },
+  {
+    "code": "SMGC",
+    "name": "“The Pitch Gun” mc.V",
+    "category": "SmallArms",
+    "locales": {
+      "de": "Die \"Pitch Gun” mc.V",
+      "fr": "\"Le Pitch Gun\" mc.V",
+      "pt": "\"Le Pitch Gun\" mc.V",
+      "zh": "“The Pitch Gun” mc.V冲锋枪"
+    }
+  },
+  {
+    "code": "SMGHeavyC",
+    "name": "“Lionclaw” mc.VIII",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "SMGHeavyW",
+    "name": "No.1 “The Liar” Submachinegun",
+    "category": "SmallArms",
+    "locales": {
+      "de": "No.1 “The Liar” Maschinenpistole",
+      "fr": "Pistolet-mitrailleur No.1 \"The Liar\"",
+      "pt": "No.1 “The Liar” submetralhadora",
+      "ru": "Пистолет-пулемет No.1 “The Liar”",
+      "zh": "No.1 “The Liar”冲锋枪"
+    }
+  },
+  {
+    "code": "SMGW",
+    "name": "Fiddler Submachine Gun Model 868",
+    "category": "SmallArms",
+    "locales": {
+      "de": "Fiddler Maschinenpistole Model 868",
+      "fr": "Pistolet-mitrailleur Fiddler Model 868",
+      "pt": "Submetralhadora Fiddler Modelo 868",
+      "ru": "Пистолет-пулемет Fiddler Model 868",
+      "zh": "Fiddler868型冲锋枪"
+    }
+  },
+  {
+    "code": "SmokeGrenade",
+    "name": "PT-815 Smoke Grenade",
+    "category": "SmallArms",
+    "locales": {
+      "de": "PT-815 Rauchgranate",
+      "fr": "Grenade Fumigène PT-815",
+      "pt": "Granada de fumaça PT-815",
+      "ru": "Дымовая граната PT-815",
+      "zh": "PT-815烟雾弹"
+    }
+  },
+  {
+    "code": "SniperRifleC",
+    "name": "KRR3-792 Auger",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "SniperRifleW",
+    "name": "Clancy-Raca M4",
+    "category": "SmallArms",
+    "locales": {}
+  },
+  {
+    "code": "SnowUniformC",
+    "name": "Heavy Topcoat",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Schwerer Mantel",
+      "fr": "Pardessus Épais",
+      "pt": "Uniforme Heavy Topcoat",
+      "ru": "Утеплённая шинель",
+      "zh": "厚重棉服"
+    }
+  },
+  {
+    "code": "SnowUniformW",
+    "name": "Caoivish Parka",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Caoivischer Parka",
+      "fr": "Parka Caoivienne",
+      "pt": "Uniforme Caoivish Parka",
+      "ru": "Парка Caoivish",
+      "zh": "Caoivish连帽大衣"
+    }
+  },
+  {
+    "code": "SoldierSupplies",
+    "name": "Soldier Supplies",
+    "category": "Medical",
+    "locales": {
+      "de": "Soldatenausrüstung",
+      "fr": "Fournitures de Soldat",
+      "pt": "Camisas",
+      "ru": "Солдатское снаряжение",
+      "zh": "士兵补给"
+    }
+  },
+  {
+    "code": "SoldierUniformC",
+    "name": "Legionary Fatigues",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Legionärkampfanzug",
+      "fr": "Uniforme de légionnaire",
+      "pt": "Uniforme Legionary Fatigues",
+      "ru": "Одежда легионера",
+      "zh": "军团作战服"
+    }
+  },
+  {
+    "code": "SoldierUniformW",
+    "name": "Infantry Battledress",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Infanterie Kampfanzug",
+      "fr": "Tenue d'infanterie",
+      "pt": "Traje de Batalha de Infantaria",
+      "ru": "Пехотная униформа",
+      "zh": "步兵战斗服"
+    }
+  },
+  {
+    "code": "StickyBomb",
+    "name": "Anti-Tank Sticky Bomb",
+    "category": "HeavyArms",
+    "locales": {
+      "de": "Panzerabwehr-Haftgranate",
+      "fr": "Bombe Collante Antichar",
+      "pt": "Sticky - Granada Adesiva Antitanque",
+      "ru": "Противотанковая липкая бомба",
+      "zh": "反坦克粘弹"
+    }
+  },
+  {
+    "code": "Sulfur",
+    "name": "Sulfur",
+    "category": "Supplies",
+    "locales": {
+      "de": "Schwefel",
+      "fr": "Soufre",
+      "pt": "Enxofre",
+      "ru": "Сера",
+      "zh": "硫磺"
+    }
+  },
+  {
+    "code": "SurfaceWaterMine",
+    "name": "E681-B Hullbreaker Mine",
+    "category": "HeavyAmmo",
+    "locales": {}
+  },
+  {
+    "code": "SwordC",
+    "name": "Eleos Infantry Dagger",
+    "category": "Utility",
+    "locales": { "pt": "Adaga de infantaria Eleos" }
+  },
+  {
+    "code": "TanketteC",
+    "name": "T12 “Actaeon” Tankette",
+    "category": null,
+    "locales": {
+      "fr": "Chenillette T12 \"Actaeon\"",
+      "pt": "T12 “Actaeon” Tanquete",
+      "zh": "T12 “Actaeon\"小坦克"
+    }
+  },
+  {
+    "code": "TanketteFlameC",
+    "name": "T14 “Vesta” Tankette",
+    "category": null,
+    "locales": {
+      "fr": "Chenillette T14 \"Vesta\"",
+      "pt": "T14 “Vesta” Tanquete",
+      "ru": "Танкетка T14 “Vesta”",
+      "zh": "T14 “Vesta”小坦克"
+    }
+  },
+  {
+    "code": "TanketteMultiC",
+    "name": "T13 “Deioneus” Rocket Battery",
+    "category": null,
+    "locales": {
+      "de": "T13 “Deioneus” Raketenbatterie",
+      "fr": "Batterie de Roquette T13 \"Deioneus\"",
+      "pt": "Bateria de foguete “Deioneus” T13",
+      "ru": "Реактивный миномет T13 “Deioneus”",
+      "zh": "T13 “Deioneus”火箭炮车"
+    }
+  },
+  {
+    "code": "TanketteOffensiveC",
+    "name": "T20 “Ixion” Tankette",
+    "category": null,
+    "locales": {
+      "fr": "Chenillette T20 \"Ixion\"",
+      "pt": "T20 “Ixion” Tanquete 30 mm",
+      "ru": "Танкетка T20 “Ixion”",
+      "zh": "T20 “Ixion”小坦克"
+    }
+  },
+  {
+    "code": "TankMine",
+    "name": "Abisme AT-99 Mine",
+    "category": "Utility",
+    "locales": {}
+  },
+  {
+    "code": "TankUniformC",
+    "name": "Tankman’s Coveralls",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Panzerbesatzung-Overalls",
+      "fr": "Combinaison de Tankiste",
+      "pt": "Uniforme Tankman’s Coveralls",
+      "ru": "Комбинезон танкиста",
+      "zh": "坦克兵作战服"
+    }
+  },
+  {
+    "code": "TankUniformW",
+    "name": "Padded Boiler Suit",
+    "category": "Uniforms",
+    "locales": {
+      "de": "Gepolsterter Maschinenraum-Anzug",
+      "fr": "Combinaison Rembourrée",
+      "pt": "Unforme Padded Boiler Suit",
+      "ru": "Стеганный Комбинезон",
+      "zh": "衬垫连体服"
+    }
+  },
+  {
+    "code": "TorpedoAmmo",
+    "name": "Moray Torpedo",
+    "category": "HeavyAmmo",
+    "locales": {
+      "fr": "Torpille Moray",
+      "ru": "Торпеда Moray",
+      "zh": "Moray鱼雷"
+    }
+  },
+  {
+    "code": "TrailerLiquid",
+    "name": "Rooster - Lamploader",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "TrailerMaterial",
+    "name": "Rooster - Tumblebox",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "TrailerResource",
+    "name": "Rooster - Junkwagon",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "TraumaKit",
+    "name": "Trauma Kit",
+    "category": "Medical",
+    "locales": {
+      "de": "Trauma Koffer",
+      "fr": "Kit de Réanimation",
+      "pt": "Kit de Reanimação",
+      "ru": "Реанимационный набор",
+      "zh": "急救箱"
+    }
+  },
+  {
+    "code": "Tripod",
+    "name": "Tripod",
+    "category": "Utility",
+    "locales": {
+      "de": "Dreibein",
+      "fr": "Trépied",
+      "pt": "Tripé",
+      "ru": "Тренога",
+      "zh": "三脚架"
+    }
+  },
+  { "code": "TruckC", "name": "R-1 Hauler", "category": null, "locales": {} },
+  {
+    "code": "TruckDefensiveW",
+    "name": "Dunne Leatherback 2a",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "TruckLiquidC",
+    "name": "RR-3 “Stolon” Tanker",
+    "category": null,
+    "locales": {
+      "de": "RR-3 “Stolon” Tankwagen",
+      "fr": "Camion-citerne RR-3 “Stolon”",
+      "pt": "RR-3 \"Stolon\" caminhão tanque",
+      "ru": "Танкер RR-3 “Stolon”",
+      "zh": "RR-3 “Stolon”油罐车"
+    }
+  },
+  {
+    "code": "TruckLiquidW",
+    "name": "Dunne Fuelrunner 2d",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "TruckMobilityC",
+    "name": "R-5b “Sisyphus” Hauler",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "TruckMobilityW",
+    "name": "Dunne Landrunner 12c",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "TruckMultiC",
+    "name": "R-17 “Retiarius” Skirmisher",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "TruckOffensiveC",
+    "name": "R-9 “Speartip” Escort",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "TruckResourceC",
+    "name": "R-5 “Atlas” Hauler",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "TruckResourceW",
+    "name": "Dunne Loadlugger 3c",
+    "category": null,
+    "locales": {
+      "pt": "Dunne Loadlugger 3C",
+      "ru": "Самосвал Dunne Loadlugger 3c"
+    }
+  },
+  {
+    "code": "TruckW",
+    "name": "Dunne Transport",
+    "category": null,
+    "locales": {}
+  },
+  {
+    "code": "Water",
+    "name": "Water",
+    "category": "Supplies",
+    "locales": {
+      "de": "Wasser",
+      "fr": "Eau",
+      "pt": "Água",
+      "ru": "Вода",
+      "zh": "水"
+    }
+  },
+  {
+    "code": "WaterBucket",
+    "name": "Water Bucket",
+    "category": "Utility",
+    "locales": {
+      "de": "Wassereimer",
+      "fr": "Seau d'eau",
+      "pt": "Balde de Água",
+      "ru": "Ведро для воды",
+      "zh": "水桶"
+    }
+  },
+  {
+    "code": "WaterMine",
+    "name": "E680-S Rudder Lock",
+    "category": "Utility",
+    "locales": {}
+  },
+  {
+    "code": "WaterWallMaterials",
+    "name": "Naval Buoy",
+    "category": "HeavyAmmo",
+    "locales": { "fr": "Bouée Navale", "pt": "Bóia Naval", "zh": "海上浮标" }
+  },
+  {
+    "code": "WindsockT",
+    "name": "Wind Sock",
+    "category": "Utility",
+    "locales": {
+      "de": "Windsack",
+      "fr": "Manche à Air",
+      "pt": "Biruta de vento",
+      "ru": "Ветроуказатель",
+      "zh": "风向袋"
+    }
+  },
+  {
+    "code": "Wood",
+    "name": "Refined Materials",
+    "category": "Supplies",
+    "locales": {
+      "de": "Veredelte Materialien",
+      "fr": "Matériaux Raffinés",
+      "pt": "Materiais Refinados",
+      "ru": "Рафинированные материалы",
+      "zh": "精炼材料"
+    }
+  },
+  {
+    "code": "WorkHammer",
+    "name": "Hammer",
+    "category": "Utility",
+    "locales": {
+      "fr": "Marteau",
+      "pt": "Martelo",
+      "ru": "Молоток",
+      "zh": "锤子"
+    }
+  },
+  {
+    "code": "WorkWrench",
+    "name": "Wrench",
+    "category": "Utility",
+    "locales": {
+      "de": "Schraubenschlüssel",
+      "fr": "Clé à Molette",
+      "pt": "Chave inglesa",
+      "ru": "Гаечный ключ",
+      "zh": "扳手"
+    }
+  },
+  {
+    "code": "Wreckage",
+    "name": "Wreckage",
+    "category": "Supplies",
+    "locales": {
+      "de": "Wrack",
+      "fr": "Débris",
+      "pt": "Destroços",
+      "ru": "Обломки",
+      "zh": "残骸"
+    }
+  }
+]

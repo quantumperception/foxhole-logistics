@@ -1,0 +1,21 @@
+node_modules
+.DS_Store
+dist
+dist-ssr
+*.local
+.env
+.nitro
+.tanstack
+.wrangler
+.output
+.vinxi
+__unconfig*
+todos.json
+
+# Generated route tree
+src/routeTree.gen.ts
+
+# Downloaded sources and private road data (unlicensed upstream: never commit or deploy)
+.asset-cache
+.data-cache
+public/map/roads.*

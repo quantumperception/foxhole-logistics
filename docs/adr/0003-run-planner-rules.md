@@ -1,0 +1,27 @@
+# 3. Run planner rules
+
+Date: 2026-11-27. Status: accepted.
+
+## Decision
+
+- A run has one destination and delivers either supplies or one vehicle. It ends at the
+  destination. A start point is optional; without one the route begins at the best first stop.
+- The optimiser minimises total active run time: travel, gathering and production timers.
+- Production is modelled as "submit" and a later "collect" at the same site. A sequential
+  plan is the exact baseline; an interleaving pass is kept only when it lowers total time.
+- Gathering time counts, at a per-method rate from settings. Fields by default; mines are an
+  optional toggle with a "stock not guaranteed" warning.
+- Timers over 30 minutes split the run into phases; active and elapsed time are reported
+  separately. The Mass Production Factory is only used when "allow MPF" is on.
+- Queues are assumed empty and the plan says so.
+- Imported stockpiles are used when pulling from them is faster than crafting. Age under
+  6 h is used freely, 6-24 h with a warning, over 24 h ignored (both are settings).
+- Cargo: one transport per run; a leg needing N loads costs 2N-1 traversals.
+- Land only. No road path returns "no land route" plus the nearest friendly seaport.
+  Blocked points remove road edges.
+- Enemy-controlled road vertices are excluded in safe mode; neutral ones are allowed.
+  Control is the owner of the nearest town base or relic base.
+- Tech: everything is assumed unlocked; per-item toggles exclude what is not.
+- Steps that need a player facility use pinned sites. When none has the needed capability
+  the plan is returned incomplete with a prompt to pin one.
+- Runs are saved per war with a check-off per step and "re-plan remaining steps".

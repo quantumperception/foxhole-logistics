@@ -1,0 +1,22 @@
+Foxhole Logistics is an unofficial, non-commercial fan tool. It is not affiliated with or
+endorsed by Siege Camp.
+
+Foxhole, its map art and its map icons are (c) Siege Camp (Clapfoot Inc.).
+  Source: https://github.com/clapfoot/warapi (Images/), licensed CC BY-NC 4.0.
+  Region images were converted to WebP and masked to their hex shape; icons were packed
+  into an atlas and tinted with the team colours recommended by the War API README.
+
+Live map data: the public Foxhole War API (https://github.com/clapfoot/warapi).
+
+Hex layout table: notbadjon/foxhole-hexes, MIT License.
+  https://github.com/notbadjon/foxhole-hexes
+
+Item catalog and stockpile export format: xurxogr/foxhole-stockpiles, MIT License.
+  https://github.com/xurxogr/foxhole-stockpiles
+
+Recipes and vehicle data: the Foxhole community wiki (https://foxhole.wiki.gg),
+  licensed CC BY-NC-SA 4.0. Derived recipe data in this project is shared under the same
+  licence.
+
+Road network (private local builds only): LogiWaze by NoUDerp, based on the original
+  foxhole-router by Hayden (foxholestats.com). https://github.com/NoUDerp/LogiWaze

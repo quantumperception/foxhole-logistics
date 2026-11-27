@@ -1,0 +1,9 @@
+Terminus - Rising Loom - Seaport - Public - X: 0.4577449 Y: 0.6644695,2026.06.23-16.30.38
+Argenti r.II Rifle (Crate),32
+Booker Storm Rifle Model 838 (Crate),0
+7.62mm (Crate),60
+
+O’Brien V.101 Freeman,2
+T3 “Xiphos”,0
+
+Basic Materials (Crate),25
