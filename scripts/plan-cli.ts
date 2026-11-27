@@ -55,18 +55,18 @@ const destination = structures.find(
 )
 if (!destination) throw new Error(`no ${faction} base at "${place}"`)
 
+function loadGraph(file: string) {
+  const b = readFileSync(file)
+  return buildGraph(
+    parseRoads(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)),
+  )
+}
+
 const ROADS = 'public/map/roads.bin'
 let t = performance.now()
-const graph = existsSync(ROADS)
-  ? buildGraph(
-      parseRoads(
-        (() => {
-          const b = readFileSync(ROADS)
-          return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)
-        })(),
-      ),
-    )
-  : null
+const graph = existsSync(ROADS) ? loadGraph(ROADS) : null
+const SEA = 'public/map/sea.bin'
+const seaGraph = existsSync(SEA) ? loadGraph(SEA) : null
 console.log(
   graph
     ? `road graph: ${graph.vertexCount} vertices (${Math.round(performance.now() - t)} ms)`
@@ -84,7 +84,7 @@ const sites = structures.map((s): PlanSite => ({
 }))
 
 t = performance.now()
-const plan = planRequest(data, createPlannerCache(graph), {
+const plan = planRequest(data, createPlannerCache(graph, seaGraph), {
   goal: { kind: 'supplies', items: [{ item, crates: Number(crates) }] },
   destinationId: destination.key,
   start: null,
@@ -112,7 +112,7 @@ plan.steps.forEach((s, i) => {
   const leg = plan.legs.find((l) => l.toStep === i)
   if (leg) {
     console.log(
-      `      ↓ ${formatDistance(leg.metres)}, ${formatDuration(leg.travelSec)}, ${leg.loads} load(s), ${leg.path.length} points${leg.approximate ? ', approximate' : ''}`,
+      `      ↓ ${formatDistance(leg.metres)}, ${formatDuration(leg.travelSec)}, ${leg.loads} load(s), ${leg.path.length} points${leg.approximate ? ', approximate' : ''}${leg.sea ? `, by sea ${leg.sea.fromPort} -> ${leg.sea.toPort}` : ''}`,
     )
   }
   console.log(`  ${i + 1}. ${s.title} @ ${s.siteLabel}`)

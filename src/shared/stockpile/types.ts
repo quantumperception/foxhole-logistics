@@ -8,6 +8,19 @@ export interface ItemNameRow {
   category: string | null
   /** Display names in other languages, keyed by language code, when they differ. */
   locales: Record<string, string>
+  /** The game's one-line description of the item. */
+  description?: string | null
+  /** Cell index in the item icon atlas (public/items/atlas.webp); null when no icon. */
+  icon?: number | null
+}
+
+/** Layout of the item icon atlas, written next to the catalog by the build script. */
+export interface ItemIconAtlas {
+  /** Cell size in pixels. */
+  cell: number
+  cols: number
+  rows: number
+  count: number
 }
 
 export interface StockpileItem {

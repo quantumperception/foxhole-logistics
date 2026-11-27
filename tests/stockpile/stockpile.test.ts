@@ -485,6 +485,71 @@ describe('plan request', () => {
     expect(plan.warnings.join(' ')).toContain('imported a while ago')
   })
 
+  describe('stock only and deadline', () => {
+    const stock = [
+      {
+        item: '7.62mm',
+        units: 400,
+        siteId: 'depot-near',
+        label: 'depot-near',
+      },
+    ]
+
+    it('moves existing stock without gathering or producing', () => {
+      const plan = planRequest(
+        data,
+        createPlannerCache(graph),
+        request({
+          pickups: stock,
+          options: { ...request().options, stockOnly: true },
+        }),
+      )
+      expect(plan.complete).toBe(true)
+      expect(plan.usedStockpiles).toBe(true)
+      expect(plan.steps.map((s) => s.action)).toEqual(['pickup', 'deliver'])
+    })
+
+    it('reports what stock cannot cover instead of planning production', () => {
+      const plan = planRequest(
+        data,
+        createPlannerCache(graph),
+        request({ options: { ...request().options, stockOnly: true } }),
+      )
+      expect(plan.complete).toBe(false)
+      expect(plan.missing.join(' ')).toContain('Not enough stock on hand')
+    })
+
+    it('flags a plan that cannot make the deadline and names what must be made', () => {
+      const plan = planRequest(
+        data,
+        createPlannerCache(graph),
+        request({ options: { ...request().options, deadlineSec: 60 } }),
+      )
+      expect(plan.deadline).toMatchObject({ limitSec: 60, met: false })
+      expect(plan.deadline!.overBySec).toBeGreaterThan(0)
+      expect(plan.deadline!.productionItems.length).toBeGreaterThan(0)
+    })
+
+    it('meets a deadline from stock', () => {
+      const plan = planRequest(
+        data,
+        createPlannerCache(graph),
+        request({
+          pickups: stock,
+          options: { ...request().options, deadlineSec: 3600 },
+        }),
+      )
+      expect(plan.deadline).toMatchObject({ met: true, overBySec: 0 })
+      expect(plan.deadline!.productionItems).toEqual([])
+    })
+
+    it('has no deadline unless one is requested', () => {
+      expect(
+        planRequest(data, createPlannerCache(graph), request()).deadline,
+      ).toBeNull()
+    })
+  })
+
   it('crafts anyway when asked to, or when the stock is a long detour', () => {
     const pickups = [
       { item: '7.62mm', units: 400, siteId: 'depot-far', label: 'depot-far' },

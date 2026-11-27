@@ -17,7 +17,14 @@ Date: 2026-11-27. Status: accepted.
 - Imported stockpiles are used when pulling from them is faster than crafting. Age under
   6 h is used freely, 6-24 h with a warning, over 24 h ignored (both are settings).
 - Cargo: one transport per run; a leg needing N loads costs 2N-1 traversals.
-- Land only. No road path returns "no land route" plus the nearest friendly seaport.
+- Trucks drive; a leg may instead go truck, ship, truck between two friendly seaports
+  (Seaport, icon 52) when that is quicker, or when no road joins the two ends. A seaport
+  is only used when real roads (not a straight-line guess) lead to it. Ships sail over a
+  water grid read from the region art (`public/map/sea.bin`). A ship leg costs the sailing
+  time plus a fixed load and unload time at each port, and trucks and the ship each make
+  their own number of trips. Ship speed, capacity and port time are estimates; a ship is
+  assumed ready at the port; sea control and naval enemies are not modelled. Without the
+  sea graph, no road path returns "no land route" plus the nearest friendly seaport.
   Blocked points remove road edges.
 - Enemy-controlled road vertices are excluded in safe mode; neutral ones are allowed.
   Control is the owner of the nearest town base or relic base.

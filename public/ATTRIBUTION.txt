@@ -11,8 +11,12 @@ Live map data: the public Foxhole War API (https://github.com/clapfoot/warapi).
 Hex layout table: notbadjon/foxhole-hexes, MIT License.
   https://github.com/notbadjon/foxhole-hexes
 
-Item catalog and stockpile export format: xurxogr/foxhole-stockpiles, MIT License.
+Item catalog (names, categories, descriptions) and stockpile export format: xurxogr/foxhole-stockpiles, MIT License.
   https://github.com/xurxogr/foxhole-stockpiles
+
+Item icons: Foxhole game art (c) Siege Camp, as processed by FIR (Foxhole Inventory Report)
+  by GICodeWarrior. FIR offers them under fair use only; they carry no licence.
+  https://github.com/GICodeWarrior/fir
 
 Recipes and vehicle data: the Foxhole community wiki (https://foxhole.wiki.gg),
   licensed CC BY-NC-SA 4.0. Derived recipe data in this project is shared under the same

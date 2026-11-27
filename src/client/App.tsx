@@ -403,6 +403,9 @@ export default function App() {
         allowMpf: settings.allowMpf,
         safeRoutesOnly: settings.safeRoutesOnly,
         craftFromScratch: core.craftFromScratch,
+        stockOnly: core.stockOnly,
+        deadlineSec:
+          core.deadlineMin !== null ? Math.round(core.deadlineMin * 60) : null,
         locked: settings.lockedTech,
       },
       sites,
@@ -489,6 +492,11 @@ export default function App() {
         goal: run.goal,
         transportName: run.transportName,
         craftFromScratch: run.options.craftFromScratch,
+        stockOnly: run.options.stockOnly ?? false,
+        // Runs saved before deadlines existed have none.
+        deadlineMin: run.options.deadlineSec
+          ? run.options.deadlineSec / 60
+          : null,
       },
       run.destinationId,
       startAt,
@@ -724,9 +732,10 @@ export default function App() {
           )}
 
           {tab === 'plan' &&
-            (faction && recipeData ? (
+            (faction && recipeData && itemNames ? (
               <PlannerPanel
                 data={recipeData}
+                catalog={itemNames}
                 faction={faction}
                 destinationLabel={selectedLabel}
                 hasStart={start !== null}

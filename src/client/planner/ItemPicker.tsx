@@ -1,0 +1,218 @@
+// Item picker for the run planner: search, filter by category, and recognise items by
+// icon and by what they cost and where they are made.
+
+import { useMemo, useState } from 'react'
+import { inputClass } from '../ui'
+import atlasJson from '#/shared/data/item-icon-atlas.json'
+import {
+  ITEM_CATEGORIES,
+  categoryCounts,
+  categoryLabel,
+  groupItemOptions,
+  itemSummary,
+} from '#/shared/planner/item-options'
+import { formatDuration } from '#/shared/planner/timing'
+import type { ItemCategoryId, ItemOption } from '#/shared/planner/item-options'
+import type { ItemIconAtlas } from '#/shared/stockpile/types'
+
+const atlas: ItemIconAtlas = atlasJson
+
+export function ItemIcon(props: {
+  icon: number | null
+  name: string
+  size: number
+}) {
+  const { icon, size } = props
+  const box = {
+    width: size,
+    height: size,
+    flex: 'none',
+  }
+  if (icon === null) {
+    // No art for this item (newer than the icon set): show its initial instead.
+    return (
+      <span
+        aria-hidden="true"
+        style={box}
+        className="flex items-center justify-center rounded bg-zinc-700 text-xs font-semibold text-zinc-300"
+      >
+        {props.name.replace(/[^A-Za-z0-9]/g, '').charAt(0) || '?'}
+      </span>
+    )
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="rounded bg-zinc-800"
+      style={{
+        ...box,
+        backgroundImage: 'url(/items/atlas.webp)',
+        backgroundSize: `${atlas.cols * size}px ${atlas.rows * size}px`,
+        backgroundPosition: `-${(icon % atlas.cols) * size}px -${Math.floor(icon / atlas.cols) * size}px`,
+      }}
+    />
+  )
+}
+
+const FACTION_TAG: Record<string, { label: string; className: string }> = {
+  WARDENS: { label: 'Warden', className: 'bg-sky-500/20 text-sky-200' },
+  COLONIALS: { label: 'Colonial', className: 'bg-lime-500/20 text-lime-200' },
+}
+
+function Tags(props: { option: ItemOption }) {
+  const { option } = props
+  const faction = FACTION_TAG[option.faction] as
+    (typeof FACTION_TAG)[string] | undefined
+  return (
+    <>
+      {faction && (
+        <span className={`rounded px-1 text-[10px] ${faction.className}`}>
+          {faction.label}
+        </span>
+      )}
+      {option.needsFacility && (
+        <span
+          className="rounded bg-violet-500/20 px-1 text-[10px] text-violet-200"
+          title="Made at a player facility: needs a pinned site"
+        >
+          Facility
+        </span>
+      )}
+    </>
+  )
+}
+
+export function ItemDetails(props: { option: ItemOption }) {
+  const { option } = props
+  const madeAt = option.sourceCategory
+    ? `${option.source} › ${option.sourceCategory}`
+    : option.source
+  return (
+    <div className="flex gap-2 rounded border border-zinc-700 bg-zinc-950/60 p-2 text-xs">
+      <ItemIcon icon={option.icon} name={option.name} size={48} />
+      <div className="min-w-0 space-y-0.5">
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="font-semibold text-zinc-50">{option.name}</span>
+          <Tags option={option} />
+        </div>
+        <div className="text-zinc-400">
+          {categoryLabel(option.category)} · made at {madeAt}
+        </div>
+        {option.description && (
+          <div className="text-zinc-300">{option.description}</div>
+        )}
+        <div className="text-zinc-400">
+          {itemSummary(option)}
+          {option.crateSeconds !== null && option.crateSeconds > 0
+            ? ` · ${formatDuration(option.crateSeconds)} per crate`
+            : ''}
+          {option.mpfable ? ' · can be mass produced' : ''}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ItemPicker(props: {
+  options: ReadonlyArray<ItemOption>
+  selected: string | null
+  onSelect: (name: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState<ItemCategoryId | null>(null)
+
+  const counts = useMemo(() => categoryCounts(props.options), [props.options])
+  const groups = useMemo(
+    () => groupItemOptions(props.options, query, category),
+    [props.options, query, category],
+  )
+  const shown = groups.reduce((n, g) => n + g.options.length, 0)
+
+  const chip = (id: ItemCategoryId | null, label: string, count: number) => (
+    <button
+      key={id ?? 'all'}
+      type="button"
+      aria-pressed={category === id}
+      onClick={() => setCategory(id)}
+      className={`rounded border px-1.5 py-0.5 text-[11px] ${
+        category === id
+          ? 'border-sky-500 bg-sky-600/30 text-sky-100'
+          : 'border-zinc-700 text-zinc-400 hover:text-zinc-200'
+      }`}
+    >
+      {label} <span className="opacity-60">{count}</span>
+    </button>
+  )
+
+  return (
+    <div className="space-y-1.5">
+      <input
+        className={inputClass}
+        type="search"
+        placeholder="Search by name, use or ingredient"
+        aria-label="Search items"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          // Enter picks the first match, so a search can be finished from the keyboard.
+          if (e.key === 'Enter' && shown > 0) {
+            props.onSelect(groups[0].options[0].name)
+          }
+        }}
+      />
+      <div className="flex flex-wrap gap-1" aria-label="Item categories">
+        {chip(null, 'All', props.options.length)}
+        {ITEM_CATEGORIES.filter((c) => counts.has(c.id)).map((c) =>
+          chip(c.id, c.label, counts.get(c.id) ?? 0),
+        )}
+      </div>
+      <div
+        role="listbox"
+        aria-label="Items"
+        className="max-h-64 overflow-y-auto rounded border border-zinc-800 bg-zinc-950/40"
+      >
+        {groups.map((group) => (
+          <div key={group.category} role="group" aria-label={group.label}>
+            <div className="sticky top-0 z-10 bg-zinc-800 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-zinc-300">
+              {group.label}
+            </div>
+            {group.options.map((option) => {
+              const active = option.name === props.selected
+              return (
+                <button
+                  key={option.name}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  title={option.description ?? option.name}
+                  onClick={() => props.onSelect(option.name)}
+                  className={`flex w-full items-center gap-2 border-t border-zinc-800/70 px-2 py-1 text-left ${
+                    active ? 'bg-sky-600/25' : 'hover:bg-zinc-800/70'
+                  }`}
+                >
+                  <ItemIcon icon={option.icon} name={option.name} size={32} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1">
+                      <span className="truncate text-xs font-medium text-zinc-100">
+                        {option.name}
+                      </span>
+                      <Tags option={option} />
+                    </span>
+                    <span className="block truncate text-[11px] text-zinc-400">
+                      {itemSummary(option)}
+                    </span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        ))}
+        {shown === 0 && (
+          <div className="px-2 py-3 text-xs text-zinc-500">
+            No items match. Try fewer words or another category.
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

@@ -1,10 +1,12 @@
 /// <reference lib="webworker" />
-// Runs the planner off the main thread. The road graph is fetched once; when it is absent
-// (public builds ship without it) plans fall back to straight-line legs.
+// Runs the planner off the main thread. The road and sea graphs are fetched once; without
+// roads (public builds ship without them) plans fall back to straight-line legs, and
+// without the sea graph plans stay on land.
 
 import recipes from '#/shared/data/recipes.json'
 import { createPlannerCache, planRequest } from '#/shared/planner/plan-entry'
 import { buildGraph, parseRoads } from '#/shared/planner/road-graph'
+import type { RoadGraph } from '#/shared/planner/road-graph'
 import type {
   PlanRequest,
   PlanResponse,
@@ -24,17 +26,25 @@ export type PlannerReply =
 const data = recipes as unknown as RecipeData
 let cachePromise: Promise<PlannerCache> | null = null
 
-async function loadCache(): Promise<PlannerCache> {
+async function loadGraph(url: string): Promise<RoadGraph | null> {
   try {
-    const res = await fetch('/map/roads.bin')
-    if (!res.ok) return createPlannerCache(null)
+    const res = await fetch(url)
+    if (!res.ok) return null
     const type = res.headers.get('content-type') ?? ''
-    // A missing file can come back as the app's HTML shell; that is not a road graph.
-    if (type.includes('text/html')) return createPlannerCache(null)
-    return createPlannerCache(buildGraph(parseRoads(await res.arrayBuffer())))
+    // A missing file can come back as the app's HTML shell; that is not a graph.
+    if (type.includes('text/html')) return null
+    return buildGraph(parseRoads(await res.arrayBuffer()))
   } catch {
-    return createPlannerCache(null)
+    return null
   }
+}
+
+async function loadCache(): Promise<PlannerCache> {
+  const [roads, sea] = await Promise.all([
+    loadGraph('/map/roads.bin'),
+    loadGraph('/map/sea.bin'),
+  ])
+  return createPlannerCache(roads, sea)
 }
 
 self.onmessage = async (event: MessageEvent<PlannerMessage>) => {

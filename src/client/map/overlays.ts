@@ -106,6 +106,30 @@ export function overlays(args: {
         },
       }),
     )
+    // Sailed stretches are drawn over the route in teal, so ships read differently from trucks.
+    const sailed = plan.legs.flatMap((l) =>
+      (l.segments ?? [])
+        .filter((s) => s.mode === 'sea')
+        .map((s) => ({ path: s.path, toStep: l.toStep })),
+    )
+    if (sailed.length > 0) {
+      layers.push(
+        new PathLayer<{ path: Array<[number, number]>; toStep: number }>({
+          id: 'route-sea',
+          data: sailed,
+          getPath: (s) => s.path,
+          getColor: (s) =>
+            s.toStep === args.highlightStep
+              ? [255, 255, 255, 255]
+              : [45, 212, 191, 255],
+          getWidth: 4,
+          widthUnits: 'pixels',
+          capRounded: true,
+          jointRounded: true,
+          updateTriggers: { getColor: [args.highlightStep] },
+        }),
+      )
+    }
     // Several steps can share a site; one marker lists all their numbers.
     const stops = new Map<string, Stop & { numbers: Array<number> }>()
     plan.steps.forEach((s, i) => {

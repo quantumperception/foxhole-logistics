@@ -3,22 +3,31 @@
 import { useMemo, useState } from 'react'
 import { settingsStore, useSettings } from '../settings'
 import { Button, Notice, SectionTitle, inputClass } from '../ui'
+import { ItemDetails, ItemIcon, ItemPicker } from './ItemPicker'
 import type { SavedRun } from '../data/user-data'
+import { buildItemOptions } from '#/shared/planner/item-options'
 import { transportOptions } from '#/shared/planner/plan-entry'
 import { formatDistance, formatDuration } from '#/shared/planner/timing'
 import type { PlanResponse } from '#/shared/planner/plan-entry'
 import type { RecipeData } from '#/shared/planner/recipe-types'
 import type { Faction, RunGoal } from '#/shared/planner/requirements'
 import type { GatherMethod } from '#/shared/planner/timing'
+import type { ItemNameRow } from '#/shared/stockpile/types'
 
 export interface RunCore {
   goal: RunGoal
   transportName: string
   craftFromScratch: boolean
+  /** Only move goods that already exist: no gathering or production. */
+  stockOnly: boolean
+  /** Minutes until the goods are needed, or null for no deadline. */
+  deadlineMin: number | null
 }
 
 interface Props {
   data: RecipeData
+  /** Item names, categories, descriptions and icons. */
+  catalog: ReadonlyArray<ItemNameRow>
   faction: Faction
   destinationLabel: string | null
   hasStart: boolean
@@ -96,6 +105,33 @@ function Totals(props: { plan: PlanResponse }) {
   )
 }
 
+function DeadlineNotice(props: { plan: PlanResponse }) {
+  const d = props.plan.deadline
+  if (!d) return null
+  if (d.met) {
+    return (
+      <Notice tone="info">
+        Fits your deadline: {formatDuration(d.elapsedSec)} of{' '}
+        {formatDuration(d.limitSec)}.
+      </Notice>
+    )
+  }
+  return (
+    <Notice tone="warn">
+      {props.plan.complete
+        ? `Misses your ${formatDuration(d.limitSec)} deadline by ${formatDuration(d.overBySec)} (${formatDuration(d.elapsedSec)} in total).`
+        : `Cannot be done within ${formatDuration(d.limitSec)}.`}
+      {d.productionItems.length > 0 && (
+        <div className="mt-1">
+          Not available from stock, so it has to be made:{' '}
+          {d.productionItems.join(', ')}. Import stockpiles that hold these, or
+          ask for a smaller or different delivery.
+        </div>
+      )}
+    </Notice>
+  )
+}
+
 function StepList(props: {
   run: SavedRun
   onToggle: (taskId: string) => void
@@ -124,6 +160,11 @@ function StepList(props: {
                 ↓ {formatDistance(leg.metres)} · {formatDuration(leg.travelSec)}
                 {leg.loads > 1 ? ` · ${leg.loads} loads` : ''}
                 {leg.approximate ? ' · estimate, no road data' : ''}
+                {leg.sea
+                  ? ` · by sea: ${leg.sea.fromPort} → ${leg.sea.toPort}${
+                      leg.sea.loads > 1 ? `, ${leg.sea.loads} ship loads` : ''
+                    }`
+                  : ''}
               </div>
             )}
             <label
@@ -181,24 +222,26 @@ export function PlannerPanel(props: Props) {
   const [items, setItems] = useState<Array<{ item: string; crates: number }>>(
     [],
   )
-  const [itemInput, setItemInput] = useState('')
+  const [selectedItem, setSelectedItem] = useState<string | null>(null)
   const [cratesInput, setCratesInput] = useState('10')
   const [vehicle, setVehicle] = useState('')
   const [transportName, setTransportName] = useState('')
   const [craftFromScratch, setCraftFromScratch] = useState(false)
+  const [stockOnly, setStockOnly] = useState(false)
+  const [deadlineInput, setDeadlineInput] = useState('')
+  const deadlineMin = Number(deadlineInput) > 0 ? Number(deadlineInput) : null
 
-  const vehicleNames = useMemo(
-    () => new Set(data.vehicles.map((v) => v.name)),
-    [data],
+  const itemOptions = useMemo(
+    () => buildItemOptions(data, props.catalog, faction),
+    [data, props.catalog, faction],
   )
-  const supplyItems = useMemo(() => {
-    const names = new Set<string>()
-    for (const r of data.recipes) {
-      if (!r.crateCapacity || vehicleNames.has(r.output)) continue
-      if (factionOk(r.faction, faction)) names.add(r.output)
-    }
-    return [...names].sort((a, b) => a.localeCompare(b))
-  }, [data, faction, vehicleNames])
+  const optionByName = useMemo(
+    () => new Map(itemOptions.map((o) => [o.name, o])),
+    [itemOptions],
+  )
+  const selectedOption = selectedItem
+    ? (optionByName.get(selectedItem) ?? null)
+    : null
   const vehicles = useMemo(() => {
     const buildable = new Set(
       data.recipes
@@ -220,16 +263,13 @@ export function PlannerPanel(props: Props) {
 
   const addItem = () => {
     const crates = Math.floor(Number(cratesInput))
-    if (!supplyItems.includes(itemInput) || !(crates > 0)) return
+    if (!selectedOption || !(crates > 0)) return
+    const item = selectedOption.name
     setItems((prev) => {
-      const rest = prev.filter((p) => p.item !== itemInput)
-      const existing = prev.find((p) => p.item === itemInput)
-      return [
-        ...rest,
-        { item: itemInput, crates: crates + (existing?.crates ?? 0) },
-      ]
+      const rest = prev.filter((p) => p.item !== item)
+      const existing = prev.find((p) => p.item === item)
+      return [...rest, { item, crates: crates + (existing?.crates ?? 0) }]
     })
-    setItemInput('')
   }
 
   const goal: RunGoal | null =
@@ -273,6 +313,7 @@ export function PlannerPanel(props: Props) {
             </ul>
           </Notice>
         )}
+        <DeadlineNotice plan={plan} />
         <Totals plan={plan} />
         {!plan.hasRoads && (
           <Notice tone="info">
@@ -338,35 +379,33 @@ export function PlannerPanel(props: Props) {
 
       {mode === 'supplies' ? (
         <div className="space-y-2">
-          <div className="flex gap-1">
-            <input
-              className={inputClass}
-              list="supply-items"
-              placeholder="Item, e.g. 7.62mm"
-              aria-label="Item"
-              value={itemInput}
-              onChange={(e) => setItemInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addItem()}
-            />
-            <datalist id="supply-items">
-              {supplyItems.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
-            <input
-              className={`${inputClass} !w-16`}
-              type="number"
-              min={1}
-              aria-label="Crates"
-              value={cratesInput}
-              onChange={(e) => setCratesInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addItem()}
-            />
-            <Button
-              onClick={addItem}
-              disabled={!supplyItems.includes(itemInput)}
-            >
-              Add
+          <ItemPicker
+            options={itemOptions}
+            selected={selectedItem}
+            onSelect={setSelectedItem}
+          />
+          {selectedOption ? (
+            <ItemDetails option={selectedOption} />
+          ) : (
+            <div className="text-xs text-zinc-500">
+              Pick an item above to see what it is and what it costs.
+            </div>
+          )}
+          <div className="flex items-center gap-1">
+            <label className="flex flex-1 items-center gap-2 text-xs text-zinc-300">
+              Crates
+              <input
+                className={`${inputClass} !w-20`}
+                type="number"
+                min={1}
+                aria-label="Crates"
+                value={cratesInput}
+                onChange={(e) => setCratesInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && addItem()}
+              />
+            </label>
+            <Button onClick={addItem} disabled={!selectedOption}>
+              Add to run
             </Button>
           </div>
           {items.length > 0 && (
@@ -376,8 +415,15 @@ export function PlannerPanel(props: Props) {
                   key={it.item}
                   className="flex items-center justify-between rounded bg-zinc-950/60 px-2 py-1 text-xs"
                 >
-                  <span>
-                    {it.crates} crate{it.crates === 1 ? '' : 's'} · {it.item}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <ItemIcon
+                      icon={optionByName.get(it.item)?.icon ?? null}
+                      name={it.item}
+                      size={24}
+                    />
+                    <span className="truncate">
+                      {it.crates} crate{it.crates === 1 ? '' : 's'} · {it.item}
+                    </span>
                   </span>
                   <button
                     type="button"
@@ -449,9 +495,27 @@ export function PlannerPanel(props: Props) {
           checked={settings.safeRoutesOnly}
           onChange={(v) => settingsStore.patch({ safeRoutesOnly: v })}
         />
+        <label className="flex items-center gap-2 text-xs text-zinc-300">
+          Needed within
+          <input
+            className={`${inputClass} !w-20`}
+            type="number"
+            min={1}
+            placeholder="min"
+            aria-label="Deadline in minutes"
+            value={deadlineInput}
+            onChange={(e) => setDeadlineInput(e.target.value)}
+          />
+          minutes (real time)
+        </label>
+        <Toggle
+          label="Stock only: move existing goods, no gathering or production"
+          checked={stockOnly}
+          onChange={setStockOnly}
+        />
         <Toggle
           label="Craft from scratch (ignore my stockpiles)"
-          checked={craftFromScratch}
+          checked={craftFromScratch && !stockOnly}
           onChange={setCraftFromScratch}
         />
         <Toggle
@@ -490,7 +554,13 @@ export function PlannerPanel(props: Props) {
         disabled={blocker !== null || props.busy}
         onClick={() =>
           goal &&
-          props.onPlan({ goal, transportName: transport, craftFromScratch })
+          props.onPlan({
+            goal,
+            transportName: transport,
+            craftFromScratch: craftFromScratch && !stockOnly,
+            stockOnly,
+            deadlineMin,
+          })
         }
       >
         {props.busy ? 'Planning…' : 'Plan run'}

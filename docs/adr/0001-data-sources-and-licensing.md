@@ -18,13 +18,18 @@ recipes. Everything else must come from other sources.
 | Stockpile contents         | game clipboard export pasted by the user | user's own data                     |
 | Item catalog               | `xurxogr/foxhole-stockpiles`             | MIT                                 |
 | Recipes, vehicles          | foxhole.wiki.gg Cargo tables             | CC BY-NC-SA 4.0                     |
+| Item icons                 | `GICodeWarrior/fir` icon set (Update 63) | **none** (Siege Camp art, fair use) |
 | Road graph                 | LogiWaze `road_source.geojson`           | **none**                            |
+| Sea graph                  | water pixels of our region art           | CC BY-NC 4.0 (derived, committed)   |
 
 - The app is non-commercial and shows attribution in the UI and `public/ATTRIBUTION.txt`.
 - LogiWaze road data is used for private local use only. The downloaded source and the
   generated graph are gitignored and never pushed or deployed publicly until its author
   gives permission. Without the graph the planner falls back to straight-line legs.
 - The planner depends on our own graph format, so the road source can be replaced.
+- Item icons are Siege Camp game art. FIR's code is MIT, but it offers the icons under fair
+  use only, with no licence. They are packed into `public/items/atlas.webp` for this
+  personal tool; decide whether to keep them before publishing the repo or a build.
 
 ## Consequences
 
