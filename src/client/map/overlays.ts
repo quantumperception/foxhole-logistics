@@ -2,18 +2,23 @@
 // blocked points, the start point and stockpile markers.
 
 import { PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
-import { PINNED_LAYER_ID } from './WorldMap'
 import type { Layer } from '@deck.gl/core'
 import type { BlockedPointRecord } from '../data/user-data'
 import type { PinnedSite } from '#/shared/pinned-site'
 import type { LogiPlan, PlanLeg } from '#/shared/planner/plan-run'
 
-const FONT = 'system-ui, Segoe UI, sans-serif'
+/** Ids of the overlay layers that show a hover card. */
+export const PINNED_LAYER_ID = 'pinned-sites'
+export const ROUTE_STOPS_LAYER_ID = 'route-stops'
+export const BLOCKED_LAYER_ID = 'blocked-points'
+export const START_LAYER_ID = 'start-point'
 
-interface Stop {
+export interface RouteStop {
   position: [number, number]
   label: string
   done: boolean
+  /** Indexes into the plan's steps of every step at this stop. */
+  steps: Array<number>
 }
 
 export function underlays(args: {
@@ -51,14 +56,17 @@ export function overlays(args: {
   blockedRadius: number
   start: { wx: number; wy: number } | null
   selectedId: string | null
+  font: string
 }): Array<Layer> {
+  const FONT = args.font
   const layers: Array<Layer> = []
 
   if (args.blockedPoints.length > 0) {
     layers.push(
       new ScatterplotLayer<BlockedPointRecord>({
-        id: 'blocked-points',
+        id: BLOCKED_LAYER_ID,
         data: args.blockedPoints as Array<BlockedPointRecord>,
+        pickable: true,
         getPosition: (b) => [b.wx, b.wy],
         getRadius: args.blockedRadius,
         radiusUnits: 'common',
@@ -131,31 +139,32 @@ export function overlays(args: {
       )
     }
     // Several steps can share a site; one marker lists all their numbers.
-    const stops = new Map<string, Stop & { numbers: Array<number> }>()
+    const stops = new Map<string, RouteStop>()
     plan.steps.forEach((s, i) => {
       if (s.wx === null || s.wy === null) return
       const key = `${s.wx.toFixed(1)},${s.wy.toFixed(1)}`
       const existing = stops.get(key)
       if (existing) {
-        existing.numbers.push(i + 1)
+        existing.steps.push(i)
         existing.done = existing.done && args.done.has(s.taskId)
       } else {
         stops.set(key, {
           position: [s.wx, s.wy],
           label: '',
-          numbers: [i + 1],
+          steps: [i],
           done: args.done.has(s.taskId),
         })
       }
     })
     const stopList = [...stops.values()].map((s) => ({
       ...s,
-      label: s.numbers.join(','),
+      label: s.steps.map((n) => n + 1).join(','),
     }))
     layers.push(
-      new ScatterplotLayer<Stop>({
-        id: 'route-stops',
+      new ScatterplotLayer<RouteStop>({
+        id: ROUTE_STOPS_LAYER_ID,
         data: stopList,
+        pickable: true,
         getPosition: (s) => s.position,
         getRadius: 11,
         radiusUnits: 'pixels',
@@ -167,7 +176,7 @@ export function overlays(args: {
         lineWidthUnits: 'pixels',
         updateTriggers: { getFillColor: [args.done] },
       }),
-      new TextLayer<Stop>({
+      new TextLayer<RouteStop>({
         id: 'route-stop-numbers',
         data: stopList,
         getPosition: (s) => s.position,
@@ -183,8 +192,9 @@ export function overlays(args: {
   if (args.start) {
     layers.push(
       new ScatterplotLayer<{ wx: number; wy: number }>({
-        id: 'start-point',
+        id: START_LAYER_ID,
         data: [args.start],
+        pickable: true,
         getPosition: (s) => [s.wx, s.wy],
         getRadius: 8,
         radiusUnits: 'pixels',

@@ -45,6 +45,8 @@ export function assignNames(
 export interface TownService {
   label: string
   count: number
+  /** A structure type offering it, for its map icon. */
+  iconType: number
 }
 
 /** Services offered by the structures that share a town, as short labels with counts. */
@@ -53,14 +55,14 @@ export function townServices(
   town: string | null,
 ): Array<TownService> {
   if (town === null) return []
-  const counts = new Map<string, number>()
+  const byLabel = new Map<string, TownService>()
   for (const s of structures) {
     if (s.town !== town) continue
     const label = iconDef(s.iconType).service
     if (label === null) continue
-    counts.set(label, (counts.get(label) ?? 0) + 1)
+    const entry = byLabel.get(label)
+    if (entry) entry.count++
+    else byLabel.set(label, { label, count: 1, iconType: s.iconType })
   }
-  return [...counts.entries()]
-    .map(([label, count]) => ({ label, count }))
-    .sort((a, b) => a.label.localeCompare(b.label))
+  return [...byLabel.values()].sort((a, b) => a.label.localeCompare(b.label))
 }

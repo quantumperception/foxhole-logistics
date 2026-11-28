@@ -52,7 +52,7 @@ function Toggle(props: {
   onChange: (v: boolean) => void
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-300">
+    <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-300">
       <input
         type="checkbox"
         checked={props.checked}
@@ -68,32 +68,28 @@ function Totals(props: { plan: PlanResponse }) {
   const saved = props.plan.sequentialActiveSec - t.activeSec
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-      <div className="text-zinc-400">Active time</div>
-      <div className="text-right font-semibold text-zinc-50">
+      <div className="text-ink-400">Active time</div>
+      <div className="text-right font-semibold text-ink-50">
         {formatDuration(t.activeSec)}
       </div>
       {t.phases > 1 && (
         <>
-          <div className="text-zinc-400">Elapsed, with waits</div>
-          <div className="text-right text-zinc-200">
+          <div className="text-ink-400">Elapsed, with waits</div>
+          <div className="text-right text-ink-200">
             {formatDuration(t.elapsedSec)}
           </div>
         </>
       )}
-      <div className="text-zinc-400">Driving</div>
-      <div className="text-right text-zinc-200">
+      <div className="text-ink-400">Driving</div>
+      <div className="text-right text-ink-200">
         {formatDuration(t.travelSec)} · {formatDistance(t.metres)}
       </div>
-      <div className="text-zinc-400">Gathering and loading</div>
-      <div className="text-right text-zinc-200">
-        {formatDuration(t.workSec)}
-      </div>
-      <div className="text-zinc-400">Waiting on timers</div>
-      <div className="text-right text-zinc-200">
-        {formatDuration(t.waitSec)}
-      </div>
-      <div className="text-zinc-400">Transport</div>
-      <div className="text-right text-zinc-200">
+      <div className="text-ink-400">Gathering and loading</div>
+      <div className="text-right text-ink-200">{formatDuration(t.workSec)}</div>
+      <div className="text-ink-400">Waiting on timers</div>
+      <div className="text-right text-ink-200">{formatDuration(t.waitSec)}</div>
+      <div className="text-ink-400">Transport</div>
+      <div className="text-right text-ink-200">
         {props.plan.transport.name} ({props.plan.transport.slots} slots)
       </div>
       {saved > 1 && (
@@ -156,7 +152,7 @@ function StepList(props: {
         return (
           <li key={`${step.taskId}-${step.action}`}>
             {leg && (
-              <div className="py-0.5 pl-7 text-[11px] text-zinc-500">
+              <div className="py-0.5 pl-7 text-[11px] text-ink-500">
                 ↓ {formatDistance(leg.metres)} · {formatDuration(leg.travelSec)}
                 {leg.loads > 1 ? ` · ${leg.loads} loads` : ''}
                 {leg.approximate ? ' · estimate, no road data' : ''}
@@ -173,7 +169,7 @@ function StepList(props: {
               className={`flex cursor-pointer gap-2 rounded border px-2 py-1.5 text-xs ${
                 step.siteId === null
                   ? 'border-amber-500/40 bg-amber-950/30'
-                  : 'border-zinc-800 bg-zinc-950/60 hover:border-zinc-600'
+                  : 'border-ink-800 bg-ink-950/60 hover:border-ink-600'
               }`}
             >
               <input
@@ -184,18 +180,18 @@ function StepList(props: {
                 aria-label={`Step ${i + 1} done`}
               />
               <div className={`min-w-0 ${isDone ? 'opacity-50' : ''}`}>
-                <div className="font-medium text-zinc-100">
+                <div className="font-medium text-ink-100">
                   {i + 1}. {step.title}
                 </div>
-                <div className="text-zinc-400">
+                <div className="text-ink-400">
                   {step.siteId === null ? 'Needs: ' : 'At '}
                   {step.siteLabel}
                 </div>
                 {step.detail && (
-                  <div className="text-zinc-500">{step.detail}</div>
+                  <div className="text-ink-500">{step.detail}</div>
                 )}
                 {timing && (
-                  <div className="text-zinc-500">
+                  <div className="text-ink-500">
                     {timing}
                     {step.estimate ? ' (estimate)' : ''}
                   </div>
@@ -295,8 +291,8 @@ export function PlannerPanel(props: Props) {
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="text-sm font-semibold text-zinc-50">{run.name}</div>
-            <div className="text-xs text-zinc-400">
+            <div className="text-sm font-semibold text-ink-50">{run.name}</div>
+            <div className="text-xs text-ink-400">
               To {run.destinationLabel}
               {plan.usedStockpiles ? ' · uses your stockpiles' : ''}
             </div>
@@ -355,8 +351,8 @@ export function PlannerPanel(props: Props) {
 
   return (
     <div className="space-y-3">
-      <div className="text-xs text-zinc-300">
-        <span className="text-zinc-500">Deliver to: </span>
+      <div className="text-xs text-ink-300">
+        <span className="text-ink-500">Deliver to: </span>
         {props.destinationLabel ?? 'nothing selected'}
       </div>
       <div className="flex gap-1">
@@ -368,8 +364,8 @@ export function PlannerPanel(props: Props) {
             onClick={() => setMode(m)}
             className={`flex-1 rounded border px-2 py-1 text-xs ${
               mode === m
-                ? 'border-zinc-500 bg-zinc-700 text-zinc-50'
-                : 'border-zinc-700 text-zinc-400 hover:text-zinc-200'
+                ? 'border-ink-500 bg-ink-700 text-ink-50'
+                : 'border-ink-700 text-ink-400 hover:text-ink-200'
             }`}
           >
             {m === 'supplies' ? 'Supplies' : 'Vehicle'}
@@ -387,12 +383,12 @@ export function PlannerPanel(props: Props) {
           {selectedOption ? (
             <ItemDetails option={selectedOption} />
           ) : (
-            <div className="text-xs text-zinc-500">
+            <div className="text-xs text-ink-500">
               Pick an item above to see what it is and what it costs.
             </div>
           )}
           <div className="flex items-center gap-1">
-            <label className="flex flex-1 items-center gap-2 text-xs text-zinc-300">
+            <label className="flex flex-1 items-center gap-2 text-xs text-ink-300">
               Crates
               <input
                 className={`${inputClass} !w-20`}
@@ -413,7 +409,7 @@ export function PlannerPanel(props: Props) {
               {items.map((it) => (
                 <li
                   key={it.item}
-                  className="flex items-center justify-between rounded bg-zinc-950/60 px-2 py-1 text-xs"
+                  className="flex items-center justify-between rounded bg-ink-950/60 px-2 py-1 text-xs"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <ItemIcon
@@ -428,7 +424,7 @@ export function PlannerPanel(props: Props) {
                   <button
                     type="button"
                     aria-label={`Remove ${it.item}`}
-                    className="text-zinc-500 hover:text-red-300"
+                    className="text-ink-500 hover:text-red-300"
                     onClick={() =>
                       setItems((prev) => prev.filter((p) => p.item !== it.item))
                     }
@@ -474,7 +470,7 @@ export function PlannerPanel(props: Props) {
 
       <div className="space-y-1">
         <SectionTitle>Options</SectionTitle>
-        <label className="flex items-center gap-2 text-xs text-zinc-300">
+        <label className="flex items-center gap-2 text-xs text-ink-300">
           Gather with
           <select
             className={`${inputClass} !w-auto`}
@@ -495,7 +491,7 @@ export function PlannerPanel(props: Props) {
           checked={settings.safeRoutesOnly}
           onChange={(v) => settingsStore.patch({ safeRoutesOnly: v })}
         />
-        <label className="flex items-center gap-2 text-xs text-zinc-300">
+        <label className="flex items-center gap-2 text-xs text-ink-300">
           Needed within
           <input
             className={`${inputClass} !w-20`}
@@ -530,13 +526,13 @@ export function PlannerPanel(props: Props) {
         />
       </div>
 
-      <div className="text-xs text-zinc-400">
+      <div className="text-xs text-ink-400">
         {props.hasStart ? (
           <span>
             Starting from your marked position.{' '}
             <button
               type="button"
-              className="underline hover:text-zinc-200"
+              className="underline hover:text-ink-200"
               onClick={props.onClearStart}
             >
               Clear

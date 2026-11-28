@@ -141,7 +141,7 @@ export function ImportDialog(props: Props) {
   return (
     <Dialog title="Import a stockpile" onClose={props.onClose} wide>
       <div className="space-y-3">
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs text-ink-400">
           In game, pin the stockpile's map tooltip and use copy to clipboard,
           then paste here.
           {props.openedFor ? ` Opened for ${props.openedFor.label}.` : ''}
@@ -171,12 +171,12 @@ export function ImportDialog(props: Props) {
 
         {ok && (
           <>
-            <div className="rounded border border-zinc-800 bg-zinc-950/60 p-2 text-xs">
-              <div className="font-medium text-zinc-100">
+            <div className="rounded border border-ink-800 bg-ink-950/60 p-2 text-xs">
+              <div className="font-medium text-ink-100">
                 {ok.header.typeDisplay} · {ok.header.town},{' '}
                 {ok.header.hexDisplay}
               </div>
-              <div className="text-zinc-400">
+              <div className="text-ink-400">
                 Stockpile: {ok.header.stockpileName || '(unnamed)'}
                 {ok.header.exportedAtRaw
                   ? ` · exported ${ok.header.exportedAtRaw}`
@@ -263,9 +263,9 @@ export function ImportDialog(props: Props) {
               </Notice>
             )}
 
-            <div className="max-h-56 overflow-y-auto rounded border border-zinc-800">
+            <div className="max-h-56 overflow-y-auto rounded border border-ink-800">
               <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 bg-zinc-800 text-zinc-300">
+                <thead className="sticky top-0 bg-ink-800 text-ink-300">
                   <tr>
                     <th className="px-2 py-1 font-medium">Item</th>
                     <th className="px-2 py-1 text-right font-medium">
@@ -277,7 +277,7 @@ export function ImportDialog(props: Props) {
                   {items.map((i) => (
                     <tr
                       key={`${i.name}-${i.crated}`}
-                      className="border-t border-zinc-800"
+                      className="border-t border-ink-800"
                     >
                       <td
                         className={`px-2 py-1 ${i.code === null ? 'text-amber-300' : ''}`}
@@ -292,7 +292,7 @@ export function ImportDialog(props: Props) {
                   ))}
                   {items.length === 0 && (
                     <tr>
-                      <td className="px-2 py-2 text-zinc-500" colSpan={2}>
+                      <td className="px-2 py-2 text-ink-500" colSpan={2}>
                         The export has no items with a quantity above zero.
                       </td>
                     </tr>

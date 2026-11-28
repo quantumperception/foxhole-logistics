@@ -13,11 +13,11 @@ export function Button(props: {
   const variant = props.variant ?? 'ghost'
   const styles = {
     primary:
-      'border-sky-500 bg-sky-600 text-white hover:bg-sky-500 disabled:bg-zinc-700 disabled:border-zinc-600 disabled:text-zinc-400',
+      'border-khaki-500 bg-khaki-400 text-ink-950 hover:bg-khaki-300 disabled:bg-ink-700 disabled:border-ink-600 disabled:text-ink-400',
     ghost:
-      'border-zinc-600 bg-zinc-800 text-zinc-100 hover:bg-zinc-700 disabled:text-zinc-500',
+      'border-ink-600 bg-ink-800 text-ink-100 hover:border-ink-500 hover:bg-ink-700 disabled:text-ink-500',
     danger:
-      'border-red-500/60 bg-red-950/60 text-red-200 hover:bg-red-900/60 disabled:text-zinc-500',
+      'border-red-500/50 bg-red-950/50 text-red-200 hover:bg-red-900/60 disabled:text-ink-500',
   }[variant]
   return (
     <button
@@ -25,17 +25,24 @@ export function Button(props: {
       title={props.title}
       disabled={props.disabled}
       onClick={props.onClick}
-      className={`rounded border px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed ${styles}`}
+      className={`rounded-sm border px-2.5 py-1 text-xs font-semibold tracking-wide disabled:cursor-not-allowed ${styles}`}
     >
       {props.children}
     </button>
   )
 }
 
-export function SectionTitle(props: { children: ReactNode }) {
+export function SectionTitle(props: {
+  children: ReactNode
+  aside?: ReactNode
+}) {
   return (
-    <div className="text-xs uppercase tracking-wide text-zinc-500">
-      {props.children}
+    <div className="flex items-center gap-2">
+      <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-400">
+        {props.children}
+      </div>
+      <div className="h-px flex-1 bg-ink-700/70" />
+      {props.aside}
     </div>
   )
 }
@@ -48,7 +55,7 @@ export function Dialog(props: {
 }) {
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/65 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) props.onClose()
       }}
@@ -57,44 +64,71 @@ export function Dialog(props: {
         role="dialog"
         aria-modal="true"
         aria-label={props.title}
-        className={`flex max-h-[90vh] w-full flex-col rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-2xl ${
+        className={`panel flex max-h-[90vh] w-full flex-col rounded-sm text-ink-100 ${
           props.wide ? 'max-w-3xl' : 'max-w-xl'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
-          <h2 className="text-sm font-semibold">{props.title}</h2>
+        <div className="flex items-center justify-between border-b border-ink-700 px-4 py-2.5">
+          <h2 className="font-display text-sm font-semibold uppercase tracking-[0.12em] text-ink-50">
+            {props.title}
+          </h2>
           <button
             type="button"
             aria-label="Close"
             onClick={props.onClose}
-            className="rounded px-2 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            className="rounded-sm px-2 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
           >
             ✕
           </button>
         </div>
-        <div className="overflow-y-auto p-4">{props.children}</div>
+        <div className="scrollbar-thin overflow-y-auto p-4">
+          {props.children}
+        </div>
       </div>
     </div>
   )
 }
 
 export const inputClass =
-  'w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-sky-500 focus:outline-none'
+  'w-full rounded-sm border border-ink-700 bg-ink-950 px-2 py-1 text-sm text-ink-100 placeholder:text-ink-600 focus:border-khaki-500 focus:outline-none'
 
 export function Notice(props: {
   tone: 'warn' | 'error' | 'info'
   children: ReactNode
 }) {
   const styles = {
-    warn: 'border-amber-500/40 bg-amber-950/50 text-amber-100',
-    error: 'border-red-500/40 bg-red-950/50 text-red-100',
-    info: 'border-zinc-700 bg-zinc-800/60 text-zinc-300',
+    warn: 'border-amber-500/40 bg-amber-950/40 text-amber-100',
+    error: 'border-red-500/40 bg-red-950/40 text-red-100',
+    info: 'border-ink-700 bg-ink-800/60 text-ink-300',
   }[props.tone]
   return (
     <div
-      className={`rounded border px-2 py-1.5 text-xs leading-snug ${styles}`}
+      className={`rounded-sm border px-2 py-1.5 text-xs leading-snug ${styles}`}
     >
       {props.children}
     </div>
+  )
+}
+
+/** Small uppercase tag, e.g. for structure flags. */
+export function Tag(props: {
+  children: ReactNode
+  title?: string
+  tone?: 'amber' | 'red' | 'ink'
+}) {
+  const styles = {
+    amber: 'border-amber-400/30 bg-amber-500/10 text-amber-200',
+    red: 'border-red-400/30 bg-red-500/10 text-red-200',
+    ink: 'border-ink-600 bg-ink-800 text-ink-300',
+  }[props.tone ?? 'amber']
+  return (
+    <span
+      title={props.title}
+      className={`rounded-sm border px-1.5 py-px font-display text-[11px] font-semibold uppercase tracking-wider ${styles} ${
+        props.title ? 'cursor-help' : ''
+      }`}
+    >
+      {props.children}
+    </span>
   )
 }

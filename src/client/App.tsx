@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Crosshair, Flag, MapPin, OctagonX, Undo2, X } from 'lucide-react'
 import { assetUrl } from './asset-url'
 import { snapshotQuery, staticQuery } from './data/queries'
 import {
@@ -15,7 +16,12 @@ import {
   useRepository,
 } from './data/user-data'
 import { DEFAULT_FILTER, FilterPanel } from './filters/FilterPanel'
-import { StructureInfo, TEAM_TEXT } from './hover/StructureInfo'
+import { HoverHint, MapMenu, MapTooltip } from './hover/MapTooltip'
+import { BlockCard, PinCard, StartCard, StopCard } from './hover/OverlayCards'
+import { StructureInfo, TEAM_BG, TEAM_TEXT } from './hover/StructureInfo'
+import { LayerPanel } from './map/LayerPanel'
+import { useMapLayers } from './map/layer-settings'
+import { immManifestQuery, tracedRoadsQuery } from './map/map-assets'
 import { overlays, underlays } from './map/overlays'
 import WorldMap, { INITIAL_VIEW } from './map/WorldMap'
 import { PinSiteDialog } from './pinned/PinSiteDialog'
@@ -24,13 +30,21 @@ import { requestPlan } from './planner/planner-client'
 import { factionFor, settingsStore, useSettings } from './settings'
 import { ImportDialog } from './stockpile/ImportDialog'
 import { Button, Notice, SectionTitle } from './ui'
+import { WarStatus } from './WarStatus'
 import type { SavedRun } from './data/user-data'
 import type { FilterState } from './filters/FilterPanel'
 import type { HoverInfo, MapPoint, MapViewState } from './map/WorldMap'
 import type { RunCore } from './planner/PlannerPanel'
 import type { Faction } from './settings'
+import { FLAG_VICTORY_BASE } from '#/shared/flags'
+import { gridRef, regionAt, toRegion } from '#/shared/hex-layout'
 import { TEAM_LABELS, applyFilter, flattenSnapshot } from '#/shared/map-model'
-import { PINNED_KIND_LABELS } from '#/shared/pinned-site'
+import { REGIONS } from '#/shared/regions'
+import {
+  buildTerritory,
+  territoryKey,
+  territoryTeams,
+} from '#/shared/territory'
 import { crateCapacity } from '#/shared/planner/requirements'
 import {
   formatAge,
@@ -39,9 +53,11 @@ import {
   reconcile,
 } from '#/shared/stockpile/lifecycle'
 import { parseStockpileExport } from '#/shared/stockpile/csv-parser'
+import { victoryTowns } from '#/shared/war-status'
 import { buildItemIndex } from '#/shared/stockpile/resolve'
 import type { MapStructure } from '#/shared/map-model'
 import type { PinnedSite } from '#/shared/pinned-site'
+import type { RegionSnapshot } from '#/shared/snapshot-types'
 import type { PlanRequest } from '#/shared/planner/plan-entry'
 import type { PlanSite } from '#/shared/planner/plan-run'
 import type { RecipeData } from '#/shared/planner/recipe-types'
@@ -51,6 +67,11 @@ import type { ItemNameRow } from '#/shared/stockpile/types'
 
 /** World-unit radius a blocked point removes from the road network (~65 m). */
 const BLOCK_RADIUS = 30
+/** BLOCK_RADIUS in metres, for the UI. */
+const BLOCK_RADIUS_METRES = 65
+
+const MAP_FONT_FALLBACK = 'system-ui, Segoe UI, sans-serif'
+const MAP_FONT = `'Barlow Condensed', ${MAP_FONT_FALLBACK}`
 const ON_HAND = '__onhand'
 
 type Tab = 'site' | 'plan' | 'data'
@@ -75,22 +96,29 @@ const structureLabel = (s: MapStructure) =>
 
 function FactionPicker(props: { warId: string; faction: Faction | null }) {
   return (
-    <div className="flex items-center gap-1">
-      {(['WARDENS', 'COLONIALS'] as const).map((f) => (
-        <button
-          key={f}
-          type="button"
-          aria-pressed={props.faction === f}
-          onClick={() => settingsStore.setFaction(props.warId, f)}
-          className={`rounded border px-2 py-1 text-xs ${
-            props.faction === f
-              ? `border-zinc-500 bg-zinc-700 ${TEAM_TEXT[f]}`
-              : 'border-zinc-700 text-zinc-500 hover:text-zinc-300'
-          }`}
-        >
-          {TEAM_LABELS[f]}
-        </button>
-      ))}
+    <div
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-ink-700 bg-ink-700"
+      aria-label="Your side"
+    >
+      {(['WARDENS', 'COLONIALS'] as const).map((f) => {
+        const active = props.faction === f
+        return (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={active}
+            onClick={() => settingsStore.setFaction(props.warId, f)}
+            className={`flex items-center justify-center gap-1.5 py-1 font-display text-xs font-semibold uppercase tracking-wider ${
+              active
+                ? `${TEAM_BG[f]} text-ink-50`
+                : `bg-ink-900 opacity-70 hover:bg-ink-800 hover:opacity-100 ${TEAM_TEXT[f]}`
+            }`}
+          >
+            {active && <span aria-hidden="true">✓</span>}
+            {TEAM_LABELS[f]}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -118,9 +146,7 @@ function StockpileCard(props: {
           <span className="font-medium text-yellow-100">
             {sp.name || 'Stockpile'}
           </span>{' '}
-          <span
-            className={age === 'fresh' ? 'text-zinc-400' : 'text-amber-300'}
-          >
+          <span className={age === 'fresh' ? 'text-ink-400' : 'text-amber-300'}>
             · imported {formatAge(sp.importedAt, props.now)}
             {age === 'expired' ? ' (too old for planning)' : ''}
           </span>
@@ -128,7 +154,7 @@ function StockpileCard(props: {
         {props.onDelete && (
           <button
             type="button"
-            className="text-zinc-500 hover:text-red-300"
+            className="text-ink-500 hover:text-red-300"
             aria-label="Delete stockpile"
             onClick={props.onDelete}
           >
@@ -147,7 +173,7 @@ function StockpileCard(props: {
         </div>
       )}
       <ul
-        className={`mt-1 text-zinc-200 ${state === 'invalidated' ? 'line-through opacity-60' : ''}`}
+        className={`mt-1 text-ink-200 ${state === 'invalidated' ? 'line-through opacity-60' : ''}`}
       >
         {shown.map((i) => (
           <li
@@ -155,7 +181,7 @@ function StockpileCard(props: {
             className="flex justify-between gap-2"
           >
             <span className="truncate">{i.name}</span>
-            <span className="shrink-0 tabular-nums text-zinc-400">
+            <span className="shrink-0 tabular-nums text-ink-400">
               {i.quantity.toLocaleString('en-US')}
               {i.crated ? ' cr' : ''}
             </span>
@@ -163,7 +189,7 @@ function StockpileCard(props: {
         ))}
       </ul>
       {shown.length < sp.items.length && (
-        <div className="text-zinc-500">
+        <div className="text-ink-500">
           +{sp.items.length - shown.length} more item types
         </div>
       )}
@@ -174,6 +200,13 @@ function StockpileCard(props: {
 export default function App() {
   const snapshot = useQuery(snapshotQuery)
   const statics = useQuery(staticQuery)
+  const mapLayers = useMapLayers()
+  const immManifest = useQuery(immManifestQuery).data ?? null
+  // The road graph is 2 MB: only fetch it once someone turns the layer on.
+  const tracedRoads = useQuery({
+    ...tracedRoadsQuery,
+    enabled: mapLayers.tracedRoads,
+  })
   const settings = useSettings()
   const recipeData = useLazy(() =>
     import('#/shared/data/recipes.json').then(
@@ -212,6 +245,22 @@ export default function App() {
   const [highlightStep, setHighlightStep] = useState<number | null>(null)
   const [dataMessage, setDataMessage] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  // Map labels switch to the UI font once it has loaded, so deck.gl builds its glyph
+  // atlas from the right font.
+  const [fontsReady, setFontsReady] = useState(false)
+  useEffect(() => {
+    let alive = true
+    document.fonts
+      .load(`600 12px 'Barlow Condensed'`)
+      .then((faces) => {
+        if (alive && faces.length > 0) setFontsReady(true)
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [])
+  const mapFont = fontsReady ? MAP_FONT : MAP_FONT_FALLBACK
 
   // Ages are shown relative to "now"; a minute's resolution is plenty.
   useEffect(() => {
@@ -228,6 +277,22 @@ export default function App() {
     [snapshot.data],
   )
   const visible = useMemo(() => applyFilter(all, filter), [all, filter])
+  const territoryCells = useMemo(
+    () => (statics.data ? buildTerritory(statics.data) : []),
+    [statics.data],
+  )
+  const territory = useMemo(() => {
+    const teams = territoryTeams(all)
+    return territoryCells.map((c) => ({
+      polygon: c.polygon,
+      team: teams.get(territoryKey(c.region, c.town)) ?? null,
+    }))
+  }, [territoryCells, all])
+  const menuRegion = menu ? regionAt(REGIONS, { x: menu.wx, y: menu.wy }) : null
+  const victoryBases = useMemo(
+    () => all.filter((s) => (s.flags & FLAG_VICTORY_BASE) !== 0),
+    [all],
+  )
   const byKey = useMemo(() => new Map(all.map((s) => [s.key, s])), [all])
   const byRegion = useMemo(() => {
     const m = new Map<string, Array<MapStructure>>()
@@ -238,6 +303,14 @@ export default function App() {
     }
     return m
   }, [all])
+  const regionMeta = useMemo(
+    () =>
+      new Map<string, RegionSnapshot>(
+        (snapshot.data?.regions ?? []).map((r) => [r.name, r]),
+      ),
+    [snapshot.data],
+  )
+  const warVictoryTowns = useMemo(() => victoryTowns(all), [all])
   const staleRegions = useMemo(
     () =>
       new Set(
@@ -318,6 +391,29 @@ export default function App() {
   const selectedStockpiles = selectedId
     ? (stockpilesBySite.get(selectedId) ?? [])
     : []
+
+  const selectedPosition = selectedId ? sitePosition(selectedId) : null
+  const centerOn = (pos: { wx: number; wy: number }) =>
+    setViewState((v) => ({
+      target: [pos.wx, pos.wy, 0],
+      zoom: Math.max(v.zoom, -1),
+    }))
+
+  // Esc closes the context menu first, then clears the selection.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const target = e.target as HTMLElement | null
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+        return
+      }
+      if (document.querySelector('[role="dialog"]')) return
+      if (menu) setMenu(null)
+      else setSelectedId(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menu])
 
   const itemIndex = useMemo(
     () =>
@@ -582,8 +678,9 @@ export default function App() {
         blockedRadius: BLOCK_RADIUS,
         start: run ? run.start : start,
         selectedId,
+        font: mapFont,
       }),
-    [run, doneSet, highlightStep, pinned, blocked, start, selectedId],
+    [run, doneSet, highlightStep, pinned, blocked, start, selectedId, mapFont],
   )
 
   const blockNear = menu
@@ -608,10 +705,10 @@ export default function App() {
       role="tab"
       aria-selected={tab === id}
       onClick={() => setTab(id)}
-      className={`flex-1 border-b-2 px-2 py-1.5 text-xs font-medium ${
+      className={`-mb-px flex-1 border-b-2 px-2 py-2 font-display text-xs font-semibold uppercase tracking-[0.12em] ${
         tab === id
-          ? 'border-sky-400 text-zinc-50'
-          : 'border-transparent text-zinc-400 hover:text-zinc-200'
+          ? 'border-khaki-400 text-ink-50'
+          : 'border-transparent text-ink-400 hover:text-ink-200'
       }`}
     >
       {label}
@@ -619,17 +716,22 @@ export default function App() {
   )
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-zinc-950 text-zinc-100">
-      <aside className="flex w-80 shrink-0 flex-col border-r border-zinc-800 bg-zinc-900">
-        <header className="space-y-2 p-4 pb-2">
-          <div>
-            <h1 className="text-lg font-semibold">Foxhole Logistics</h1>
-            <div className="text-xs text-zinc-400">
-              {war
-                ? `War ${war.warNumber} · ${all.length} structures`
-                : 'Waiting for war data'}
-            </div>
-          </div>
+    <div className="flex h-screen w-screen overflow-hidden bg-ink-950 text-ink-100">
+      <aside className="flex w-80 shrink-0 flex-col border-r border-ink-800 bg-ink-900">
+        <header className="space-y-3 border-b border-ink-800 p-4 pb-3">
+          <h1 className="font-display text-xl font-bold uppercase leading-none tracking-[0.16em] text-ink-50">
+            Foxhole <span className="text-khaki-400">Logistics</span>
+          </h1>
+          {war && snapshot.data ? (
+            <WarStatus
+              war={war}
+              victoryTowns={warVictoryTowns}
+              generatedAt={snapshot.data.generatedAt}
+              now={now}
+            />
+          ) : (
+            <div className="text-xs text-ink-400">Waiting for war data…</div>
+          )}
           {war && (
             <div className="space-y-1">
               <FactionPicker warId={war.warId} faction={faction} />
@@ -641,50 +743,106 @@ export default function App() {
             </div>
           )}
         </header>
-        <div role="tablist" className="flex border-b border-zinc-800 px-2">
+        <div role="tablist" className="flex border-b border-ink-700 px-2">
           {tabButton('site', 'Map')}
           {tabButton('plan', run ? 'Run ●' : 'Plan a run')}
           {tabButton('data', 'My data')}
         </div>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        <div className="scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
           {tab === 'site' && (
             <>
               <section className="space-y-1">
-                <SectionTitle>Show</SectionTitle>
-                <FilterPanel filter={filter} onChange={setFilter} />
+                <SectionTitle
+                  aside={
+                    <span className="text-[11px] tabular-nums text-ink-500">
+                      {visible.length.toLocaleString('en-US')} /{' '}
+                      {all.length.toLocaleString('en-US')}
+                    </span>
+                  }
+                >
+                  Show
+                </SectionTitle>
+                <FilterPanel
+                  filter={filter}
+                  onChange={setFilter}
+                  structures={all}
+                />
+              </section>
+              <section className="space-y-1">
+                <SectionTitle>Layers</SectionTitle>
+                <LayerPanel
+                  layers={mapLayers}
+                  immManifest={immManifest}
+                  roadsMissing={tracedRoads.isSuccess && !tracedRoads.data}
+                />
               </section>
               <section className="space-y-2">
-                <SectionTitle>Selected</SectionTitle>
+                <SectionTitle
+                  aside={
+                    selectedId && (
+                      <span className="flex items-center gap-1">
+                        {selectedPosition && (
+                          <button
+                            type="button"
+                            title="Center the map on it"
+                            aria-label="Center the map on the selection"
+                            className="rounded-sm p-0.5 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+                            onClick={() => centerOn(selectedPosition)}
+                          >
+                            <Crosshair className="size-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          title="Clear selection (Esc)"
+                          aria-label="Clear selection"
+                          className="rounded-sm p-0.5 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+                          onClick={() => setSelectedId(null)}
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </span>
+                    )
+                  }
+                >
+                  Selected
+                </SectionTitle>
                 {selectedStructure && (
                   <StructureInfo
                     structure={selectedStructure}
                     regionStructures={
                       byRegion.get(selectedStructure.region) ?? []
                     }
+                    region={regionMeta.get(selectedStructure.region)}
+                    now={now}
+                    variant="panel"
                   />
                 )}
                 {selectedPin && (
-                  <div className="space-y-1 text-sm">
-                    <div className="font-semibold text-zinc-50">
-                      {selectedPin.name}
-                    </div>
-                    <div className="text-zinc-400">
-                      Pinned site · {PINNED_KIND_LABELS[selectedPin.kind]}
-                    </div>
-                    {selectedPin.capabilities.length > 0 && (
-                      <div className="text-xs text-zinc-300">
-                        {selectedPin.capabilities
-                          .map((c) => c.replace('/', ' › '))
-                          .join(', ')}
-                      </div>
-                    )}
+                  <div className="space-y-2.5">
+                    <PinCard
+                      site={selectedPin}
+                      stockpiles={selectedStockpiles}
+                      now={now}
+                    />
                   </div>
                 )}
                 {!selectedId && (
-                  <div className="text-sm text-zinc-500">
-                    Click a structure or pinned site to see its details.
-                    Right-click the map for more actions.
+                  <div className="space-y-1.5 rounded-sm border border-dashed border-ink-700 p-3 text-xs leading-relaxed text-ink-400">
+                    <div>
+                      <span className="text-ink-200">Hover</span> an icon for
+                      its details, <span className="text-ink-200">click</span>{' '}
+                      to select it.
+                    </div>
+                    <div>
+                      <span className="text-ink-200">Right-click</span> the map
+                      to set a start point, pin a site or block a road.
+                    </div>
+                    <div>
+                      <span className="text-ink-200">Paste</span> a stockpile
+                      export anywhere to import it.
+                    </div>
                   </div>
                 )}
                 {selectedStockpiles.map((entry) => (
@@ -768,7 +926,7 @@ export default function App() {
             <>
               <section className="space-y-2">
                 <SectionTitle>Stockpiles</SectionTitle>
-                <div className="text-xs text-zinc-400">
+                <div className="text-xs text-ink-400">
                   {live.length} imported this war. Paste an export anywhere on
                   the page, or use the button.
                 </div>
@@ -797,25 +955,25 @@ export default function App() {
               <section className="space-y-2">
                 <SectionTitle>Saved runs</SectionTitle>
                 {runs.length === 0 && (
-                  <div className="text-xs text-zinc-500">
+                  <div className="text-xs text-ink-500">
                     No saved runs this war.
                   </div>
                 )}
                 {runs.map((r) => (
                   <div
                     key={r.id}
-                    className="flex items-center justify-between gap-2 rounded border border-zinc-800 bg-zinc-950/60 px-2 py-1.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded border border-ink-800 bg-ink-950/60 px-2 py-1.5 text-xs"
                   >
                     <button
                       type="button"
-                      className="min-w-0 text-left hover:text-sky-300"
+                      className="min-w-0 text-left hover:text-khaki-300"
                       onClick={() => {
                         setRun(r)
                         setTab('plan')
                       }}
                     >
                       <div className="truncate font-medium">{r.name}</div>
-                      <div className="truncate text-zinc-500">
+                      <div className="truncate text-ink-500">
                         To {r.destinationLabel} · {r.done.length}/
                         {r.plan.steps.length} steps done
                       </div>
@@ -823,7 +981,7 @@ export default function App() {
                     <button
                       type="button"
                       aria-label={`Delete run ${r.name}`}
-                      className="text-zinc-500 hover:text-red-300"
+                      className="text-ink-500 hover:text-red-300"
                       onClick={() => {
                         void runRepo.remove(r.id)
                         if (run?.id === r.id) setRun(null)
@@ -836,13 +994,13 @@ export default function App() {
               </section>
               <section className="space-y-2">
                 <SectionTitle>Backup</SectionTitle>
-                <div className="text-xs text-zinc-400">
+                <div className="text-xs text-ink-400">
                   Your stockpiles, pinned sites, blocked roads and runs are
                   stored only in this browser.
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button onClick={downloadBackup}>Download backup</Button>
-                  <label className="cursor-pointer rounded border border-zinc-600 bg-zinc-800 px-2.5 py-1 text-xs font-medium hover:bg-zinc-700">
+                  <label className="cursor-pointer rounded border border-ink-600 bg-ink-800 px-2.5 py-1 text-xs font-medium hover:bg-ink-700">
                     Restore backup
                     <input
                       type="file"
@@ -874,7 +1032,7 @@ export default function App() {
           )}
         </div>
 
-        <footer className="border-t border-zinc-800 p-3 text-[11px] leading-snug text-zinc-500">
+        <footer className="border-t border-ink-800 px-4 py-2.5 text-[10px] leading-snug text-ink-500 [&_a]:text-ink-400 [&_a:hover]:text-ink-200">
           Map data and art © Siege Camp, from the Foxhole War API (
           <a
             className="underline"
@@ -918,36 +1076,54 @@ export default function App() {
             if (id) setTab((t) => (t === 'data' ? 'site' : t))
           }}
           onContextMenu={setMenu}
+          territory={territory}
+          victoryBases={victoryBases}
+          layers={mapLayers}
+          immManifest={immManifest}
+          tracedRoads={tracedRoads.data ?? null}
           underlayLayers={underlayLayers}
           overlayLayers={overlayLayers}
+          font={mapFont}
         />
 
-        {snapshot.isError && !snapshot.data && (
-          <div className="absolute left-1/2 top-4 -translate-x-1/2 rounded border border-red-500/40 bg-red-950/90 px-3 py-2 text-sm text-red-100">
-            Live data is unavailable right now. The map will fill in when the
-            War API responds.
-          </div>
-        )}
-        {snapshot.data?.status === 'degraded' && (
-          <div className="absolute left-1/2 top-4 -translate-x-1/2 rounded border border-orange-500/40 bg-orange-950/90 px-3 py-2 text-sm text-orange-100">
-            {staleRegions.size} region{staleRegions.size === 1 ? '' : 's'} could
-            not be refreshed and show older data.
-          </div>
-        )}
-        {snapshot.isPending && (
-          <div className="absolute left-1/2 top-4 -translate-x-1/2 rounded bg-zinc-900/90 px-3 py-2 text-sm text-zinc-300">
-            Loading live map data…
-          </div>
-        )}
+        {(() => {
+          const banner =
+            snapshot.isError && !snapshot.data
+              ? {
+                  tone: 'border-l-red-500',
+                  text: 'Live data is unavailable right now. The map will fill in when the War API responds.',
+                }
+              : snapshot.data?.status === 'degraded'
+                ? {
+                    tone: 'border-l-orange-400',
+                    text: `${staleRegions.size} region${staleRegions.size === 1 ? '' : 's'} could not be refreshed and show older data (tinted on the map).`,
+                  }
+                : snapshot.isPending
+                  ? {
+                      tone: 'border-l-khaki-400',
+                      text: 'Loading live map data…',
+                    }
+                  : null
+          return (
+            banner && (
+              <div
+                role="status"
+                className={`panel absolute left-1/2 top-4 z-10 max-w-md -translate-x-1/2 rounded-sm border-l-2 px-3 py-2 text-xs text-ink-100 ${banner.tone}`}
+              >
+                {banner.text}
+              </div>
+            )
+          )
+        })()}
 
-        {hover && !menu && (
-          <div
-            className="pointer-events-none absolute z-10 w-64 space-y-2 rounded border border-zinc-700 bg-zinc-900/95 p-3 shadow-xl"
-            style={{ left: hover.x + 14, top: hover.y + 14 }}
-          >
+        {hover && !menu && hover.kind === 'structure' && (
+          <MapTooltip x={hover.x} y={hover.y}>
             <StructureInfo
               structure={hover.structure}
               regionStructures={byRegion.get(hover.structure.region) ?? []}
+              region={regionMeta.get(hover.structure.region)}
+              now={now}
+              variant="hover"
             />
             {(stockpilesBySite.get(hover.structure.key) ?? []).map((entry) => (
               <StockpileCard
@@ -959,23 +1135,62 @@ export default function App() {
                 compact
               />
             ))}
-          </div>
+            <HoverHint>
+              {hover.structure.key === selectedId
+                ? 'Selected · details in the side panel'
+                : 'Click to select · right-click for actions'}
+            </HoverHint>
+          </MapTooltip>
+        )}
+        {hover && !menu && hover.kind === 'pin' && (
+          <MapTooltip x={hover.x} y={hover.y} width="narrow">
+            <PinCard
+              site={hover.site}
+              stockpiles={stockpilesBySite.get(hover.site.id) ?? []}
+              now={now}
+            />
+            <HoverHint>Click to select and edit</HoverHint>
+          </MapTooltip>
+        )}
+        {hover && !menu && hover.kind === 'stop' && run && (
+          <MapTooltip x={hover.x} y={hover.y}>
+            <StopCard stop={hover.stop} plan={run.plan} done={doneSet} />
+            <HoverHint>Tick steps off in the Run tab</HoverHint>
+          </MapTooltip>
+        )}
+        {hover && !menu && hover.kind === 'block' && (
+          <MapTooltip x={hover.x} y={hover.y} width="narrow">
+            <BlockCard radiusMetres={BLOCK_RADIUS_METRES} />
+            <HoverHint>Right-click it to remove</HoverHint>
+          </MapTooltip>
+        )}
+        {hover && !menu && hover.kind === 'start' && (
+          <MapTooltip x={hover.x} y={hover.y} width="narrow">
+            <StartCard inRun={run !== null} />
+            <HoverHint>Right-click elsewhere to move it</HoverHint>
+          </MapTooltip>
         )}
 
         {menu && (
-          <div
-            role="menu"
-            className="absolute z-20 w-52 overflow-hidden rounded border border-zinc-700 bg-zinc-900 text-sm shadow-xl"
-            style={{ left: menu.x, top: menu.y }}
-            onClick={(e) => e.stopPropagation()}
-          >
+          <MapMenu x={menu.x} y={menu.y}>
+            {menuRegion && (
+              <div className="border-b border-ink-700 px-3 py-1.5 font-display text-xs font-semibold uppercase tracking-wider text-ink-400">
+                {menuRegion.displayName} ·{' '}
+                {(() => {
+                  const n = toRegion(menuRegion, { x: menu.wx, y: menu.wy })
+                  return gridRef(n.x, n.y)
+                })()}
+              </div>
+            )}
             {[
               {
                 label: 'Start my run here',
+                icon: Flag,
                 run: () => setStart({ wx: menu.wx, wy: menu.wy }),
               },
               {
                 label: 'Pin a site here',
+                icon: MapPin,
                 disabled: !war,
                 run: () =>
                   war &&
@@ -997,10 +1212,12 @@ export default function App() {
               blockNear
                 ? {
                     label: 'Remove road block',
+                    icon: Undo2,
                     run: () => void blockedPointRepo.remove(blockNear.id),
                   }
                 : {
                     label: 'Block the road here',
+                    icon: OctagonX,
                     disabled: !war,
                     run: () =>
                       war &&
@@ -1018,16 +1235,17 @@ export default function App() {
                 type="button"
                 role="menuitem"
                 disabled={item.disabled}
-                className="block w-full px-3 py-2 text-left hover:bg-zinc-800 disabled:text-zinc-600"
+                className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-ink-100 hover:bg-ink-800 disabled:text-ink-600"
                 onClick={() => {
                   item.run()
                   setMenu(null)
                 }}
               >
+                <item.icon className="size-4 text-ink-400" aria-hidden="true" />
                 {item.label}
               </button>
             ))}
-          </div>
+          </MapMenu>
         )}
       </main>
 

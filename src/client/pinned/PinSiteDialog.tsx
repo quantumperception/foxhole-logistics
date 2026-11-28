@@ -84,17 +84,17 @@ export function PinSiteDialog(props: Props) {
 
         <div className="space-y-1">
           <SectionTitle>What it has</SectionTitle>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-ink-400">
             Tick the buildings and upgrades at this site. The planner routes
             facility steps through sites that have what a recipe needs. A bunker
             base used only as a destination needs none.
           </p>
-          <div className="max-h-72 space-y-2 overflow-y-auto rounded border border-zinc-800 p-2">
+          <div className="max-h-72 space-y-2 overflow-y-auto rounded border border-ink-800 p-2">
             {groups.map((g) => {
               const base = capabilityOf(g.source, null)
               return (
                 <div key={g.source} className="text-xs">
-                  <label className="flex items-center gap-2 font-medium text-zinc-100">
+                  <label className="flex items-center gap-2 font-medium text-ink-100">
                     <input
                       type="checkbox"
                       checked={caps.has(base)}
@@ -103,7 +103,7 @@ export function PinSiteDialog(props: Props) {
                     {g.source}
                   </label>
                   {g.upgrades.length > 0 && (
-                    <div className="ml-6 mt-1 flex flex-wrap gap-x-4 gap-y-1 text-zinc-300">
+                    <div className="ml-6 mt-1 flex flex-wrap gap-x-4 gap-y-1 text-ink-300">
                       {g.upgrades.map((u) => {
                         const cap = capabilityOf(g.source, u)
                         return (

@@ -6,21 +6,47 @@ import { OrthographicView } from '@deck.gl/core'
 import {
   BitmapLayer,
   IconLayer,
+  LineLayer,
+  PathLayer,
   PolygonLayer,
+  ScatterplotLayer,
   TextLayer,
 } from '@deck.gl/layers'
 import type { DeckGLRef } from '@deck.gl/react'
 import type { Layer, PickingInfo } from '@deck.gl/core'
 import {
+  GRID_CELL_UNITS,
+  GRID_COLS,
+  GRID_ROWS,
+  REGION_H,
+  REGION_W,
+  hexSpan,
+  regionAt,
   regionBounds,
   regionCenter,
   regionHexCorners,
   toWorld,
 } from '#/shared/hex-layout'
+import { immLayerDef } from '#/shared/imm'
 import { REGIONS } from '#/shared/regions'
 import { assetUrl } from '../asset-url'
+import { immImageUrl } from './map-assets'
+import {
+  BLOCKED_LAYER_ID,
+  PINNED_LAYER_ID,
+  ROUTE_STOPS_LAYER_ID,
+  START_LAYER_ID,
+} from './overlays'
+import type { BlockedPointRecord } from '../data/user-data'
+import type { RouteStop } from './overlays'
+import type { MapLayerSettings } from './layer-settings'
+import type { RoadSegments } from './map-assets'
+import type { ImmManifest } from '#/shared/imm'
 import type { MapStructure } from '#/shared/map-model'
+import type { PinnedSite } from '#/shared/pinned-site'
 import type { StaticData } from '#/shared/snapshot-types'
+import type { Polygon } from '#/shared/territory'
+import type { TeamId } from '#/shared/warapi-types'
 
 export interface MapViewState {
   target: [number, number, number]
@@ -36,14 +62,60 @@ const MAX_ZOOM = 2.5
 
 /** Town labels only appear once the user is zoomed in this far. */
 const TOWN_LABEL_ZOOM = -1.6
+/** Minor labels (localities) need more room still. */
+const LOCALITY_LABEL_ZOOM = -0.6
+/** Grid lines only make sense close up. */
+const GRID_ZOOM = -0.5
+/** Traced roads are noise on the overview. */
+const ROADS_ZOOM = -2
+/** Below this only bases are drawn, so the overview stays readable. */
+const OVERVIEW_ZOOM = -3.3
 
-/** Id of the overlay layer whose objects are selectable pinned sites. */
-export const PINNED_LAYER_ID = 'pinned-sites'
+/** The game's team colours (the icon atlas tints use the same values). */
+const TEAM_RGB: Record<Exclude<TeamId, 'NONE'>, [number, number, number]> = {
+  WARDENS: [0x24, 0x56, 0x82],
+  COLONIALS: [0x51, 0x6c, 0x4b],
+}
 
-export interface HoverInfo {
-  structure: MapStructure
-  x: number
-  y: number
+// Distinct from the cream roads of the art, so the traced graph can be checked against it.
+const ROAD_TIER_RGBA: Record<number, [number, number, number, number]> = {
+  1: [176, 112, 64, 230],
+  2: [236, 154, 74, 230],
+  3: [245, 245, 245, 235],
+}
+
+interface TerritoryShape {
+  polygon: Polygon
+  team: TeamId | null
+}
+
+/** What the cursor is over, with its screen position inside the map. */
+export type HoverInfo = { x: number; y: number } & (
+  | { kind: 'structure'; structure: MapStructure }
+  | { kind: 'pin'; site: PinnedSite }
+  | { kind: 'stop'; stop: RouteStop }
+  | { kind: 'block'; point: BlockedPointRecord }
+  | { kind: 'start' }
+)
+
+function hoverFor(info: PickingInfo): HoverInfo | null {
+  const { x, y } = info
+  const object: unknown = info.object
+  if (!object) return null
+  switch (info.layer?.id) {
+    case 'structures':
+      return { kind: 'structure', structure: object as MapStructure, x, y }
+    case PINNED_LAYER_ID:
+      return { kind: 'pin', site: object as PinnedSite, x, y }
+    case ROUTE_STOPS_LAYER_ID:
+      return { kind: 'stop', stop: object as RouteStop, x, y }
+    case BLOCKED_LAYER_ID:
+      return { kind: 'block', point: object as BlockedPointRecord, x, y }
+    case START_LAYER_ID:
+      return { kind: 'start', x, y }
+    default:
+      return null
+  }
 }
 
 export interface MapPoint {
@@ -66,36 +138,137 @@ interface Props {
   /** Structure key, pinned site id, or null for empty map. */
   onSelect: (id: string | null) => void
   onContextMenu: (point: MapPoint) => void
+  /** Town cells and the team holding each (null: no control point found). */
+  territory: ReadonlyArray<TerritoryShape>
+  /** Every victory base, filtered or not: the circles mark towns, not icons. */
+  victoryBases: ReadonlyArray<MapStructure>
+  layers: MapLayerSettings
+  immManifest: ImmManifest | null
+  tracedRoads: RoadSegments | null
   /** Extra layers drawn around the structures (routes, pins). */
   underlayLayers?: ReadonlyArray<Layer>
   overlayLayers?: ReadonlyArray<Layer>
+  /** Font for map labels (the UI font once it has loaded). */
+  font: string
 }
 
-interface TownLabel {
+interface MapLabel {
   text: string
   position: [number, number]
 }
 
-const FONT = 'system-ui, Segoe UI, sans-serif'
+interface GridLine {
+  path: [[number, number], [number, number]]
+}
+
+/** Grid lines of every region, clipped to its hex. Static: built once. */
+function buildGridLines(): Array<GridLine> {
+  const out: Array<GridLine> = []
+  for (const r of REGIONS) {
+    for (let c = 0; c <= GRID_COLS; c++) {
+      const x = (c * GRID_CELL_UNITS) / REGION_W
+      const span = hexSpan('vertical', x)
+      if (!span) continue
+      const a = toWorld(r, x, span[0])
+      const b = toWorld(r, x, span[1])
+      out.push({
+        path: [
+          [a.x, a.y],
+          [b.x, b.y],
+        ],
+      })
+    }
+    for (let row = 0; row <= GRID_ROWS; row++) {
+      const y = (row * GRID_CELL_UNITS) / REGION_H
+      const span = hexSpan('horizontal', y)
+      if (!span) continue
+      const a = toWorld(r, span[0], y)
+      const b = toWorld(r, span[1], y)
+      out.push({
+        path: [
+          [a.x, a.y],
+          [b.x, b.y],
+        ],
+      })
+    }
+  }
+  return out
+}
+
+/** Column letters along the top and row numbers down the left of one region's hex. */
+function gridLabels(region: (typeof REGIONS)[number]): Array<MapLabel> {
+  const out: Array<MapLabel> = []
+  const cellX = GRID_CELL_UNITS / REGION_W
+  const cellY = GRID_CELL_UNITS / REGION_H
+  for (let c = 0; c < GRID_COLS; c++) {
+    const x = (c + 0.5) * cellX
+    const span = hexSpan('vertical', x)
+    if (!span) continue
+    const w = toWorld(region, x, span[0] + cellY * 0.3)
+    out.push({ text: String.fromCharCode(65 + c), position: [w.x, w.y] })
+  }
+  for (let row = 0; row < GRID_ROWS; row++) {
+    const y = (row + 0.5) * cellY
+    const span = hexSpan('horizontal', y)
+    if (!span) continue
+    const w = toWorld(region, span[0] + cellX * 0.3, y)
+    out.push({ text: String(row + 1), position: [w.x, w.y] })
+  }
+  return out
+}
+
+const GRID_LINES = buildGridLines()
 
 export default function WorldMap(props: Props) {
   const { viewState, staticData } = props
+  const FONT = props.font
   const [cursor, setCursor] = useState<'grab' | 'pointer'>('grab')
   const deckRef = useRef<DeckGLRef>(null)
 
-  const regionLayers = useMemo(
-    () =>
-      REGIONS.map((r) => {
+  const { layers: settings, immManifest } = props
+
+  const immBase =
+    settings.immBase && immManifest?.layers[settings.immBase]
+      ? settings.immBase
+      : null
+  const regionLayers = useMemo(() => {
+    const withImm = new Set(immBase ? immManifest!.layers[immBase] : [])
+    return REGIONS.map((r) => {
+      const [left, top, right, bottom] = regionBounds(r)
+      return new BitmapLayer({
+        // The id carries the source so switching base art swaps the texture.
+        id: `region-${r.apiName}-${withImm.has(r.apiName) ? immBase : 'art'}`,
+        image:
+          immBase && withImm.has(r.apiName)
+            ? immImageUrl(immBase, r.apiName)
+            : assetUrl(`map/regions/${r.apiName}.webp`),
+        // The view is y-down, so "bottom" is the larger y.
+        bounds: [left, bottom, right, top],
+      })
+    })
+  }, [immBase, immManifest])
+
+  const immOverlayLayers = useMemo(() => {
+    if (!immManifest) return []
+    const out: Array<Layer> = []
+    for (const dir of settings.immOverlays) {
+      const regions = immManifest.layers[dir] as Array<string> | undefined
+      if (!regions || immLayerDef(dir).kind !== 'overlay') continue
+      for (const apiName of regions) {
+        const r = REGIONS.find((def) => def.apiName === apiName)
+        if (!r) continue
         const [left, top, right, bottom] = regionBounds(r)
-        return new BitmapLayer({
-          id: `region-${r.apiName}`,
-          image: assetUrl(`map/regions/${r.apiName}.webp`),
-          // The view is y-down, so "bottom" is the larger y.
-          bounds: [left, bottom, right, top],
-        })
-      }),
-    [],
-  )
+        out.push(
+          new BitmapLayer({
+            id: `imm-${dir}-${apiName}`,
+            image: immImageUrl(dir, apiName),
+            bounds: [left, bottom, right, top],
+          }),
+        )
+      }
+    }
+    return out
+  }, [settings.immOverlays, immManifest])
 
   const outlineLayer = useMemo(
     () =>
@@ -103,7 +276,7 @@ export default function WorldMap(props: Props) {
         id: 'region-outlines',
         data: REGIONS as Array<(typeof REGIONS)[number]>,
         getPolygon: (r) => regionHexCorners(r),
-        stroked: true,
+        stroked: settings.hexBorders,
         filled: true,
         getFillColor: (r) =>
           props.staleRegions.has(r.apiName) ? [120, 60, 20, 70] : [0, 0, 0, 0],
@@ -113,31 +286,115 @@ export default function WorldMap(props: Props) {
         lineWidthMinPixels: 1,
         updateTriggers: { getFillColor: [props.staleRegions] },
       }),
-    [props.staleRegions],
+    [props.staleRegions, settings.hexBorders],
   )
 
-  const townLabels = useMemo<Array<TownLabel>>(() => {
-    if (!staticData) return []
-    const out: Array<TownLabel> = []
-    for (const region of staticData.regions) {
+  const labels = useMemo(() => {
+    const towns: Array<MapLabel> = []
+    const localities: Array<MapLabel> = []
+    for (const region of staticData?.regions ?? []) {
       for (const label of region.labels) {
-        if (!label.major) continue
         const w = toWorld(region, label.x, label.y)
-        out.push({ text: label.text, position: [w.x, w.y] })
+        const entry: MapLabel = { text: label.text, position: [w.x, w.y] }
+        if (label.major) towns.push(entry)
+        else localities.push(entry)
       }
     }
-    return out
+    return { towns, localities }
   }, [staticData])
 
-  const showTowns = viewState.zoom >= TOWN_LABEL_ZOOM
+  const zoom = viewState.zoom
+  const showTowns = zoom >= TOWN_LABEL_ZOOM
+  const overview = zoom < OVERVIEW_ZOOM
+
+  const iconData = useMemo(
+    () =>
+      overview
+        ? props.structures.filter((s) => s.def.category === 'base')
+        : (props.structures as Array<MapStructure>),
+    [props.structures, overview],
+  )
+
+  // Grid letters and numbers follow the region under the centre of the view.
+  const gridRegion =
+    settings.grid && zoom >= GRID_ZOOM
+      ? regionAt(REGIONS, { x: viewState.target[0], y: viewState.target[1] })
+      : null
+  const gridLabelData = useMemo(
+    () => (gridRegion ? gridLabels(gridRegion) : []),
+    [gridRegion],
+  )
+
+  const roads = props.tracedRoads
+  // Binary attributes: each edge is (ax, ay, 0, bx, by, 0) as float32.
+  const roadData = useMemo(() => {
+    const value = roads?.positions ?? new Float32Array(0)
+    return {
+      length: roads?.length ?? 0,
+      attributes: {
+        getSourcePosition: { value, size: 3, stride: 24, offset: 0 },
+        getTargetPosition: { value, size: 3, stride: 24, offset: 12 },
+      },
+    }
+  }, [roads])
 
   const layers: Array<Layer> = [
     ...regionLayers,
+    ...immOverlayLayers,
+    new PolygonLayer<TerritoryShape>({
+      id: 'territory',
+      data: props.territory as Array<TerritoryShape>,
+      visible: settings.territory || settings.territoryBorders,
+      getPolygon: (c) => c.polygon,
+      filled: settings.territory,
+      stroked: settings.territoryBorders,
+      getFillColor: (c) =>
+        c.team && c.team !== 'NONE' ? [...TEAM_RGB[c.team], 70] : [0, 0, 0, 0],
+      getLineColor: [10, 12, 16, 120],
+      getLineWidth: 1,
+      lineWidthUnits: 'pixels',
+    }),
+    new PathLayer<GridLine>({
+      id: 'grid',
+      data: GRID_LINES,
+      visible: settings.grid && zoom >= GRID_ZOOM,
+      getPath: (l) => l.path,
+      getColor: [255, 255, 255, 60],
+      getWidth: 1,
+      widthUnits: 'pixels',
+    }),
+    new LineLayer({
+      id: 'traced-roads',
+      data: roadData,
+      visible: !!roads && settings.tracedRoads && zoom >= ROADS_ZOOM,
+      getColor: (_: unknown, { index }: { index: number }) =>
+        ROAD_TIER_RGBA[roads?.tiers[index] ?? 2] ?? ROAD_TIER_RGBA[2],
+      getWidth: 2,
+      widthUnits: 'pixels',
+      updateTriggers: { getColor: [roads] },
+    }),
     outlineLayer,
     ...(props.underlayLayers ?? []),
+    new ScatterplotLayer<MapStructure>({
+      id: 'victory-bases',
+      data: props.victoryBases as Array<MapStructure>,
+      visible: settings.victoryBases,
+      getPosition: (s) => [s.wx, s.wy],
+      getRadius: 30,
+      radiusUnits: 'common',
+      radiusMinPixels: 11,
+      radiusMaxPixels: 34,
+      stroked: true,
+      getFillColor: (s) =>
+        s.team === 'NONE' ? [160, 160, 160, 90] : [...TEAM_RGB[s.team], 120],
+      getLineColor: [8, 8, 8, 200],
+      getLineWidth: 1.5,
+      lineWidthUnits: 'pixels',
+    }),
     new IconLayer<MapStructure>({
       id: 'structures',
-      data: props.structures as Array<MapStructure>,
+      data: iconData,
+      visible: settings.structures,
       iconAtlas: assetUrl('map/icons/atlas.png'),
       iconMapping: assetUrl('map/icons/atlas.json'),
       getIcon: (s) => `${s.def.iconFile}:${s.team}`,
@@ -145,15 +402,10 @@ export default function WorldMap(props: Props) {
       // World-sized icons shrink as the user zooms out, which keeps the overview readable.
       sizeUnits: 'common',
       getSize: (s) => (s.key === props.selectedId ? 46 : 34),
-      sizeMinPixels: 9,
+      // A floor high enough that icons stay recognisable on the overview.
+      sizeMinPixels: 15,
       sizeMaxPixels: 44,
       pickable: true,
-      onHover: (info: PickingInfo<MapStructure>) => {
-        setCursor(info.object ? 'pointer' : 'grab')
-        props.onHover(
-          info.object ? { structure: info.object, x: info.x, y: info.y } : null,
-        )
-      },
       updateTriggers: { getSize: [props.selectedId] },
     }),
     new TextLayer<(typeof REGIONS)[number]>({
@@ -176,10 +428,25 @@ export default function WorldMap(props: Props) {
       wordBreak: 'break-word',
       maxWidth: 12,
     }),
-    new TextLayer<TownLabel>({
+    new TextLayer<MapLabel>({
+      id: 'locality-names',
+      data: labels.localities,
+      visible: settings.localities && zoom >= LOCALITY_LABEL_ZOOM,
+      getText: (t) => t.text,
+      getPosition: (t) => t.position,
+      characterSet: 'auto',
+      fontFamily: FONT,
+      getSize: 10,
+      getColor: [225, 225, 215, 200],
+      fontWeight: 500,
+      fontSettings: { sdf: true },
+      outlineWidth: 3,
+      outlineColor: [0, 0, 0, 200],
+    }),
+    new TextLayer<MapLabel>({
       id: 'town-names',
-      data: townLabels,
-      visible: showTowns,
+      data: labels.towns,
+      visible: settings.townNames && showTowns,
       getText: (t) => t.text,
       getPosition: (t) => t.position,
       characterSet: 'auto',
@@ -191,6 +458,21 @@ export default function WorldMap(props: Props) {
       outlineWidth: 4,
       outlineColor: [0, 0, 0, 230],
       getPixelOffset: [0, -22],
+    }),
+    new TextLayer<MapLabel>({
+      id: 'grid-labels',
+      data: gridLabelData,
+      visible: gridLabelData.length > 0,
+      getText: (t) => t.text,
+      getPosition: (t) => t.position,
+      characterSet: 'auto',
+      fontFamily: FONT,
+      getSize: 11,
+      getColor: [255, 255, 255, 170],
+      fontWeight: 600,
+      fontSettings: { sdf: true },
+      outlineWidth: 3,
+      outlineColor: [0, 0, 0, 200],
     }),
     ...(props.overlayLayers ?? []),
   ]
@@ -223,6 +505,11 @@ export default function WorldMap(props: Props) {
         }}
         controller={{ dragRotate: false }}
         layers={layers}
+        onHover={(info) => {
+          const hover = hoverFor(info)
+          setCursor(hover ? 'pointer' : 'grab')
+          props.onHover(hover)
+        }}
         getCursor={({ isDragging }) => (isDragging ? 'grabbing' : cursor)}
         onClick={(info, event) => {
           if ((event as { rightButton?: boolean }).rightButton) return

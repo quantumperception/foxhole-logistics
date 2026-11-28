@@ -198,6 +198,7 @@ describe('town assignment', () => {
     if (!withFactory) return
     const services = townServices(snap.structures, withFactory.town)
     expect(services.map((s) => s.label)).toContain('Factory')
+    expect(services.find((s) => s.label === 'Factory')?.iconType).toBe(34)
     expect(townServices(snap.structures, null)).toEqual([])
   })
 })
