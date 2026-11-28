@@ -1,0 +1,65 @@
+# Builds the static site and deploys it to GitHub Pages (ADR 0004).
+# Data scripts never run here: their outputs (region art, sea and road graphs, recipes)
+# are committed.
+
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check formatting, lint, types and tests
+        run: |
+          npx prettier --check .
+          npm run lint
+          npm run typecheck
+          npx vitest --run
+
+      - name: Build under /<repo>/
+        run: npm run build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+
+      # Pages answers unknown paths with 404.html; serving the app shell there lets the
+      # router handle deep links.
+      - name: SPA fallback
+        run: cp dist/client/index.html dist/client/404.html
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/client
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
