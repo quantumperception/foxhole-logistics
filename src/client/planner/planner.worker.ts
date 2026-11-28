@@ -3,6 +3,7 @@
 // roads (public builds ship without them) plans fall back to straight-line legs, and
 // without the sea graph plans stay on land.
 
+import { assetUrl } from '../asset-url'
 import recipes from '#/shared/data/recipes.json'
 import { createPlannerCache, planRequest } from '#/shared/planner/plan-entry'
 import { buildGraph, parseRoads } from '#/shared/planner/road-graph'
@@ -41,8 +42,8 @@ async function loadGraph(url: string): Promise<RoadGraph | null> {
 
 async function loadCache(): Promise<PlannerCache> {
   const [roads, sea] = await Promise.all([
-    loadGraph('/map/roads.bin'),
-    loadGraph('/map/sea.bin'),
+    loadGraph(assetUrl('map/roads.bin')),
+    loadGraph(assetUrl('map/sea.bin')),
   ])
   return createPlannerCache(roads, sea)
 }

@@ -18,6 +18,7 @@ import {
   toWorld,
 } from '#/shared/hex-layout'
 import { REGIONS } from '#/shared/regions'
+import { assetUrl } from '../asset-url'
 import type { MapStructure } from '#/shared/map-model'
 import type { StaticData } from '#/shared/snapshot-types'
 
@@ -88,7 +89,7 @@ export default function WorldMap(props: Props) {
         const [left, top, right, bottom] = regionBounds(r)
         return new BitmapLayer({
           id: `region-${r.apiName}`,
-          image: `/map/regions/${r.apiName}.webp`,
+          image: assetUrl(`map/regions/${r.apiName}.webp`),
           // The view is y-down, so "bottom" is the larger y.
           bounds: [left, bottom, right, top],
         })
@@ -137,8 +138,8 @@ export default function WorldMap(props: Props) {
     new IconLayer<MapStructure>({
       id: 'structures',
       data: props.structures as Array<MapStructure>,
-      iconAtlas: '/map/icons/atlas.png',
-      iconMapping: '/map/icons/atlas.json',
+      iconAtlas: assetUrl('map/icons/atlas.png'),
+      iconMapping: assetUrl('map/icons/atlas.json'),
       getIcon: (s) => `${s.def.iconFile}:${s.team}`,
       getPosition: (s) => [s.wx, s.wy],
       // World-sized icons shrink as the user zooms out, which keeps the overview readable.

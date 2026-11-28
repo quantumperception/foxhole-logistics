@@ -2,6 +2,7 @@
 // icon and by what they cost and where they are made.
 
 import { useMemo, useState } from 'react'
+import { assetUrl } from '../asset-url'
 import { inputClass } from '../ui'
 import atlasJson from '#/shared/data/item-icon-atlas.json'
 import {
@@ -46,7 +47,7 @@ export function ItemIcon(props: {
       className="rounded bg-zinc-800"
       style={{
         ...box,
-        backgroundImage: 'url(/items/atlas.webp)',
+        backgroundImage: `url(${assetUrl('items/atlas.webp')})`,
         backgroundSize: `${atlas.cols * size}px ${atlas.rows * size}px`,
         backgroundPosition: `-${(icon % atlas.cols) * size}px -${Math.floor(icon / atlas.cols) * size}px`,
       }}

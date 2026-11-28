@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { assetUrl } from './asset-url'
 import { snapshotQuery, staticQuery } from './data/queries'
 import {
   blockedPointRepo,
@@ -890,11 +891,11 @@ export default function App() {
           </a>
           ). Item icons © Siege Camp, used as fair use. Unofficial,
           non-commercial fan tool.{' '}
-          <a className="underline" href="/ATTRIBUTION.txt">
+          <a className="underline" href={assetUrl('ATTRIBUTION.txt')}>
             Attribution
           </a>
           {' · '}
-          <a className="underline" href="/THIRD_PARTY_NOTICES.txt">
+          <a className="underline" href={assetUrl('THIRD_PARTY_NOTICES.txt')}>
             Notices
           </a>
         </footer>

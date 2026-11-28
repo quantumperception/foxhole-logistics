@@ -1,4 +1,5 @@
 import {
+  ClientOnly,
   HeadContent,
   Scripts,
   createRootRouteWithContext,
@@ -47,7 +48,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {children}
+        {/* The app is client-only, and the prerendered SPA shell has no route content;
+            rendering routes only after mount keeps hydration from mismatching. */}
+        <ClientOnly>{children}</ClientOnly>
         <TanStackDevtools
           config={{
             position: 'bottom-right',

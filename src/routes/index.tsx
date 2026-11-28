@@ -15,8 +15,10 @@ function Loading() {
 }
 
 function Home() {
+  // The fallback must render nothing: the prerendered SPA shell contains no route
+  // content, so anything else here is a hydration mismatch.
   return (
-    <ClientOnly fallback={<Loading />}>
+    <ClientOnly fallback={null}>
       <Suspense fallback={<Loading />}>
         <App />
       </Suspense>
