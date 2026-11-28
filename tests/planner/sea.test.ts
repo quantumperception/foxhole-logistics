@@ -75,10 +75,26 @@ describe('sea grid', () => {
     }
   }
 
-  it('tells the blue-grey water of the map art from tan land', () => {
-    expect(isWaterPixel(166, 174, 169)).toBe(true)
-    expect(isWaterPixel(187, 174, 146)).toBe(false)
-    expect(isWaterPixel(172, 158, 131)).toBe(false)
+  // Colours sampled from public/map/regions/*.webp (region, x, y).
+  it.each([
+    ['sea, Oarbreaker 223,100', 166, 174, 169],
+    ['sea, Tempest Island 264,100', 166, 174, 169],
+    ['river, Linn of Mercy 756,100', 166, 174, 171],
+  ])('treats %s as water', (_, r, g, b) => {
+    expect(isWaterPixel(r, g, b)).toBe(true)
+  })
+
+  it.each([
+    ['snow, Reaching Trail 223,100', 206, 207, 200],
+    ['snow, Reaching Trail 264,100', 205, 208, 200],
+    ['snow, Mooring County 305,100', 203, 207, 197],
+    ['snow, Mooring County 510,100', 207, 205, 199],
+    ['snow, Stonecradle 305,100', 205, 201, 184],
+    ['tan ground, Deadlands 387,211', 177, 163, 138],
+    ['dark ground, Tempest Island 715,248', 166, 154, 131],
+    ['pale ground, Farranac Coast 633,359', 187, 174, 146],
+  ])('does not treat %s as water', (_, r, g, b) => {
+    expect(isWaterPixel(r, g, b)).toBe(false)
   })
 
   it('makes one vertex per water cell, at world coordinates', () => {

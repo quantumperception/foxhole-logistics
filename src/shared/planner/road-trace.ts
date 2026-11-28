@@ -117,14 +117,6 @@ export const DEFAULT_JOIN: JoinOptions = {
 // ---------------------------------------------------------------------------------------
 // Road mask
 
-/**
- * Water for road purposes. isWaterPixel also accepts the brightest snow, which is as grey
- * as water; real water in the art is darker (red channel ~150-180, snow ~190-220).
- */
-export function isRoadWater(r: number, g: number, b: number): boolean {
-  return r < 185 && isWaterPixel(r, g, b)
-}
-
 /** Number of road directions tested, evenly spread over 180 degrees. */
 const DIRECTIONS = 8
 
@@ -203,7 +195,7 @@ export function roadMask(
   for (let p = 0; p < n; p++) {
     const a = p * 4
     if (data[a + 3] < 255) continue
-    if (isRoadWater(data[a], data[a + 1], data[a + 2])) continue
+    if (isWaterPixel(data[a], data[a + 1], data[a + 2])) continue
     const ci = p * 3
     if (0.3 * c[ci] + 0.59 * c[ci + 1] + 0.11 * c[ci + 2] < opts.minLuma)
       continue

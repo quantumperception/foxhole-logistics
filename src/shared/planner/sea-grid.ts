@@ -24,9 +24,13 @@ export interface SeaGridOptions {
   minWater: number
 }
 
-/** Map water is a blue-grey, land a warm tan, so the blue minus red channel tells them apart. */
+/**
+ * Map water is a flat blue-grey (~166,174,169) and land a warm tan, so blue and green
+ * against red tell them apart. Snow (~204,206,196) is as grey as water but brighter, so
+ * the red channel caps it: water stays below ~180, snow sits above ~195.
+ */
 export function isWaterPixel(r: number, g: number, b: number): boolean {
-  return b - r > -15 && g - r > -8
+  return r < 185 && b - r > -15 && g - r > -8
 }
 
 /**

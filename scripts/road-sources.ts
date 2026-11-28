@@ -26,9 +26,9 @@ import {
 import {
   assembleRoads,
   encodeRoads,
-  isRoadWater,
   traceRegion,
 } from '../src/shared/planner/road-trace'
+import { isWaterPixel } from '../src/shared/planner/sea-grid'
 import type { RegionDef } from '../src/shared/regions'
 import type { RawRoads } from '../src/shared/planner/road-graph'
 import type {
@@ -89,7 +89,7 @@ export async function traceRegions(
       for (let x = 0; x < img.width; x++) {
         const i = (y * img.width + x) * 4
         if (data[i + 3] < 255) continue
-        const wet = isRoadWater(data[i], data[i + 1], data[i + 2])
+        const wet = isWaterPixel(data[i], data[i + 1], data[i + 2])
         world[(oy + y) * width + ox + x] = wet ? 2 : 1
       }
     }
