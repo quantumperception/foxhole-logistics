@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
+import { liveService } from './live-service'
 import type { Snapshot, StaticData } from '#/shared/snapshot-types'
 
 export class UpstreamUnavailableError extends Error {
@@ -8,20 +9,17 @@ export class UpstreamUnavailableError extends Error {
   }
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  // The browser revalidates with If-None-Match on its own and hands back the cached body
-  // on a 304, so unchanged polls cost almost nothing.
-  const res = await fetch(url, { headers: { Accept: 'application/json' } })
-  if (res.status === 503) throw new UpstreamUnavailableError()
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
-  return (await res.json()) as T
+function orUnavailable<T>(value: T | null): T {
+  if (value === null) throw new UpstreamUnavailableError()
+  return value
 }
 
-export const SNAPSHOT_POLL_MS = 30_000
+export const SNAPSHOT_POLL_MS = 60_000
 
 export const snapshotQuery = queryOptions({
   queryKey: ['snapshot'],
-  queryFn: () => getJson<Snapshot>('/api/snapshot'),
+  queryFn: async (): Promise<Snapshot> =>
+    orUnavailable(await liveService().getSnapshot()),
   refetchInterval: SNAPSHOT_POLL_MS,
   refetchIntervalInBackground: false,
   staleTime: SNAPSHOT_POLL_MS / 2,
@@ -31,7 +29,8 @@ export const snapshotQuery = queryOptions({
 
 export const staticQuery = queryOptions({
   queryKey: ['static'],
-  queryFn: () => getJson<StaticData>('/api/static'),
+  queryFn: async (): Promise<StaticData> =>
+    orUnavailable(await liveService().getStatic()),
   staleTime: 60 * 60 * 1000,
   retry: 1,
 })

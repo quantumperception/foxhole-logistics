@@ -4,7 +4,6 @@ import {
   buildRegionSnapshot,
   buildSnapshot,
   buildStaticData,
-  snapshotEtag,
   toLabels,
 } from '#/shared/build-snapshot'
 import { decodeFlags, flagLabels } from '#/shared/flags'
@@ -259,31 +258,6 @@ describe('snapshot', () => {
     expect(snap.regions[0].structures.length).toBe(
       inputs[0].dynamic.mapItems.length,
     )
-  })
-
-  it('changes its ETag only when a version, staleness or the war changes', () => {
-    const base = { shard: 'able', now: 5, war: fixtures.war }
-    const a = buildSnapshot({ ...base, regions: regionInputs() })
-    const b = buildSnapshot({ ...base, now: 999, regions: regionInputs() })
-    expect(snapshotEtag(a)).toBe(snapshotEtag(b))
-
-    const bumped = regionInputs()
-    bumped[3] = {
-      ...bumped[3],
-      dynamic: { ...bumped[3].dynamic, version: bumped[3].dynamic.version + 1 },
-    }
-    expect(snapshotEtag(buildSnapshot({ ...base, regions: bumped }))).not.toBe(
-      snapshotEtag(a),
-    )
-    expect(
-      snapshotEtag(
-        buildSnapshot({
-          ...base,
-          war: { ...fixtures.war, warId: 'other' },
-          regions: regionInputs(),
-        }),
-      ),
-    ).not.toBe(snapshotEtag(a))
   })
 
   it('flattens to world coordinates and filters by team and category', () => {

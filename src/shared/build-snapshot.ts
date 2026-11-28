@@ -90,21 +90,6 @@ export function buildSnapshot(args: {
   }
 }
 
-/** Changes only when the war or any region's data version changes. */
-export function snapshotEtag(snapshot: Snapshot): string {
-  const parts = snapshot.regions.map(
-    (r) => `${r.name}:${r.version}:${r.stale ? 1 : 0}`,
-  )
-  const text = `${snapshot.shard}|${snapshot.war?.warId ?? 'nowar'}|${parts.join(',')}`
-  // FNV-1a: small, dependency-free, good enough for cache validation.
-  let h = 0x811c9dc5
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
-  }
-  return `"${(h >>> 0).toString(16)}-${snapshot.regions.length}"`
-}
-
 export function buildStaticData(
   regions: ReadonlyArray<{ name: string; labels: ReadonlyArray<RegionLabel> }>,
 ): StaticData {
