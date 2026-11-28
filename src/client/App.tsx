@@ -874,11 +874,28 @@ export default function App() {
         </div>
 
         <footer className="border-t border-zinc-800 p-3 text-[11px] leading-snug text-zinc-500">
-          Map data and art © Siege Camp, from the Foxhole War API (CC BY-NC
-          4.0). Recipes from foxhole.wiki.gg (CC BY-NC-SA 4.0). Unofficial,
+          Map data and art © Siege Camp, from the Foxhole War API (
+          <a
+            className="underline"
+            href="https://creativecommons.org/licenses/by-nc/4.0/"
+          >
+            CC BY-NC 4.0
+          </a>
+          ). Recipes from foxhole.wiki.gg (
+          <a
+            className="underline"
+            href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
+          >
+            CC BY-NC-SA 4.0
+          </a>
+          ). Item icons © Siege Camp, used as fair use. Unofficial,
           non-commercial fan tool.{' '}
           <a className="underline" href="/ATTRIBUTION.txt">
             Attribution
+          </a>
+          {' · '}
+          <a className="underline" href="/THIRD_PARTY_NOTICES.txt">
+            Notices
           </a>
         </footer>
       </aside>

@@ -2,9 +2,13 @@ Foxhole Logistics is an unofficial, non-commercial fan tool. It is not affiliate
 endorsed by Siege Camp.
 
 Foxhole, its map art and its map icons are (c) Siege Camp (Clapfoot Inc.).
-  Source: https://github.com/clapfoot/warapi (Images/), licensed CC BY-NC 4.0.
+  Source: https://github.com/clapfoot/warapi (Images/), licensed CC BY-NC 4.0
+  (https://creativecommons.org/licenses/by-nc/4.0/).
   Region images were converted to WebP and masked to their hex shape; icons were packed
   into an atlas and tinted with the team colours recommended by the War API README.
+  The sea graph (map/sea.bin) and road graph (map/roads.bin) were traced from the region
+  art and are shared under the same licence. The art is provided as is, without
+  warranties.
 
 Live map data: the public Foxhole War API (https://github.com/clapfoot/warapi).
 
@@ -15,12 +19,14 @@ Item catalog (names, categories, descriptions) and stockpile export format: xurx
   https://github.com/xurxogr/foxhole-stockpiles
 
 Item icons: Foxhole game art (c) Siege Camp, as processed by FIR (Foxhole Inventory Report)
-  by GICodeWarrior. FIR offers them under fair use only; they carry no licence.
+  by GICodeWarrior. FIR offers them under fair use only; they carry no licence. They are
+  used here as fair use and will be removed on request.
   https://github.com/GICodeWarrior/fir
 
-Recipes and vehicle data: the Foxhole community wiki (https://foxhole.wiki.gg),
-  licensed CC BY-NC-SA 4.0. Derived recipe data in this project is shared under the same
+Recipes and vehicle data: Foxhole Wiki contributors (https://foxhole.wiki.gg), licensed
+  CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/). Extracted from the
+  wiki's Cargo tables into one JSON file; that derived data is shared under the same
   licence.
 
-Road network (private local builds only): LogiWaze by NoUDerp, based on the original
-  foxhole-router by Hayden (foxholestats.com). https://github.com/NoUDerp/LogiWaze
+Full MIT notices: THIRD_PARTY_NOTICES.txt. Bundled npm package licences:
+  THIRD_PARTY_LICENSES.md.

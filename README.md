@@ -64,6 +64,14 @@ estimates. See [docs/adr/0001-data-sources-and-licensing.md](docs/adr/0001-data-
 - Gathering rates, hammer build times and the mud-road speed are estimates.
 - Tech unlocks and production queues are not available from any API.
 
+## Licensing
+
+The code is MIT ([LICENSE](LICENSE)). Game art, map data and recipes keep their own
+licences, listed per path in [LICENSES.md](LICENSES.md); most are non-commercial, so this
+site stays non-commercial. Item icons are Siege Camp art used as fair use.
+
+**Content removal requests:** open an issue on this repository.
+
 ## Credits
 
 See [public/ATTRIBUTION.txt](public/ATTRIBUTION.txt). Foxhole is © Siege Camp. This is an
