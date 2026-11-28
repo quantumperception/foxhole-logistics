@@ -32,3 +32,12 @@ Date: 2026-11-27. Status: accepted.
 - Steps that need a player facility use pinned sites. When none has the needed capability
   the plan is returned incomplete with a prompt to pin one.
 - Runs are saved per war with a check-off per step and "re-plan remaining steps".
+
+## Amendment (2026-11-28): traced roads
+
+- "Real roads" means the road graph traced from the region art (ADR 0001). It covers every
+  region, including the ten added in Update 63.
+- The art does not show road tiers, so every traced edge is dirt. A width-based tier
+  heuristic is benchmarked against LogiWaze before it is adopted.
+- Road ends that face each other across a gap of 40 m or less are joined, so bridges drawn
+  faintly or not at all still connect; blocked points cut destroyed ones.

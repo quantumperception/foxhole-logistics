@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
-// Runs the planner off the main thread. The road and sea graphs are fetched once; without
-// roads (public builds ship without them) plans fall back to straight-line legs, and
-// without the sea graph plans stay on land.
+// Runs the planner off the main thread. The road and sea graphs (both traced from the
+// region art) are fetched once; if the road graph fails to load, plans fall back to
+// straight-line legs, and without the sea graph plans stay on land.
 
 import { assetUrl } from '../asset-url'
 import recipes from '#/shared/data/recipes.json'

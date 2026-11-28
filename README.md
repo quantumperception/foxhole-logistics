@@ -1,6 +1,7 @@
 # Foxhole Logistics
 
-Personal, non-commercial live map and logistics run planner for Foxhole.
+Non-commercial fan web app for one regiment, hosted publicly as a static site: a live
+Foxhole world map with stockpile import and a logistics run planner.
 
 - **Live map**: every region and structure from the public War API, with hover details
   (type, owner, town, flags, services in the same town).
@@ -21,7 +22,19 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000. The browser talks to the War API directly; there is no
+server.
+
+## Deploy
+
+Every push to `main` deploys to GitHub Pages through `.github/workflows/pages.yml` (set
+the repository's Pages source to GitHub Actions). To try the Pages build locally:
+
+```powershell
+$env:BASE_PATH = '/foxhole-logistics/'; npm run build
+```
+
+The site is in `dist/client`.
 
 ## Checks
 
@@ -34,24 +47,28 @@ npx prettier --check .
 
 ## Data scripts
 
-Outputs of the first three are committed; re-run them after a game update.
+Outputs of the build scripts are committed; re-run them after a game update. CI never runs
+them.
 
-| Script                                     | What it builds                                       |
-| ------------------------------------------ | ---------------------------------------------------- |
-| `npx tsx scripts/build-assets.ts`          | Region images and the icon atlas (`public/map`)      |
-| `npx tsx scripts/build-recipes.ts`         | Recipes and vehicles (`src/shared/data`)             |
-| `npx tsx scripts/build-item-catalog.ts`    | Item names, descriptions and the item icon atlas     |
-| `npx tsx scripts/build-roads.ts`           | Road graph (`public/map/roads.bin`), **private**     |
-| `npx tsx scripts/build-sea.ts`             | Sea graph from the region art (`public/map/sea.bin`) |
-| `npx tsx scripts/capture-fixtures.ts`      | Live API responses for tests                         |
-| `npx tsx scripts/plan-cli.ts "<town>" ...` | Plan a run from the command line                     |
+| Script                                        | What it builds                                          |
+| --------------------------------------------- | ------------------------------------------------------- |
+| `npx tsx scripts/build-assets.ts`             | Region images and the icon atlas (`public/map`)         |
+| `npx tsx scripts/build-recipes.ts`            | Recipes and vehicles (`src/shared/data`)                |
+| `npx tsx scripts/build-item-catalog.ts`       | Item names, descriptions and the item icon atlas        |
+| `npx tsx scripts/build-roads-from-art.ts`     | Road graph from the region art (`public/map/roads.bin`) |
+| `npx tsx scripts/build-sea.ts`                | Sea graph from the region art (`public/map/sea.bin`)    |
+| `npx tsx scripts/build-logiwaze-reference.ts` | LogiWaze roads in `.data-cache/`, **local only**        |
+| `npx tsx scripts/compare-roads.ts`            | Accuracy of the traced roads against LogiWaze           |
+| `npx tsx scripts/capture-fixtures.ts`         | Live API responses for tests                            |
+| `npx tsx scripts/plan-cli.ts "<town>" ...`    | Plan a run from the command line                        |
 
-## Road data is private
+## Roads
 
-The road graph comes from LogiWaze, which publishes no licence. `public/map/roads.bin` and
-`.data-cache/` are gitignored: do not commit them or deploy them publicly without the
-author's permission. Without the graph the planner still works, using straight-line
-estimates. See [docs/adr/0001-data-sources-and-licensing.md](docs/adr/0001-data-sources-and-licensing.md).
+The road graph is traced from the region art, so it is published under the art's
+CC BY-NC licence. The art does not show road tiers, so every road counts as dirt. LogiWaze,
+which publishes no licence, is used only locally to measure the traced roads' accuracy;
+its data stays in the gitignored `.data-cache/` and is never committed or deployed. See
+[docs/adr/0001-data-sources-and-licensing.md](docs/adr/0001-data-sources-and-licensing.md).
 
 ## Known limits
 
@@ -60,7 +77,8 @@ estimates. See [docs/adr/0001-data-sources-and-licensing.md](docs/adr/0001-data-
 - Sea lanes are read from the region art as a coarse grid, so shallows, reefs and ship
   draught are ignored. Ship speed, capacity and port loading time are estimates, and a
   ship is assumed to be waiting at the port.
-- Ten regions added in Update 63 have no road data; legs there are estimates.
+- Roads are traced from the map art: every road counts as dirt, and a few may be missing or
+  join where the game has no bridge (block them by right-clicking the map).
 - Gathering rates, hammer build times and the mud-road speed are estimates.
 - Tech unlocks and production queues are not available from any API.
 

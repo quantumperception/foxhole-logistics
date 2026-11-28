@@ -4,12 +4,13 @@ Date: 2026-11-27. Status: accepted.
 
 ## Decision
 
-- TanStack Start (Vite, React 19) deployed as a long-lived Node server, so a module-level
-  cache is valid.
-- The server proxies the War API: per-path ETag cache, lazy stale-while-revalidate,
-  single-flight refresh, last good data kept on upstream failure. The browser polls one
-  aggregated snapshot endpoint that answers 304 when nothing changed. Server routes are
-  used instead of server functions because polling needs real ETag semantics.
+- _Superseded by ADR 0004:_ TanStack Start (Vite, React 19) deployed as a long-lived Node
+  server, so a module-level cache is valid.
+- _Superseded by ADR 0004:_ The server proxies the War API: per-path ETag cache, lazy
+  stale-while-revalidate, single-flight refresh, last good data kept on upstream failure.
+  The browser polls one aggregated snapshot endpoint that answers 304 when nothing
+  changed. Server routes are used instead of server functions because polling needs real
+  ETag semantics.
 - The map is deck.gl with an orthographic (flat) view: one bitmap per region, one icon
   layer with GPU picking, path layers for routes. It renders on the client only.
 - `src/shared` is pure and isomorphic and holds all domain logic; it imports nothing from

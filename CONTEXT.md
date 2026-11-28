@@ -1,7 +1,8 @@
 # Foxhole Logistics: domain language
 
-Personal, non-commercial web app: a live Foxhole world map with stockpile import and a
-logistics run planner. Use these terms in code, tests and UI. Decisions live in `docs/adr/`.
+Non-commercial fan web app for one regiment, hosted publicly as a static site: a live
+Foxhole world map with stockpile import and a logistics run planner. Use these terms in
+code, tests and UI. Decisions live in `docs/adr/`.
 
 ## Terms
 
@@ -27,8 +28,11 @@ logistics run planner. Use these terms in code, tests and UI. Decisions live in 
   **Leg**: the route between two consecutive steps.
 - **Phase**: a part of a run separated from the next by a production timer over 30 minutes.
   **Active time** excludes those waits; **elapsed time** includes them.
+- **Road graph**: the roads trucks can use, traced from the region art. Every edge has a
+  tier (mud, dirt or paved); traced edges are dirt.
 - **Blocked point**: a user mark that removes nearby road edges (e.g. a destroyed bridge).
-- **Snapshot**: the server's aggregated view of all regions, polled by the client.
+- **Snapshot**: the aggregated view of all regions, built in the browser from War API
+  responses and refreshed on a poll. Each visitor has their own.
 
 ## Avoid
 

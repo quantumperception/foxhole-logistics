@@ -31,6 +31,18 @@ recipes. Everything else must come from other sources.
   use only, with no licence. They are packed into `public/items/atlas.webp` for this
   personal tool; decide whether to keep them before publishing the repo or a build.
 
+## Amendment (2026-11-28): publishing on GitHub Pages
+
+- Code is MIT (`LICENSE`); every non-code file keeps its upstream licence, listed per path
+  in `LICENSES.md`. Full MIT notices ship in `public/THIRD_PARTY_NOTICES.txt` and the
+  build emits the bundled npm licences.
+- Item icons are published as fair use, credited in the UI and `ATTRIBUTION.txt`, and will
+  be removed on request (issues on the repository).
+- The road graph is now traced from the region art (`scripts/build-roads-from-art.ts`),
+  so it is derived CC BY-NC data like the sea graph, committed and published. LogiWaze
+  data is only a local reference for checking accuracy (`scripts/compare-roads.ts`) and is
+  never loaded by the app, committed or deployed.
+
 ## Consequences
 
 Ten regions added in Update 63 have no road data; legs there are flagged approximate.
