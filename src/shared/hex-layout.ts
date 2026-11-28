@@ -78,3 +78,58 @@ export function insideHex(x: number, y: number): boolean {
 export function worldDistance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
+
+/** The in-game map grid: 125 m squares, lettered from the left and numbered from the top. */
+export const GRID_CELL_METRES = 125
+export const GRID_CELL_UNITS = GRID_CELL_METRES / METRES_PER_UNIT
+/** A–Q: 17 × 125 m fits in the 2184 m region width. */
+export const GRID_COLS = Math.floor(REGION_W / GRID_CELL_UNITS)
+/** 1–15. */
+export const GRID_ROWS = Math.floor(REGION_H / GRID_CELL_UNITS)
+
+/**
+ * In-game grid reference of a normalized region point, e.g. "G7 k3": column letter, row
+ * number, then the keypad position inside the square (7 8 9 on top, 1 2 3 at the bottom).
+ * Points past the last full square are clamped into it.
+ */
+export function gridRef(x: number, y: number): string {
+  const gx = (x * REGION_W) / GRID_CELL_UNITS
+  const gy = (y * REGION_H) / GRID_CELL_UNITS
+  const col = clampInt(Math.floor(gx), GRID_COLS - 1)
+  const row = clampInt(Math.floor(gy), GRID_ROWS - 1)
+  const subCol = clampInt(Math.floor((gx - col) * 3), 2)
+  const subRow = clampInt(Math.floor((gy - row) * 3), 2)
+  const keypad = (2 - subRow) * 3 + subCol + 1
+  return `${String.fromCharCode(65 + col)}${row + 1} k${keypad}`
+}
+
+function clampInt(v: number, max: number): number {
+  return Math.min(max, Math.max(0, v))
+}
+
+/** The region whose hex contains a world point, or null outside the map. */
+export function regionAt<T extends Pick<RegionDef, 'q' | 'p'>>(
+  regions: ReadonlyArray<T>,
+  world: Point,
+): T | null {
+  for (const r of regions) {
+    const n = toRegion(r, world)
+    if (insideHex(n.x, n.y)) return r
+  }
+  return null
+}
+
+/**
+ * Normalized extent of the hex along a grid line: for a vertical line at x, the [top,
+ * bottom] it spans; for a horizontal line at y, [left, right]. Null when the line misses.
+ */
+export function hexSpan(
+  axis: 'vertical' | 'horizontal',
+  at: number,
+): [number, number] | null {
+  const d = Math.abs(at - 0.5)
+  if (d > 0.5) return null
+  // Slanted edges: |dy| <= (0.5 - |dx|) * 2, capped by the flat top and bottom.
+  const half = axis === 'vertical' ? Math.min(0.5, (0.5 - d) * 2) : 0.5 - d / 2
+  return [0.5 - half, 0.5 + half]
+}
