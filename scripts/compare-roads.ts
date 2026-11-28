@@ -350,6 +350,121 @@ if (flag('--tiers')) {
   }
 }
 
+// --- Line agreement ---------------------------------------------------------------------
+// Recall: share of reference road length with a traced road within RECALL_PX.
+// Precision: share of traced road length with a reference road within PRECISION_PX, i.e.
+// 1 - false roads. Regions where the reference has little to do with the current art
+// (recall < STALE) are left out: there LogiWaze is out of date, not the tracing wrong.
+const RECALL_PX = 5
+const PRECISION_PX = 6
+const STALE = 0.4
+
+function rasterise(raw: RawRoads): Set<number> {
+  const cells = new Set<number>()
+  for (let e = 0; e < raw.edgesA.length; e++) {
+    const a = raw.edgesA[e]
+    const b = raw.edgesB[e]
+    const n = Math.ceil(
+      Math.hypot(raw.xs[b] - raw.xs[a], raw.ys[b] - raw.ys[a]),
+    )
+    for (let k = 0; k <= n; k++) {
+      const x = raw.xs[a] + ((raw.xs[b] - raw.xs[a]) * k) / Math.max(1, n)
+      const y = raw.ys[a] + ((raw.ys[b] - raw.ys[a]) * k) / Math.max(1, n)
+      cells.add((Math.round(x) + 50000) * 100000 + Math.round(y) + 50000)
+    }
+  }
+  return cells
+}
+
+function near(cells: Set<number>, x: number, y: number, r: number): boolean {
+  const cx = Math.round(x)
+  const cy = Math.round(y)
+  for (let dx = -r; dx <= r; dx++) {
+    for (let dy = -r; dy <= r; dy++) {
+      if (dx * dx + dy * dy > r * r) continue
+      if (cells.has((cx + dx + 50000) * 100000 + cy + dy + 50000)) return true
+    }
+  }
+  return false
+}
+
+/** Per region: [length of `from` near `to`, total length of `from`]. */
+function agreement(
+  from: RawRoads,
+  to: Set<number>,
+  r: number,
+): Map<string, [number, number]> {
+  const out = new Map<string, [number, number]>()
+  for (let e = 0; e < from.edgesA.length; e++) {
+    const a = from.edgesA[e]
+    const b = from.edgesB[e]
+    const mx = (from.xs[a] + from.xs[b]) / 2
+    const my = (from.ys[a] + from.ys[b]) / 2
+    const region = regions.find((p) => {
+      const l = toRegion(p.region, { x: mx, y: my })
+      return insideHex(l.x, l.y)
+    })
+    if (!region) continue
+    const len = Math.hypot(from.xs[b] - from.xs[a], from.ys[b] - from.ys[a])
+    const n = Math.max(1, Math.ceil(len / 2))
+    let hit = 0
+    for (let k = 0; k <= n; k++) {
+      const x = from.xs[a] + ((from.xs[b] - from.xs[a]) * k) / n
+      const y = from.ys[a] + ((from.ys[b] - from.ys[a]) * k) / n
+      if (near(to, x, y, r)) hit++
+    }
+    const acc = out.get(region.region.apiName) ?? [0, 0]
+    acc[0] += (len * hit) / (n + 1)
+    acc[1] += len
+    out.set(region.region.apiName, acc)
+  }
+  return out
+}
+
+const recallBy = agreement(reference, rasterise(traced.raw), RECALL_PX)
+const precisionBy = agreement(traced.raw, rasterise(reference), PRECISION_PX)
+const compared = [...recallBy]
+  .filter(([, [hit, total]]) => total >= 1000 && hit / total >= STALE)
+  .map(([name]) => name)
+const sum = (m: Map<string, [number, number]>) => {
+  let hit = 0
+  let total = 0
+  for (const name of compared) {
+    const v = m.get(name)
+    if (!v) continue
+    hit += v[0]
+    total += v[1]
+  }
+  return total === 0 ? 0 : hit / total
+}
+const share = (m: Map<string, [number, number]>, name: string) => {
+  const v = m.get(name)
+  return v && v[1] > 0 ? v[0] / v[1] : 0
+}
+console.log(
+  `\nline agreement over ${compared.length} regions: recall ${pct(sum(recallBy))}, precision ${pct(sum(precisionBy))}`,
+)
+const byPrecision = compared
+  .map(
+    (name) => [name, share(precisionBy, name), share(recallBy, name)] as const,
+  )
+  .sort((x, y) => x[1] - y[1])
+console.log(
+  'lowest precision: ' +
+    byPrecision
+      .slice(0, flag('--regions') ? byPrecision.length : 8)
+      .map(([name, p, r]) => `${name} ${pct(p)} (recall ${pct(r)})`)
+      .join(', '),
+)
+const byRecall = [...byPrecision].sort((x, y) => x[2] - y[2])
+console.log(
+  'lowest recall: ' +
+    byRecall
+      .slice(0, flag('--regions') ? byRecall.length : 8)
+      .map(([name, p, r]) => `${name} ${pct(r)} (precision ${pct(p)})`)
+      .join(', '),
+)
+
 const pass =
   s.connectivity >= BAR.connectivity &&
   s.medianError <= BAR.medianError &&

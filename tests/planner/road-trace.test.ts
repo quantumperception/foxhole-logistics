@@ -9,6 +9,7 @@ import {
   DEFAULT_TRACE,
   assembleRoads,
   encodeRoads,
+  looksLikeBridge,
   polylineLength,
   simplifyPolyline,
   traceRegion,
@@ -22,6 +23,7 @@ const CREAM: Rgb = [209, 204, 188]
 const SNOW: Rgb = [205, 200, 188]
 const SNOW_ROAD: Rgb = [190, 174, 148]
 const WATER: Rgb = [150, 170, 178]
+const ROCK: Rgb = [140, 128, 104]
 
 function image(w: number, h: number, ground: Rgb): RgbaImage {
   const data = new Uint8Array(w * h * 4)
@@ -116,6 +118,44 @@ describe('road tracing', () => {
     expect(traceRegion(img, DEFAULT_TRACE).edges).toHaveLength(0)
   })
 
+  it('ignores a dark rock ridge on snow', () => {
+    const img = image(140, 60, SNOW)
+    fill(img, 20, 27, 120, 33, ROCK)
+    expect(traceRegion(img, DEFAULT_TRACE).edges).toHaveLength(0)
+  })
+
+  it('ignores short light patches in mottled ground', () => {
+    const img = image(240, 240, TAN)
+    // Seeded scatter of short patches, each at least 24 px from the others.
+    let seed = 7
+    const random = () => {
+      seed = (seed * 16807) % 2147483647
+      return seed / 2147483647
+    }
+    const placed: Array<[number, number]> = []
+    while (placed.length < 40) {
+      const x = 10 + Math.floor(random() * 210)
+      const y = 10 + Math.floor(random() * 210)
+      if (placed.some(([px, py]) => Math.hypot(px - x, py - y) < 24)) continue
+      placed.push([x, y])
+      if (random() < 0.5) fill(img, x, y, x + 9, y + 4, CREAM)
+      else fill(img, x, y, x + 4, y + 9, CREAM)
+    }
+    // Each patch passes the contrast test on its own...
+    const unfiltered = { ...DEFAULT_TRACE, lineLength: 0, weakLength: 0 }
+    expect(totalLength(traceRegion(img, unfiltered))).toBeGreaterThan(100)
+    // ...but none keeps it along a road-length stretch.
+    expect(totalLength(traceRegion(img, DEFAULT_TRACE))).toBe(0)
+  })
+
+  it('joins a faint road drawn in dashes into one road', () => {
+    const img = image(160, 60, SNOW)
+    for (let x = 20; x < 140; x += 16) fill(img, x, 27, x + 13, 33, SNOW_ROAD)
+    const g = traceRegion(img, DEFAULT_TRACE)
+    expect(g.edges).toHaveLength(1)
+    expect(totalLength(g)).toBeGreaterThan(105)
+  })
+
   it('makes a T-junction one node with three roads', () => {
     const img = image(140, 120, TAN)
     fill(img, 20, 28, 120, 32, CREAM)
@@ -145,6 +185,21 @@ describe('road tracing', () => {
     fill(img, 74, 0, 86, 60, WATER) // 12 px of water
     const { raw } = assemble([{ img, left: 0, top: 0 }])
     expect(connected(raw, [12, 30], [148, 30])).toBe(true)
+  })
+
+  it('recognises a bridge deck drawn over a river', () => {
+    // Water at 48 <= x < 56 everywhere except the deck band 17 <= y < 24.
+    const water = (x: number, y: number) =>
+      x < 0 || y < 0 || x >= 100 || y >= 40
+        ? 0
+        : x >= 48 && x < 56 && (y < 17 || y >= 24)
+          ? 2
+          : 1
+    expect(looksLikeBridge(water, 30, 20, 75, 20)).toBe(true)
+    // All land: nothing to cross.
+    expect(looksLikeBridge(water, 5, 20, 45, 20)).toBe(false)
+    // Along the river rather than over a deck.
+    expect(looksLikeBridge(water, 52, 0, 52, 15)).toBe(false)
   })
 
   it('does not bridge a gap wider than the limit', () => {

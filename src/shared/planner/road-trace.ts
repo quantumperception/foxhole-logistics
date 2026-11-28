@@ -1,9 +1,12 @@
 // Traces a road graph from the region art (CC BY-NC 4.0, via clapfoot/warapi). Roads are
 // thin bands, 3-10 px wide, that differ from the ground on both sides: cream on tan in most
 // terrain, but darker tan on cream in snow, so the test is a two-sided colour contrast with
-// no fixed road colour. Pure and image-free so it can be tested on tiny bitmaps;
-// scripts/build-roads-from-art.ts feeds it. The output graph uses the road graph format
-// (see road-graph.ts). It is an ESTIMATE: every edge is dirt, and small gaps are guessed.
+// no fixed road colour. Look-alikes are told apart by what roads share: they are never
+// dark (rock ridges and outlines are), and they keep their contrast along a long stretch
+// (mottled ground and the rims of rocks only flicker). Pure and image-free so it can be
+// tested on tiny bitmaps; scripts/build-roads-from-art.ts feeds it. The output graph uses
+// the road graph format (see road-graph.ts). It is an ESTIMATE: every edge is dirt, small
+// gaps are guessed, and streets painted into town blocks are not visible in the art.
 
 import { isWaterPixel } from './sea-grid'
 import type { RawRoads } from './road-graph'
@@ -18,19 +21,39 @@ export interface RgbaImage {
 export interface MaskOptions {
   /** Distances (px) from a pixel to the ground on either side; one per road half-width. */
   sideOffsets: Array<number>
-  /** RGB distance the centre must differ from both sides by. */
+  /**
+   * Darkest a road may be (luma 0..255). Roads are cream or tan; the dark bands that
+   * otherwise pass the contrast test are rock ridges, cliffs and outlines.
+   */
+  minLuma: number
+  /** RGB distance the centre must differ from both sides by, on average along the road. */
   minContrast: number
   /** How much a difference between the two sides counts against the contrast. */
   sidePenalty: number
-  /** Distance (px) along the road to check that it continues. */
-  along: number
-  /** Pixels `along` away may differ by at most this share of the side contrast. */
-  alongTolerance: number
+  /**
+   * Half-length (px) of the stretch along a road over which the contrast is averaged.
+   * Roads keep their contrast; mottled ground and the rims of rocks only flicker.
+   */
+  lineLength: number
+  /**
+   * Shorter half-length (px) for weak road pixels, which are kept only when they touch a
+   * full-length one (hysteresis): curves, junction approaches and road ends survive,
+   * flicker that never forms a long line does not. 0 turns this off.
+   */
+  weakLength: number
+  /**
+   * Contrast a pixel needs itself in a direction before its stretch is averaged. Without
+   * it a strong line passing through a pixel's window pulls the pixel in, growing needles
+   * out of every bright spot.
+   */
+  minOwnContrast: number
 }
 
 export interface TraceOptions extends MaskOptions {
   /** Radius (px) of the morphological close that fills junctions and short breaks. */
   closeRadius: number
+  /** How far (px) each road pixel is lengthened along its direction to close breaks. */
+  extend: number
   /** Mask components smaller than this (px) are dropped before thinning. */
   minArea: number
   /** Dead-end branches shorter than this (px) are pruned. */
@@ -53,6 +76,8 @@ export interface JoinOptions {
    * both flanks. Needs a `WaterLookup`.
    */
   maxBridge: number
+  /** Like maxBridge, for an end that meets the side of a road across a drawn bridge. */
+  maxSideBridge: number
   /** Largest angle (degrees) between an end's direction and a drawn bridge. */
   bridgeAngle: number
   /** Connected networks shorter than this (px) are dropped. */
@@ -64,11 +89,14 @@ export interface JoinOptions {
 /** One world unit = one region-art pixel, ~2.13 m (see hex-layout.ts). */
 export const DEFAULT_TRACE: TraceOptions = {
   sideOffsets: [3, 5, 7],
+  minLuma: 158,
   minContrast: 24,
   sidePenalty: 0.6,
-  along: 2,
-  alongTolerance: 0.5,
-  closeRadius: 5,
+  lineLength: 10,
+  weakLength: 5,
+  minOwnContrast: 0,
+  closeRadius: 1,
+  extend: 6,
   minArea: 40,
   spurLength: 14,
 }
@@ -80,6 +108,7 @@ export const DEFAULT_JOIN: JoinOptions = {
   maxSideGap: 19,
   sideAngle: 70,
   maxBridge: 150,
+  maxSideBridge: 60,
   bridgeAngle: 25,
   minNetwork: 500,
   simplify: 1,
@@ -96,13 +125,20 @@ export function isRoadWater(r: number, g: number, b: number): boolean {
   return r < 185 && isWaterPixel(r, g, b)
 }
 
-/** Unit normals to test; a road running along d has its ground at +-offset * normal. */
-const NORMALS: Array<[number, number]> = [
-  [1, 0],
-  [0, 1],
-  [Math.SQRT1_2, Math.SQRT1_2],
-  [Math.SQRT1_2, -Math.SQRT1_2],
-]
+/** Number of road directions tested, evenly spread over 180 degrees. */
+const DIRECTIONS = 8
+
+/** Unit normal of each tested direction: a road's ground lies at +-offset * normal. */
+const NORMALS: Array<[number, number]> = Array.from(
+  { length: DIRECTIONS },
+  (_, k) => {
+    const angle = (k * Math.PI) / DIRECTIONS
+    return [Math.cos(angle), Math.sin(angle)]
+  },
+)
+
+/** Unit step along a road whose normal is NORMALS[k]. */
+const TANGENTS: Array<[number, number]> = NORMALS.map(([nx, ny]) => [-ny, nx])
 
 /** 3x3 box blur of the colour channels, ignoring pixels outside the hex. */
 function smooth(img: RgbaImage): Float32Array {
@@ -140,66 +176,165 @@ function smooth(img: RgbaImage): Float32Array {
 }
 
 /**
- * 1 where a pixel looks like part of a road: for some direction, the ground at the same
- * distance on both sides is alike, and the pixel differs from both by `minContrast`.
- * A step edge (lake shore, forest edge) fails because its two sides differ.
+ * 1 where a pixel lies on a road. For each direction, a pixel scores how much it differs
+ * from the ground on both sides while the two sides look alike, so a step edge (lake
+ * shore, forest edge) scores low. The score is then averaged along the direction over
+ * `lineLength` px each way: a road keeps its contrast over that stretch, mottled ground
+ * and specks do not. Dark pixels and water never count.
  */
-export function roadMask(img: RgbaImage, opts: MaskOptions): Uint8Array {
+export function roadMask(
+  img: RgbaImage,
+  opts: MaskOptions,
+  /** If given, receives the index of each road pixel's direction (see extendAlong). */
+  dirs?: Uint8Array,
+): Uint8Array {
   const { width: w, height: h, data } = img
+  const n = w * h
   const c = smooth(img)
-  const mask = new Uint8Array(w * h)
+  const floor = -opts.minContrast
+  const ceiling = 2 * opts.minContrast
   const dist = (i: number, j: number) => {
     const dr = c[i] - c[j]
     const dg = c[i + 1] - c[j + 1]
     const db = c[i + 2] - c[j + 2]
     return Math.sqrt(dr * dr + dg * dg + db * db)
   }
-  const offsets: Array<[number, number]> = []
-  for (const d of opts.sideOffsets) {
-    for (const [nx, ny] of NORMALS) {
-      offsets.push([Math.round(nx * d), Math.round(ny * d)])
-    }
+  const eligible = new Uint8Array(n)
+  for (let p = 0; p < n; p++) {
+    const a = p * 4
+    if (data[a + 3] < 255) continue
+    if (isRoadWater(data[a], data[a + 1], data[a + 2])) continue
+    const ci = p * 3
+    if (0.3 * c[ci] + 0.59 * c[ci + 1] + 0.11 * c[ci + 2] < opts.minLuma)
+      continue
+    eligible[p] = 1
   }
+  // Contrast per direction, clamped so one strong pixel cannot carry a whole stretch.
+  const score = new Float32Array(DIRECTIONS * n).fill(floor)
+  const offsets = NORMALS.map(([nx, ny]) =>
+    opts.sideOffsets.map((d) => [Math.round(nx * d), Math.round(ny * d)]),
+  )
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const p = y * w + x
-      const a = p * 4
-      if (data[a + 3] < 255) continue
-      if (isRoadWater(data[a], data[a + 1], data[a + 2])) continue
+      if (!eligible[p]) continue
       const ci = p * 3
-      for (const [ox, oy] of offsets) {
-        const x1 = x + ox
-        const y1 = y + oy
-        const x2 = x - ox
-        const y2 = y - oy
-        if (x1 < 0 || y1 < 0 || x1 >= w || y1 >= h) continue
-        if (x2 < 0 || y2 < 0 || x2 >= w || y2 >= h) continue
-        const p1 = y1 * w + x1
-        const p2 = y2 * w + x2
-        if (data[p1 * 4 + 3] < 255 || data[p2 * 4 + 3] < 255) continue
-        const side = Math.min(dist(ci, p1 * 3), dist(ci, p2 * 3))
-        const s = side - opts.sidePenalty * dist(p1 * 3, p2 * 3)
-        if (s < opts.minContrast) continue
-        // A road continues: a pixel along it, one way or the other, looks like this one.
-        const tx = -Math.sign(oy) * opts.along
-        const ty = Math.sign(ox) * opts.along
-        const xa = x + tx
-        const ya = y + ty
-        const xb = x - tx
-        const yb = y - ty
-        if (xa < 0 || ya < 0 || xa >= w || ya >= h) continue
-        if (xb < 0 || yb < 0 || xb >= w || yb >= h) continue
-        const pa = (ya * w + xa) * 3
-        const pb = (yb * w + xb) * 3
-        if (Math.min(dist(ci, pa), dist(ci, pb)) > opts.alongTolerance * side) {
-          continue
+      for (let k = 0; k < DIRECTIONS; k++) {
+        let best = floor
+        for (const [ox, oy] of offsets[k]) {
+          const x1 = x + ox
+          const y1 = y + oy
+          const x2 = x - ox
+          const y2 = y - oy
+          if (x1 < 0 || y1 < 0 || x1 >= w || y1 >= h) continue
+          if (x2 < 0 || y2 < 0 || x2 >= w || y2 >= h) continue
+          const p1 = y1 * w + x1
+          const p2 = y2 * w + x2
+          if (data[p1 * 4 + 3] < 255 || data[p2 * 4 + 3] < 255) continue
+          const side = Math.min(dist(ci, p1 * 3), dist(ci, p2 * 3))
+          const s = side - opts.sidePenalty * dist(p1 * 3, p2 * 3)
+          if (s > best) best = s
         }
-        mask[p] = 1
-        break
+        score[k * n + p] = Math.min(ceiling, best)
       }
     }
   }
+  // 2 = strong (long stretch), 1 = weak (short stretch only).
+  const mask = new Uint8Array(n)
+  const L = opts.lineLength
+  const W = Math.min(opts.weakLength, L)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x
+      if (!eligible[p]) continue
+      let best = -Infinity
+      let bestDir = 0
+      let bestWeak = -Infinity
+      let weakDir = 0
+      for (let k = 0; k < DIRECTIONS; k++) {
+        // The pixel itself must look like a road this way, or a strong line passing
+        // through its window would pull it in and grow needles out of every bright spot.
+        if (score[k * n + p] < opts.minOwnContrast) continue
+        const [tx, ty] = TANGENTS[k]
+        let sum = 0
+        let inner = 0
+        for (let s = -L; s <= L; s++) {
+          const xx = Math.round(x + s * tx)
+          const yy = Math.round(y + s * ty)
+          const v =
+            xx < 0 || yy < 0 || xx >= w || yy >= h
+              ? floor
+              : score[k * n + yy * w + xx]
+          sum += v
+          if (s >= -W && s <= W) inner += v
+        }
+        if (sum > best) {
+          best = sum
+          bestDir = k
+        }
+        if (inner > bestWeak) {
+          bestWeak = inner
+          weakDir = k
+        }
+      }
+      if (best / (2 * L + 1) >= opts.minContrast) {
+        mask[p] = 2
+        if (dirs) dirs[p] = bestDir
+      } else if (W > 0 && bestWeak / (2 * W + 1) >= opts.minContrast) {
+        mask[p] = 1
+        if (dirs) dirs[p] = weakDir
+      }
+    }
+  }
+  // Keep weak pixels only where they connect to strong ones.
+  const stack: Array<number> = []
+  for (let p = 0; p < n; p++) if (mask[p] === 2) stack.push(p)
+  while (stack.length > 0) {
+    const p = stack.pop()!
+    const x = p % w
+    const y = (p - x) / w
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx
+        const yy = y + dy
+        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+        const q = yy * w + xx
+        if (mask[q] === 1) {
+          mask[q] = 2
+          stack.push(q)
+        }
+      }
+    }
+  }
+  for (let p = 0; p < n; p++) mask[p] = mask[p] === 2 ? 1 : 0
   return mask
+}
+
+/**
+ * Lengthens every road pixel along its own direction by `length` px each way. Breaks in a
+ * faint road and the hole at a junction close up, while scattered specks, which point
+ * every which way, are not smeared into blobs as an isotropic close would.
+ */
+export function extendAlong(
+  mask: Uint8Array,
+  dirs: Uint8Array,
+  w: number,
+  h: number,
+  length: number,
+): Uint8Array {
+  const out = mask.slice()
+  for (let p = 0; p < w * h; p++) {
+    if (!mask[p]) continue
+    const x = p % w
+    const y = (p - x) / w
+    const [tx, ty] = TANGENTS[dirs[p]]
+    for (let s = -length; s <= length; s++) {
+      const xx = Math.round(x + s * tx)
+      const yy = Math.round(y + s * ty)
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h) out[yy * w + xx] = 1
+    }
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------------------
@@ -690,11 +825,59 @@ export function pruneSpurs(g: PolyGraph, minLength: number): PolyGraph {
 /** Mask -> pruned graph in pixel coordinates (pixel centres at +0.5). */
 export function traceRegion(img: RgbaImage, opts: TraceOptions): PolyGraph {
   const { width: w, height: h } = img
-  const mask = closeMask(roadMask(img, opts), w, h, opts.closeRadius)
+  const dirs = new Uint8Array(w * h)
+  const raw = roadMask(img, opts, dirs)
+  const extended =
+    opts.extend > 0 ? extendAlong(raw, dirs, w, h, opts.extend) : raw
+  const mask = closeMask(extended, w, h, opts.closeRadius)
   removeSmallComponents(mask, w, h, opts.minArea)
   const widths = distanceToEdge(mask, w, h)
   const skel = skeletonize(mask, w, h)
-  return pruneSpurs(extractGraph(skel, w, h, widths), opts.spurLength)
+  const g = pruneSpurs(extractGraph(skel, w, h, widths), opts.spurLength)
+  // Undo the lengthening at dead ends, so gaps are measured between the real road ends.
+  // Thinning and the line window already take ~2 px off each end, so trim that much less.
+  return trimEnds(g, Math.max(0, opts.extend - END_LOSS))
+}
+
+/** Pixels a road end loses to thinning and the line window, measured on straight roads. */
+const END_LOSS = 2
+
+/** Shortens every dead end by `length` px, leaving edges too short for that alone. */
+export function trimEnds(g: PolyGraph, length: number): PolyGraph {
+  if (length <= 0) return g
+  const d = degrees(g)
+  const xs = g.xs.slice()
+  const ys = g.ys.slice()
+  const edges = g.edges.map((e) => {
+    let pts = e.pts
+    for (const atA of [true, false]) {
+      const node = atA ? e.a : e.b
+      if (d[node] !== 1 || polylineLength(pts) <= length + 2) continue
+      const from = atA ? pts : reversePts(pts)
+      const cut = cutStart(from, length)
+      xs[node] = cut[0]
+      ys[node] = cut[1]
+      pts = atA ? cut : reversePts(cut)
+    }
+    return pts === e.pts ? e : { ...e, pts }
+  })
+  return { xs, ys, edges }
+}
+
+/** The polyline with its first `length` px removed. */
+function cutStart(pts: Array<number>, length: number): Array<number> {
+  let left = length
+  for (let k = 2; k < pts.length; k += 2) {
+    const seg = Math.hypot(pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1])
+    if (seg >= left) {
+      const t = seg === 0 ? 0 : left / seg
+      const x = pts[k - 2] + (pts[k] - pts[k - 2]) * t
+      const y = pts[k - 1] + (pts[k + 1] - pts[k - 1]) * t
+      return [x, y, ...pts.slice(k)]
+    }
+    left -= seg
+  }
+  return pts.slice(-2)
 }
 
 // ---------------------------------------------------------------------------------------
@@ -879,12 +1062,15 @@ class SpatialHash {
 /** What the art shows at a world point: 0 = no art, 1 = land, 2 = water. */
 export type WaterLookup = (x: number, y: number) => number
 
-/** How far (px) to each side of a bridge deck to look for water. */
-const BRIDGE_FLANK = 7
+/**
+ * Distances (px) to each side of a bridge deck where water is looked for. Several, so a
+ * river that crosses at a slant still shows water on both sides at once.
+ */
+const BRIDGE_FLANKS = [4, 6, 8, 10]
 
 /**
  * True when the straight line a -> b looks like a bridge drawn in the art: where it has
- * water on both flanks (at least a quarter of its length), the line itself is land.
+ * water on both flanks (at least 4 px of it, or 15% of its length), the line itself is land.
  */
 export function looksLikeBridge(
   water: WaterLookup,
@@ -905,13 +1091,15 @@ export function looksLikeBridge(
     const y = ay + ((by - ay) * s) / steps
     const here = water(x, y)
     if (here === 0) return false
-    const left = water(x + nx * BRIDGE_FLANK, y + ny * BRIDGE_FLANK)
-    const right = water(x - nx * BRIDGE_FLANK, y - ny * BRIDGE_FLANK)
-    if (left !== 2 || right !== 2) continue
+    const wet = (sign: number) =>
+      BRIDGE_FLANKS.some(
+        (f) => water(x + sign * nx * f, y + sign * ny * f) === 2,
+      )
+    if (!wet(1) || !wet(-1)) continue
     crossing++
     if (here === 1) deck++
   }
-  return crossing >= 0.25 * (steps + 1) && deck >= 0.8 * crossing
+  return crossing >= Math.max(4, 0.15 * (steps + 1)) && deck >= 0.8 * crossing
 }
 
 /**
@@ -1013,7 +1201,10 @@ export function bridgeGaps(
         x: number
         y: number
       } | null = null
-      for (const code of segGrid.near(ex, ey, opts.maxSideGap + 16)) {
+      const sideReach = water
+        ? Math.max(opts.maxSideGap, opts.maxSideBridge)
+        : opts.maxSideGap
+      for (const code of segGrid.near(ex, ey, sideReach + 16)) {
         const ei = Math.floor(code / 65536)
         const k = (code % 65536) * 2
         if (ei === e.edge) continue
@@ -1032,8 +1223,16 @@ export function bridgeGaps(
         const px = ax + t * lx
         const py = ay + t * ly
         const d = Math.hypot(px - ex, py - ey)
-        if (d < 1 || d > opts.maxSideGap) continue
-        if ((e.dx * (px - ex) + e.dy * (py - ey)) / d < cosSide) continue
+        if (d < 1 || d > sideReach) continue
+        const facing = (e.dx * (px - ex) + e.dy * (py - ey)) / d
+        if (d <= opts.maxSideGap) {
+          if (facing < cosSide) continue
+        } else if (
+          facing < cosBridge ||
+          !looksLikeBridge(water!, ex, ey, px, py)
+        ) {
+          continue
+        }
         if (!best || d < best.d) best = { ei, k, t, d, x: px, y: py }
       }
       if (!best) return
