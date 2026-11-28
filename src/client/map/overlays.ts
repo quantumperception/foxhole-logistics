@@ -3,6 +3,7 @@
 
 import { PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import type { Layer } from '@deck.gl/core'
+import { LABEL_HALO } from './label-style'
 import type { BlockedPointRecord } from '../data/user-data'
 import type { PinnedSite } from '#/shared/pinned-site'
 import type { LogiPlan, PlanLeg } from '#/shared/planner/plan-run'
@@ -232,11 +233,9 @@ export function overlays(args: {
         characterSet: 'auto',
         fontFamily: FONT,
         fontWeight: 600,
-        getSize: 12,
+        getSize: 14,
         getColor: [255, 255, 255, 255],
-        fontSettings: { sdf: true },
-        outlineWidth: 4,
-        outlineColor: [0, 0, 0, 230],
+        ...LABEL_HALO,
         getPixelOffset: [0, 18],
       }),
     )
