@@ -15,7 +15,6 @@ todos.json
 # Generated route tree
 src/routeTree.gen.ts
 
-# Downloaded sources and private road data (unlicensed upstream: never commit or deploy)
+# Downloaded sources and the local LogiWaze road reference (unlicensed: never commit or deploy)
 .asset-cache
 .data-cache
-public/map/roads.*
