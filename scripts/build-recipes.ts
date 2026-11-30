@@ -9,6 +9,7 @@ import type {
   RecipeData,
   RecipeFaction,
   RecipeRow,
+  ShippableSize,
   VehicleRow,
 } from '../src/shared/planner/recipe-types'
 
@@ -56,6 +57,16 @@ const faction = (s: string | undefined): RecipeFaction => {
   if (v.startsWith('war')) return 'WARDENS'
   return 'BOTH'
 }
+
+const SHIPPABLE_SIZES: ReadonlyArray<ShippableSize> = [
+  'Medium',
+  'Large',
+  'Extra Large',
+  'Unpackageable',
+]
+
+const shippableSize = (s: string | undefined): ShippableSize | null =>
+  SHIPPABLE_SIZES.find((size) => size === s?.trim()) ?? null
 
 const INPUTS = [1, 2, 3, 4, 5, 6]
 
@@ -124,6 +135,8 @@ const vehicleRows = await cargo('vehicles', [
   'crate_amount',
   'TechID',
   'build_location',
+  // Cargo turns underscores in result keys into spaces, so alias the field.
+  'shippable_size=shippableSize',
   'version',
 ])
 
@@ -141,6 +154,7 @@ for (const v of vehicleRows) {
     crateAmount: num(v.crate_amount),
     techId: v.TechID || null,
     buildLocation: v.build_location || null,
+    shippableSize: shippableSize(v.shippableSize),
   })
 }
 

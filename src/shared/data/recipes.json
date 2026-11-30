@@ -2,7 +2,7 @@
   "source": "https://foxhole.wiki.gg (Cargo tables Production, vehicles)",
   "licence": "CC BY-NC-SA 4.0",
   "gameVersion": null,
-  "fetchedAt": "2026-11-27T22:13:25.165Z",
+  "fetchedAt": "2026-11-30T21:36:52.937Z",
   "recipes": [
     {
       "source": "A0E-9 Rocket Platform",
@@ -10195,7 +10195,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "03MM “Caster”",
@@ -10207,7 +10208,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": "UnlockMotorcycle",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "120-68 “Koronides” Field Gun",
@@ -10219,7 +10221,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldArtillery",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "30-250 “Tisiphone” Field Cannon",
@@ -10231,7 +10234,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldMortar",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "40-250 “Alekto” Heavy Cannon",
@@ -10243,7 +10247,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldMortarLarge",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "40-45 “Smelter”",
@@ -10255,7 +10260,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldCannonDamage",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "68A-4 Ronan Fathomer",
@@ -10267,7 +10273,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "74b-1 Ronan Gunship",
@@ -10279,7 +10286,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockGunboat",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "74c-2 Ronan Meteora Gunship",
@@ -10291,7 +10299,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "81f-f Ronan Blackguard",
@@ -10303,7 +10312,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "85K-a “Spatha”",
@@ -10315,7 +10325,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "85K-b “Falchion”",
@@ -10327,7 +10338,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": "UnlockMediumTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "85V-g “Talos”",
@@ -10339,7 +10351,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockFacilityTier3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "86K-a “Bardiche”",
@@ -10351,7 +10364,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockMediumTank2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "86K-c “Ranseur”",
@@ -10363,7 +10377,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "90T-v “Nemesis”",
@@ -10375,7 +10390,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockMediumTank3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "945g “Stygian Bolt”",
@@ -10387,7 +10403,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "A51 Venti “Daedalus”",
@@ -10399,7 +10416,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftScoutMine",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "A59 Venti “Perdix”",
@@ -10411,7 +10429,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftScoutTorpedo",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "AA-2 “Battering Ram”",
@@ -10423,7 +10442,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldATGun",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "AB-11 “Doru”",
@@ -10435,7 +10455,8 @@
       "slots": 5,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "AB-8 “Acheron”",
@@ -10447,7 +10468,8 @@
       "slots": 6,
       "crateAmount": null,
       "techId": "UnlockLandingCraft",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "AC-b “Trident”",
@@ -10459,7 +10481,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockLargeShipSubmarine",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Aegis Steelbreaker K5a",
@@ -10471,7 +10494,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockFacilityTier3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Extra Large"
     },
     {
       "name": "AF-e “Palaemon”",
@@ -10483,7 +10507,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockSubmarineLight",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Armoured Fighting Tractor",
@@ -10495,7 +10520,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "AU-A150 Taurine Rigger",
@@ -10507,7 +10533,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Balfour Falconer 250mm",
@@ -10519,7 +10546,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldMortar",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Balfour Rampart 68mm",
@@ -10531,7 +10559,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldATDamageGun",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Balfour Stockade 75mm",
@@ -10543,7 +10572,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Balfour Wolfhound 40mm",
@@ -10555,7 +10585,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldCannon",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Bellweather by VAC",
@@ -10567,7 +10598,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Blacksteele",
@@ -10579,7 +10611,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockLargeShipDestroyer",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Blumfield LK205",
@@ -10591,7 +10624,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS - Aquatipper",
@@ -10603,7 +10637,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS - Bluefin",
@@ -10615,7 +10650,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockLargeShipStorageShip",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS - Bowhead",
@@ -10627,7 +10663,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockLargeShipResource",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS - Class 2 Mobile Auto-Crane",
@@ -10639,7 +10676,8 @@
       "slots": 5,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS - Fabricator",
@@ -10651,7 +10689,8 @@
       "slots": 12,
       "crateAmount": null,
       "techId": "UnlockConstructionUtility",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "BMS - Grouper",
@@ -10663,7 +10702,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS - Ironship",
@@ -10675,7 +10715,8 @@
       "slots": 10,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS - Longhook",
@@ -10687,7 +10728,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockLargeShipBaseShip",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS - Overseer Sky-Hauler",
@@ -10699,7 +10741,8 @@
       "slots": 5,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS - Packmule Flatbed",
@@ -10711,7 +10754,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS - Scrap Hauler",
@@ -10723,7 +10767,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockHarvester",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "BMS - Stone Camel",
@@ -10735,7 +10780,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockFlatbedTruckConcrete",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS - Universal Assembly Rig",
@@ -10747,7 +10793,8 @@
       "slots": 12,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "BMS - White Whale",
@@ -10759,7 +10806,8 @@
       "slots": 12,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "BMS Black Bolt",
@@ -10771,7 +10819,8 @@
       "slots": 3,
       "crateAmount": null,
       "techId": "UnlockTrainEngine",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Extra Large"
     },
     {
       "name": "BMS Bloodtender",
@@ -10783,7 +10832,8 @@
       "slots": 19,
       "crateAmount": null,
       "techId": "UnlockFacilityTier3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Extra Large"
     },
     {
       "name": "BMS Holdout",
@@ -10795,7 +10845,8 @@
       "slots": 14,
       "crateAmount": null,
       "techId": "UnlockTrainEngine",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Extra Large"
     },
     {
       "name": "BMS Linerunner",
@@ -10807,7 +10858,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "BMS Longrider",
@@ -10819,7 +10871,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockTrainEngine",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "BMS Mineseeker",
@@ -10831,7 +10884,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "BMS Railtruck",
@@ -10843,7 +10897,8 @@
       "slots": 25,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "BMS Roadhouse",
@@ -10855,7 +10910,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockTrainEngine",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Extra Large"
     },
     {
       "name": "BMS Rockhold",
@@ -10867,7 +10923,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockTrainEngine",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "BMS Stowheel",
@@ -10879,7 +10936,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "BMS Tinderbox",
@@ -10891,7 +10949,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Callahan",
@@ -10903,7 +10962,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockLargeShipBattleship",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Centurion MV-2",
@@ -10915,7 +10975,8 @@
       "slots": 3,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Cnute Cliffwrest",
@@ -10927,7 +10988,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Collins Cannon 68mm",
@@ -10939,7 +11001,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldATGun",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Conqueror",
@@ -10951,7 +11014,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockLargeShipDestroyer",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Cullen Predator Mk. III",
@@ -10963,7 +11027,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockSuperTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Daimon aK-5 “Harpy”",
@@ -10975,7 +11040,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftFighter2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Daimon eO-1 “Siren”",
@@ -10987,7 +11053,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftTorpedo",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Das Krokodil by VAC",
@@ -10999,7 +11066,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Devitt Ironhide Mk. IV",
@@ -11011,7 +11079,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Devitt Mk. III",
@@ -11023,7 +11092,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockLightTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Devitt-Caine Mk. IV MMR",
@@ -11035,7 +11105,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Drummond 100a",
@@ -11047,7 +11118,8 @@
       "slots": 9,
       "crateAmount": null,
       "techId": "UnlockScoutVehicle",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Drummond Loscann 55c",
@@ -11059,7 +11131,8 @@
       "slots": 7,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Drummond Spitfire 100d",
@@ -11071,7 +11144,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": "UnlockScoutVehicleOffensive",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Duncan's Coin 14.5mm",
@@ -11083,7 +11157,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldAT2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Dunne Caravaner 2f",
@@ -11095,7 +11170,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockBus",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Dunne Dousing Engine 3r",
@@ -11107,7 +11183,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAmbulance",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Dunne Fuelrunner 2d",
@@ -11119,7 +11196,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Dunne Landrunner 12c",
@@ -11131,7 +11209,8 @@
       "slots": 14,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Dunne Leatherback 2a",
@@ -11143,7 +11222,8 @@
       "slots": 14,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Dunne Loadlugger 3c",
@@ -11155,7 +11235,8 @@
       "slots": 20,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Dunne Responder 3e",
@@ -11167,7 +11248,8 @@
       "slots": 9,
       "crateAmount": null,
       "techId": "UnlockAmbulance",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Dunne Transport",
@@ -11179,7 +11261,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Faden & Co. Augur Relay Bike",
@@ -11191,7 +11274,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockMotorcycle2Intel",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Flood Ascension Mk. V",
@@ -11203,7 +11287,8 @@
       "slots": 3,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": null
     },
     {
       "name": "Flood Juggernaut Mk. VII",
@@ -11215,7 +11300,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockBattleTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Flood Mk. I",
@@ -11227,7 +11313,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockBattleTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Flood Mk. IX Stain",
@@ -11239,7 +11326,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockBattleTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Flood Veilcleave Mk. X",
@@ -11251,7 +11339,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockBattleTankAA",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "G40 “Sagittarii”",
@@ -11263,7 +11352,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldMG",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "GA6 “Cestus”",
@@ -11275,7 +11365,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldAT2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Gallagher Brigand Mk. I",
@@ -11287,7 +11378,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockMediumTank2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Gallagher Highwayman Mk. III",
@@ -11299,7 +11391,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Gallagher Outlaw Mk. II",
@@ -11311,7 +11404,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Gallagher Thornfall Mk. VI",
@@ -11323,7 +11417,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "H-10 “Pelekys”",
@@ -11335,7 +11430,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockLightTankOffensive",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "H-19 “Vulcan”",
@@ -11347,7 +11443,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockLightTankFlame",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "H-5 “Hatchet”",
@@ -11359,7 +11456,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockLightTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "H-8 “Kranesca”",
@@ -11371,7 +11469,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "HA-1 “Sagaris”",
@@ -11383,7 +11482,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockLightTank3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "HC-2 “Scorpion”",
@@ -11395,7 +11495,8 @@
       "slots": 8,
       "crateAmount": null,
       "techId": "UnlockMortarTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "HC-7 “Ballista”",
@@ -11407,7 +11508,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Heavy Infantry Carrier",
@@ -11419,7 +11521,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Herne QMW 1a Scourge Hunter",
@@ -11431,7 +11534,8 @@
       "slots": 3,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "HH-a “Javelin”",
@@ -11443,7 +11547,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockHalfTrack",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "HH-b “Hoplite”",
@@ -11455,7 +11560,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "HH-d “Peltast”",
@@ -11467,7 +11573,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockHalfTrackArtillery",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Hodari",
@@ -11479,7 +11586,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockSubmarineLight",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Interceptor PA-12",
@@ -11491,7 +11599,8 @@
       "slots": 6,
       "crateAmount": null,
       "techId": "UnlockLargeShipBaseShip",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "K-81e “Sombre”",
@@ -11503,7 +11612,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Kb-12 “Oracle”",
@@ -11515,7 +11625,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockMotorcycle2Intel",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "King Gallant Mk. II",
@@ -11527,7 +11638,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "King Jester Mk. I-1",
@@ -11539,7 +11651,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockScoutTankMulti",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "King Spire Mk. I",
@@ -11551,7 +11664,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockScoutTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Kivela Power Wheel 80-1",
@@ -11563,7 +11677,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": "UnlockMotorcycle",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Lance-25 “Hasta”",
@@ -11575,7 +11690,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockBattleTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Lance-36",
@@ -11587,7 +11703,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockBattleTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Lance-40 “Halberd”",
@@ -11599,7 +11716,8 @@
       "slots": 3,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": null
     },
     {
       "name": "Lance-46 “Sarissa”",
@@ -11611,7 +11729,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockBattleTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Lance-50 “Lampades”",
@@ -11623,7 +11742,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockBattleTankAA",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Luminary Mk. II Harbinger",
@@ -11635,7 +11755,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftFighter",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Luminary Mk. IV Herald",
@@ -11647,7 +11768,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftScoutTorpedo",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Luminary Mk. VI Emissary",
@@ -11659,7 +11781,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftScoutMine",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "M925 Austringer Man-O-War",
@@ -11671,7 +11794,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftTorpedo",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "MacConmara Shorerunner",
@@ -11683,7 +11807,8 @@
       "slots": 6,
       "crateAmount": null,
       "techId": "UnlockLargeShipBaseShip",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Mercy",
@@ -11695,7 +11820,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockLargeShipBattleshipAircraft",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Mergo-4 “Myrmidon”",
@@ -11707,7 +11833,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftDive",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Mulloy Flying Squid",
@@ -11719,7 +11846,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": null
     },
     {
       "name": "Mulloy LPC",
@@ -11731,7 +11859,8 @@
       "slots": 6,
       "crateAmount": null,
       "techId": "UnlockLandingCraft",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Nakki",
@@ -11743,7 +11872,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockLargeShipSubmarine",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Niska Mk. I Gun Motor Carriage",
@@ -11755,7 +11885,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockHalfTrack",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Niska Mk. II Blinder",
@@ -11767,7 +11898,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockHalfTrackOffensive",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Niska Mk. III Scar Twin",
@@ -11779,7 +11911,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Niska-Rycker Mk. IX Skycaller",
@@ -11791,7 +11924,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockHalfTrackMulti",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Noble Firebrand Mk. XVII",
@@ -11803,7 +11937,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockDestroyerTankFlame",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Noble Widow MK. XIV",
@@ -11815,7 +11950,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockDestroyerTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "O-75b “Ares”",
@@ -11827,7 +11963,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": "UnlockSuperTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "O'Brien V.101 Freeman",
@@ -11839,7 +11976,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockArmoredCarOffensive",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "O'Brien V.110",
@@ -11851,7 +11989,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockArmoredCar",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "O'Brien V.113 Gravekeeper",
@@ -11863,7 +12002,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "O'Brien V.121 Highlander",
@@ -11875,7 +12015,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "O'Brien V.130 Wild Jack",
@@ -11887,7 +12028,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "O'Brien V.190 Knave",
@@ -11899,7 +12041,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockArmoredCarTwin",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "O'Brien V.200 Squire",
@@ -11911,7 +12054,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockArmoredCar2Multi",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "O'Brien Warsmith v.215",
@@ -11923,7 +12067,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockFacilityTier3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Extra Large"
     },
     {
       "name": "PL-1 “Phalanx”",
@@ -11935,7 +12080,8 @@
       "slots": 5,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Poseidon",
@@ -11947,7 +12093,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockLargeShipAircraft",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "R-1 Hauler",
@@ -11959,7 +12106,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "R-12 - “Salus” Ambulance",
@@ -11971,7 +12119,8 @@
       "slots": 9,
       "crateAmount": null,
       "techId": "UnlockAmbulance",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "R-12b - “Salva” Flame Truck",
@@ -11983,7 +12132,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAmbulance",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "R-15 - “Chariot”",
@@ -11995,7 +12145,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockBus",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "R-17 “Retiarius” Skirmisher",
@@ -12007,7 +12158,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockTruckMulti",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "R-5 “Atlas” Hauler",
@@ -12019,7 +12171,8 @@
       "slots": 20,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "R-5b “Sisyphus” Hauler",
@@ -12031,7 +12184,8 @@
       "slots": 14,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "R-9 “Speartip” Escort",
@@ -12043,7 +12197,8 @@
       "slots": 14,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Repurposed Truck",
@@ -12055,7 +12210,8 @@
       "slots": 18,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Rinnspeir Mk. I Zealot",
@@ -12067,7 +12223,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftParatrooper",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Rinnspeir Ornitier-Class Gunship",
@@ -12079,7 +12236,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Rinnspeir Reefward Patrol Boat",
@@ -12091,7 +12249,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockLightBoatSonar",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Rooster - Junkwagon",
@@ -12103,7 +12262,8 @@
       "slots": 7,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Rooster - Lamploader",
@@ -12115,7 +12275,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Rooster - Tumblebox",
@@ -12127,7 +12288,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "RR-3 “Stolon” Tanker",
@@ -12139,7 +12301,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Rycker 4/3-F Wasp Nest",
@@ -12151,7 +12314,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Sharkey-Devitt Birdeater Mk. I",
@@ -12163,7 +12327,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockLightTank3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Silverhand - Mk. IV",
@@ -12175,7 +12340,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockMediumTank",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Silverhand Chieftain - Mk. VI",
@@ -12187,7 +12353,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Silverhand Lordscar - Mk. X",
@@ -12199,7 +12366,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Staff Car",
@@ -12211,7 +12379,8 @@
       "slots": 9,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Storm Tank",
@@ -12223,7 +12392,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Strider",
@@ -12235,7 +12405,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Swallowtail 988/127-2",
@@ -12247,7 +12418,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFieldMG",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "T12 “Actaeon” Tankette",
@@ -12259,7 +12431,8 @@
       "slots": 3,
       "crateAmount": null,
       "techId": "UnlockTankette",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "T13 “Deioneus” Rocket Battery",
@@ -12271,7 +12444,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "T14 “Vesta” Tankette",
@@ -12283,7 +12457,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockFacilityTier2",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "T20 “Ixion” Tankette",
@@ -12295,7 +12470,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockTanketteOffensive",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "T3 “Xiphos”",
@@ -12307,7 +12483,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockArmoredCar",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "T5 “Percutio”",
@@ -12319,7 +12496,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockArmoredCarOffensive",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "T8 “Gemini”",
@@ -12331,7 +12509,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockArmoredCarTwin",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "Tempest Cannon RA-2",
@@ -12343,7 +12522,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockFacilityTier3",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Extra Large"
     },
     {
       "name": "Titan",
@@ -12355,7 +12535,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockLargeShipBattleship",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Toxot-902 “Blind Silver”",
@@ -12367,7 +12548,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftFighter",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Tulka I1.9 White Raven",
@@ -12379,7 +12561,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftWater",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Tulka P4 Welkinrive",
@@ -12391,7 +12574,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftBomber",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Tulka S2 Wyvern",
@@ -12403,7 +12587,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftRocket",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "Tümmler by VAC",
@@ -12415,7 +12600,8 @@
       "slots": 15,
       "crateAmount": null,
       "techId": "UnlockLargeShipLiquid",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Type B - “Lucian”",
@@ -12427,7 +12613,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Type C - “Charon”",
@@ -12439,7 +12626,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockGunboat",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "Type F - “Abyss Trawler”",
@@ -12451,7 +12639,8 @@
       "slots": 1,
       "crateAmount": null,
       "techId": "UnlockLightBoatSonar",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Unpackageable"
     },
     {
       "name": "UV-05 “Collector”",
@@ -12463,7 +12652,8 @@
       "slots": 9,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": null
     },
     {
       "name": "UV-05a “Argonaut”",
@@ -12475,7 +12665,8 @@
       "slots": 6,
       "crateAmount": null,
       "techId": "UnlockScoutVehicleMobility",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "UV-24 “Icarus”",
@@ -12487,7 +12678,8 @@
       "slots": 2,
       "crateAmount": null,
       "techId": "UnlockScoutVehicleOffensive",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "UV-5c “Odyssey”",
@@ -12499,7 +12691,8 @@
       "slots": 7,
       "crateAmount": null,
       "techId": null,
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Medium"
     },
     {
       "name": "V-1 Tzykalia",
@@ -12511,7 +12704,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftBomber",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     },
     {
       "name": "V-5b Pegasus",
@@ -12523,7 +12717,8 @@
       "slots": null,
       "crateAmount": null,
       "techId": "UnlockAircraftParatrooper",
-      "buildLocation": null
+      "buildLocation": null,
+      "shippableSize": "Large"
     }
   ]
 }

@@ -10,6 +10,7 @@ import { RouteTimeline } from './RouteTimeline'
 import type { SavedRun } from '../data/user-data'
 import { buildItemOptions } from '#/shared/planner/item-options'
 import { transportOptions } from '#/shared/planner/plan-entry'
+import { carriedSizes } from '#/shared/planner/shippable'
 import { formatDistance, formatDuration } from '#/shared/planner/timing'
 import { shipOptions } from '#/shared/planner/vessels'
 import type { PlanResponse } from '#/shared/planner/plan-entry'
@@ -577,7 +578,10 @@ export function PlannerPanel(props: Props) {
               {ships.map((s) => (
                 <option key={s.name} value={s.name}>
                   {s.name} ({s.slots} slots
-                  {s.canCarryVehicles ? ', carries a vehicle' : ''})
+                  {carriedSizes(s.type).length > 0
+                    ? `, carries ${carriedSizes(s.type).join(' or ')} vehicles`
+                    : ''}
+                  )
                 </option>
               ))}
             </select>

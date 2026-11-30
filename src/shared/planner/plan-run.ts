@@ -7,10 +7,12 @@
 //    later whenever doing other work during the timer lowers total active time.
 
 import { Router, travelSeconds } from './router'
+import { canCarry, carriedSizes } from './shippable'
 import { DOCK_CAPABILITY, hasCapability } from './site-kinds'
 import { HANDLING_SEC } from './timing'
 import { DOCK_TRANSFER_SEC, SEAPORT_TRANSFER_SEC } from './vessels'
 import type { TeamId } from '../warapi-types'
+import type { VehicleRow } from './recipe-types'
 import type { Faction, Requirements, Task } from './requirements'
 import type { RoadGraph, SpeedProfile } from './road-graph'
 import type { JourneySegment, SeaNetwork } from './router'
@@ -69,6 +71,11 @@ export interface PlanRunInput {
   transport: Transport
   /** For vehicle runs: speed of the delivered vehicle once it exists. */
   drivenSpeed: SpeedProfile | null
+  /**
+   * For vehicle runs: the delivered vehicle, whose size decides whether the ship can
+   * carry it. Absent or null: its size is unknown, so no ship carries it.
+   */
+  drivenVehicle?: Pick<VehicleRow, 'name' | 'shippableSize'> | null
   candidatesPerTask?: number
 }
 
@@ -417,9 +424,11 @@ export function planRun(input: PlanRunInput): LogiPlan {
     input.drivenSpeed !== null && input.drivenSpeed.road < transport.speed.road
   const speedFor = (mask: number): SpeedProfile =>
     drivenIsSlower && mask & vehicleMask ? input.drivenSpeed! : transport.speed
+  const drivenVehicle = input.drivenVehicle ?? null
+  const shipTakesVehicle = sea !== null && canCarry(sea.type, drivenVehicle)
   /** Once the delivered vehicle exists, only a ship that can carry it may sail. */
   const shipFor = (mask: number): Vessel | null =>
-    sea && (!(mask & vehicleMask) || sea.canCarryVehicles) ? sea : null
+    sea && (!(mask & vehicleMask) || shipTakesVehicle) ? sea : null
   /** Travel seconds between two points given what has been done so far. */
   const legSeconds = (from: string, to: string, mask: number): number => {
     if (from === to) return 0
@@ -893,13 +902,11 @@ export function planRun(input: PlanRunInput): LogiPlan {
   }
   if (
     sea &&
-    !sea.canCarryVehicles &&
+    !shipTakesVehicle &&
     vehicleMask !== 0 &&
     legs.some((l) => l.sea)
   ) {
-    warnings.push(
-      `${sea.name} cannot carry the vehicle, so it is driven once it is built.`,
-    )
+    warnings.push(shipRefusesVehicle(sea, drivenVehicle))
   }
   if (legs.some((l) => l.loads > 1)) {
     warnings.push(
@@ -930,4 +937,20 @@ export function planRun(input: PlanRunInput): LogiPlan {
     warnings,
     missing,
   }
+}
+
+/** Why the ship leaves the delivered vehicle to be driven, naming the vehicle. */
+function shipRefusesVehicle(
+  ship: Vessel,
+  vehicle: Pick<VehicleRow, 'name' | 'shippableSize'> | null,
+): string {
+  const name = vehicle?.name ?? 'the vehicle'
+  const sizes = carriedSizes(ship.type)
+  const why =
+    sizes.length === 0
+      ? `${ship.name} cannot carry vehicles`
+      : !vehicle?.shippableSize
+        ? `${name} has no known shippable size, so ${ship.name} does not carry it`
+        : `${ship.name} only carries ${sizes.join(' or ')} vehicles and ${name} is ${vehicle.shippableSize}`
+  return `${why[0].toUpperCase()}${why.slice(1)}, so ${name} is driven once it is built.`
 }
