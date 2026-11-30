@@ -24,6 +24,7 @@ import {
   foldName,
   regionByDisplayName,
   regionDef,
+  regionsOutOfPlay,
 } from '#/shared/regions'
 import { anchorOf, rebindByAnchor, structureKey } from '#/shared/structure-key'
 import { assignNames, townServices } from '#/shared/town-assignment'
@@ -49,6 +50,19 @@ describe('regions', () => {
     const missing = fixtures.maps.filter((m) => !regionDef(m))
     expect(missing).toEqual([])
     expect(REGIONS).toHaveLength(53)
+  })
+
+  it('lists the regions a war leaves out of play', () => {
+    expect(regionsOutOfPlay(fixtures.maps).size).toBe(0)
+    const smallWar = fixtures.maps.filter(
+      (m) => m !== 'OriginHex' && m !== 'KalokaiHex',
+    )
+    expect([...regionsOutOfPlay(smallWar)].sort()).toEqual([
+      'KalokaiHex',
+      'OriginHex',
+    ])
+    // A name the layout table does not know is ignored, not reported.
+    expect(regionsOutOfPlay([...fixtures.maps, 'HomeRegionC']).size).toBe(0)
   })
 
   it('places no two regions on the same hex', () => {

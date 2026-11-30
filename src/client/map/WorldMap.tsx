@@ -28,7 +28,7 @@ import {
   toWorld,
 } from '#/shared/hex-layout'
 import { immLayerDef } from '#/shared/imm'
-import { REGIONS } from '#/shared/regions'
+import { REGIONS, regionsOutOfPlay } from '#/shared/regions'
 import { assetUrl } from '../asset-url'
 import { immImageUrl } from './map-assets'
 import { labelScale, labelText } from './label-style'
@@ -269,6 +269,10 @@ function gridLabels(region: (typeof REGIONS)[number]): Array<MapLabel> {
 
 const GRID_LINES = buildGridLines()
 
+const NO_REGIONS: ReadonlySet<string> = new Set()
+/** Dark wash over a hex the current war does not use, on top of its greyed-out art. */
+const OUT_OF_PLAY_FILL: [number, number, number, number] = [10, 12, 16, 165]
+
 export default function WorldMap(props: Props) {
   const { viewState, staticData } = props
   const FONT = props.font
@@ -281,6 +285,16 @@ export default function WorldMap(props: Props) {
     settings.immBase && immManifest?.layers[settings.immBase]
       ? settings.immBase
       : null
+  // Hexes the current war does not use are greyed out. Nothing is, until the War API's
+  // map list has loaded.
+  const outOfPlay = useMemo(
+    () =>
+      staticData
+        ? regionsOutOfPlay(staticData.regions.map((r) => r.name))
+        : NO_REGIONS,
+    [staticData],
+  )
+
   const regionLayers = useMemo(() => {
     const withImm = new Set(immBase ? immManifest!.layers[immBase] : [])
     return REGIONS.map((r) => {
@@ -294,9 +308,10 @@ export default function WorldMap(props: Props) {
             : assetUrl(`map/regions/${r.apiName}.webp`),
         // The view is y-down, so "bottom" is the larger y.
         bounds: [left, bottom, right, top],
+        desaturate: outOfPlay.has(r.apiName) ? 1 : 0,
       })
     })
-  }, [immBase, immManifest])
+  }, [immBase, immManifest, outOfPlay])
 
   const immOverlayLayers = useMemo(() => {
     if (!immManifest) return []
@@ -329,14 +344,18 @@ export default function WorldMap(props: Props) {
         stroked: settings.hexBorders,
         filled: true,
         getFillColor: (r) =>
-          props.staleRegions.has(r.apiName) ? [120, 60, 20, 70] : [0, 0, 0, 0],
+          outOfPlay.has(r.apiName)
+            ? OUT_OF_PLAY_FILL
+            : props.staleRegions.has(r.apiName)
+              ? [120, 60, 20, 70]
+              : [0, 0, 0, 0],
         getLineColor: [15, 18, 22, 255],
         getLineWidth: 3,
         lineWidthUnits: 'common',
         lineWidthMinPixels: 1,
-        updateTriggers: { getFillColor: [props.staleRegions] },
+        updateTriggers: { getFillColor: [props.staleRegions, outOfPlay] },
       }),
-    [props.staleRegions, settings.hexBorders],
+    [props.staleRegions, outOfPlay, settings.hexBorders],
   )
 
   const labels = useMemo(() => {
@@ -506,11 +525,13 @@ export default function WorldMap(props: Props) {
       sizeScale: textScale,
       sizeMinPixels: REGION_LABEL.min,
       sizeMaxPixels: REGION_LABEL.max,
-      getColor: [235, 235, 225, 235],
+      getColor: (r) =>
+        outOfPlay.has(r.apiName) ? [150, 150, 145, 150] : [235, 235, 225, 235],
       fontWeight: 700,
       ...REGION_TEXT,
       wordBreak: 'break-word',
       maxWidth: 12,
+      updateTriggers: { getColor: [outOfPlay] },
     }),
     new TextLayer<MapLabel>({
       id: 'locality-names',

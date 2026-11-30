@@ -78,6 +78,19 @@ export function regionDef(apiName: string): RegionDef | undefined {
   return BY_NAME.get(apiName)
 }
 
+/**
+ * Regions the current war does not use: on the world map, but missing from the War API's
+ * map list. Smaller wars run on a subset of the world.
+ */
+export function regionsOutOfPlay(inPlay: Iterable<string>): Set<string> {
+  const active = new Set(inPlay)
+  const out = new Set<string>()
+  for (const r of REGIONS) {
+    if (!active.has(r.apiName)) out.add(r.apiName)
+  }
+  return out
+}
+
 /** Lowercase, strip diacritics, fold curly quotes: for matching user-facing names. */
 export function foldName(s: string): string {
   return s
