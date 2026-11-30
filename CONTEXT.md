@@ -6,7 +6,8 @@ code, tests and UI. Decisions live in `docs/adr/`.
 
 ## Terms
 
-- **Shard**: a game server (Able by default). Config value, not a UI concept yet.
+- **Shard**: a game server with its own War API host: Able, Baker, Charlie (Live-1 to 3)
+  or the Dev Branch. Able by default; the user picks one in the sidebar.
 - **War**: one conquest, identified by `warId` / `warNumber`. User data is scoped to a war.
 - **Region**: one hexagonal map area (53 on Able), identified by its War API name
   (e.g. `DeadLandsHex`). Has a display name (e.g. "Deadlands").

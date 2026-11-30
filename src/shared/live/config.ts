@@ -1,9 +1,10 @@
-// Live War API settings. The app is a static site, so these are constants; Able is the only
-// shard (ADR 0004).
+// Live War API settings. The app is a static site, so these are constants. The shard is
+// chosen by the user (ADR 0006); `shard` here is only the default.
+
+import { DEFAULT_SHARD } from './shards'
 
 export const config = {
-  shard: 'able',
-  warApiBaseUrl: 'https://war-service-live.foxholeservices.com/api',
+  shard: DEFAULT_SHARD as string,
   /** How long a snapshot is used without contacting the War API again. */
   snapshotTtlMs: 60_000,
   warTtlMs: 60_000,

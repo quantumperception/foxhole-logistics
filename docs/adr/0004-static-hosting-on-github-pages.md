@@ -18,7 +18,7 @@ serves static files only, so the Node server that proxied the War API cannot run
 - Requests stay simple CORS GETs. The War API answers preflights without
   `Access-Control-Allow-Headers`, so we send no `If-None-Match` or other headers and let the
   browser's HTTP cache revalidate with ETags.
-- Able is the only shard, hard-coded.
+- Able is the only shard, hard-coded. (Superseded by ADR 0006: the user picks the shard.)
 - A GitHub Actions workflow deploys every push to `main` after formatting, lint, type and
   test checks, and adds a `404.html` copy of the shell for deep links.
 - User data stays in `localStorage`. On `*.github.io` the origin is shared with the

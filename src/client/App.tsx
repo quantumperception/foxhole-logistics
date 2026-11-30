@@ -46,7 +46,7 @@ import { PlannerPanel } from './planner/PlannerPanel'
 import { requestPlan } from './planner/planner-client'
 import { factionFor, settingsStore, useSettings } from './settings'
 import { ImportDialog } from './stockpile/ImportDialog'
-import { Button, Notice, SectionTitle } from './ui'
+import { Button, Notice, SectionTitle, inputClass } from './ui'
 import { WarStatus } from './WarStatus'
 import type { SavedRun } from './data/user-data'
 import type { FilterState } from './filters/FilterPanel'
@@ -57,6 +57,8 @@ import { FLAG_VICTORY_BASE } from '#/shared/flags'
 import { gridRef, regionAt, toRegion } from '#/shared/hex-layout'
 import { TEAM_LABELS, applyFilter, flattenSnapshot } from '#/shared/map-model'
 import { REGIONS } from '#/shared/regions'
+import { SHARDS, shardById } from '#/shared/live/shards'
+import type { ShardId } from '#/shared/live/shards'
 import {
   buildTerritory,
   territoryKey,
@@ -147,6 +149,28 @@ function FactionPicker(props: { warId: string; faction: Faction | null }) {
   )
 }
 
+function ShardPicker(props: {
+  shard: ShardId
+  onChange: (shard: ShardId) => void
+}) {
+  return (
+    <label className="flex items-center gap-2 text-xs text-ink-400">
+      <span className="shrink-0">Shard</span>
+      <select
+        className={`${inputClass} !py-0.5`}
+        value={props.shard}
+        onChange={(e) => props.onChange(e.target.value as ShardId)}
+      >
+        {SHARDS.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.label} ({s.detail})
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 function StockpileCard(props: {
   entry: Reconciled
   now: number
@@ -222,11 +246,11 @@ function StockpileCard(props: {
 }
 
 export default function App() {
-  const snapshot = useQuery(snapshotQuery)
-  const statics = useQuery(staticQuery)
+  const settings = useSettings()
+  const snapshot = useQuery(snapshotQuery(settings.shard))
+  const statics = useQuery(staticQuery(settings.shard))
   const mapLayers = useMapLayers()
   const immManifest = useQuery(immManifestQuery).data ?? null
-  const settings = useSettings()
   const recipeData = useLazy(() =>
     import('#/shared/data/recipes.json').then(
       (m) => m.default as unknown as RecipeData,
@@ -785,6 +809,20 @@ export default function App() {
       )
     : []
 
+  // Selections and the open run belong to the old shard's war.
+  const changeShard = (next: ShardId) => {
+    if (next === settings.shard) return
+    setSelectedId(null)
+    setHover(null)
+    setMenu(null)
+    setStart(null)
+    setRun(null)
+    setPlanError(null)
+    setHighlightStep(null)
+    settingsStore.patch({ shard: next })
+    track({ name: 'shard-changed', data: { shard: next } })
+  }
+
   const downloadBackup = () => {
     const blob = new Blob([exportBackup()], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -818,6 +856,7 @@ export default function App() {
           <h1 className="font-display text-xl font-bold uppercase leading-none tracking-[0.16em] text-ink-50">
             Foxhole <span className="text-khaki-400">Logistics</span>
           </h1>
+          <ShardPicker shard={settings.shard} onChange={changeShard} />
           {war && snapshot.data ? (
             <WarStatus
               war={war}
@@ -1189,7 +1228,7 @@ export default function App() {
             snapshot.isError && !snapshot.data
               ? {
                   tone: 'border-l-red-500',
-                  text: 'Live data is unavailable right now. The map will fill in when the War API responds.',
+                  text: `Live data for ${shardById(settings.shard).label} is unavailable right now. The map will fill in when the War API responds, or pick another shard.`,
                 }
               : snapshot.data?.status === 'degraded'
                 ? {

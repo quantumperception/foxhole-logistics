@@ -1,11 +1,15 @@
 import { useSyncExternalStore } from 'react'
 import { createLocalStore } from './store/local-store'
+import { DEFAULT_SHARD, isShardId } from '#/shared/live/shards'
+import type { ShardId } from '#/shared/live/shards'
 import type { TeamId } from '#/shared/warapi-types'
 
 export type Faction = Exclude<TeamId, 'NONE'>
 export type GatherMethod = 'hammer' | 'sledgehammer' | 'harvester'
 
 export interface Settings {
+  /** War API shard the map shows. User data is kept per shard and war. */
+  shard: ShardId
   /** Faction is chosen per war: players can switch sides between wars. */
   factionByWar: Record<string, Faction>
   gatherMethod: GatherMethod
@@ -25,6 +29,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  shard: DEFAULT_SHARD,
   factionByWar: {},
   gatherMethod: 'sledgehammer',
   stockpileFreshHours: 6,
@@ -49,6 +54,8 @@ function current(): Settings {
   if (raw !== snapshotSource) {
     snapshotSource = raw
     snapshot = { ...DEFAULT_SETTINGS, ...raw }
+    // A shard removed from the list, or a hand-edited backup, falls back to the default.
+    if (!isShardId(snapshot.shard)) snapshot.shard = DEFAULT_SHARD
   }
   return snapshot
 }
