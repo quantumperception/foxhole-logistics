@@ -2,14 +2,14 @@
 // header's feedback button.
 
 import { useEffect, useState } from 'react'
-import { Button, Dialog } from '../ui'
+import { Button, Dialog, GithubIcon } from '../ui'
 
 const CONTACTS = [
   { where: 'Discord', name: 'quantumperception' },
   { where: 'Foxhole / Steam', name: 'VeryHighTemplar' },
 ]
 
-const ISSUES_URL =
+export const ISSUES_URL =
   'https://github.com/quantumperception/foxhole-logistics/issues'
 
 export function FeedbackDialog(props: { onClose: () => void }) {
@@ -80,11 +80,12 @@ export function FeedbackDialog(props: { onClose: () => void }) {
         </ul>
         <div className="flex items-center justify-between gap-3 pt-1">
           <a
-            className="text-xs text-ink-400 underline hover:text-ink-200"
+            className="inline-flex items-center gap-1.5 text-xs text-ink-400 underline hover:text-ink-200"
             href={ISSUES_URL}
             target="_blank"
             rel="noreferrer"
           >
+            <GithubIcon className="size-3.5 shrink-0" />
             Or open an issue on GitHub
           </a>
           <Button variant="primary" onClick={props.onClose}>
