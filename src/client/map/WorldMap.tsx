@@ -171,6 +171,8 @@ export interface MapPoint {
   /** World position. */
   wx: number
   wy: number
+  /** Right-click only: the structure key or pinned site id under the cursor. */
+  siteId?: string | null
 }
 
 interface Props {
@@ -594,7 +596,21 @@ export default function WorldMap(props: Props) {
         const x = e.clientX - rect.left
         const y = e.clientY - rect.top
         const [wx, wy] = viewport.unproject([x, y])
-        props.onContextMenu({ x, y, wx, wy })
+        // Same targets a left click selects: a structure icon or a pinned site.
+        const picked = deckRef.current?.pickObject({
+          x,
+          y,
+          layerIds: ['structures', PINNED_LAYER_ID],
+        })
+        const object = picked?.object as
+          { key?: string; id?: string } | undefined
+        const siteId =
+          picked?.layer?.id === 'structures'
+            ? (object?.key ?? null)
+            : picked?.layer?.id === PINNED_LAYER_ID
+              ? (object?.id ?? null)
+              : null
+        props.onContextMenu({ x, y, wx, wy, siteId })
       }}
     >
       <DeckGL

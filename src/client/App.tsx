@@ -11,6 +11,7 @@ import {
   MapPin,
   MessageSquare,
   OctagonX,
+  PackageCheck,
   Spline,
   TrainFront,
   Trash2,
@@ -1067,6 +1068,9 @@ export default function App() {
   const bridgeNear = bridgeHit
     ? (bridgeView?.bridges[bridgeHit.id] ?? null)
     : null
+  // The base or pinned site right-clicked, if it still exists.
+  const menuSiteId =
+    menu?.siteId && sitePosition(menu.siteId) ? menu.siteId : null
   const menuStation = menu ? stationNear(menu.wx, menu.wy) : null
   const menuLink =
     menu && !menuStation
@@ -1806,6 +1810,18 @@ export default function App() {
               </div>
             )}
             {[
+              ...(menuSiteId
+                ? [
+                    {
+                      label: 'Deliver here',
+                      icon: PackageCheck,
+                      run: () => {
+                        setSelectedId(menuSiteId)
+                        setTab('plan')
+                      },
+                    },
+                  ]
+                : []),
               {
                 label: 'Start my run here',
                 icon: Flag,
