@@ -8,6 +8,7 @@ import { bridgesOnPath } from './bridges'
 import { nearestVertex, pathTo, shortestPaths } from './road-graph'
 import { polylineLength, seaCells, smoothPath, waterAlong } from './sea-path'
 import type { Bridge, BridgeIndex } from './bridges'
+import type { RailNetwork } from './rail-graph'
 import type { RoadGraph, ShortestPaths, SpeedProfile } from './road-graph'
 import type { SeaCells } from './sea-path'
 
@@ -15,7 +16,7 @@ import type { SeaCells } from './sea-path'
 export const SNAP_MAX_UNITS = 120
 
 /** ESTIMATE: straight-line legs are this much longer when driven. */
-const DETOUR_FACTOR = 1.3
+export const DETOUR_FACTOR = 1.3
 
 /**
  * A straight-line guess that crosses more open water than this is not drivable: it would
@@ -83,23 +84,50 @@ export interface ShipSpeed {
   speed: number
 }
 
+/** A train as the router needs it. */
+export interface TrainSpeed {
+  /** Speed on rail in m/s. */
+  speed: number
+  /** Seconds at each station to load or unload. */
+  stationSec: number
+}
+
+/** The user's rail network, and which of it is closed or on enemy ground. */
+export interface RailRoutes {
+  network: RailNetwork
+  /** Rail vertices trains may not use (blocked points, enemy ground in safe mode). */
+  blocked?: (v: number) => boolean
+  /** Rail vertices on enemy-held ground, flagged when a route uses them. */
+  danger?: (v: number) => boolean
+  /** Edge flag marking a length that is an estimate (straight links). */
+  approxFlag: number
+}
+
+export type TransferModeName = 'sea' | 'rail'
+
 /** One trip between two points, possibly truck - ship - truck. */
 export interface Journey {
   /** Truck seconds for one traversal, both land parts together. Infinity = no route. */
   landSec: number
   /** Ship seconds for one traversal including loading and unloading; 0 without a ship. */
   seaSec: number
-  /** Loading plus unloading seconds, part of seaSec. */
+  /** Loading plus unloading seconds, part of seaSec or railSec. */
   portSec: number
-  via: { from: string; to: string } | null
+  /** Train seconds for one traversal including the stations; 0 without a train. */
+  railSec: number
+  via: { from: string; to: string; mode: TransferModeName } | null
   /** A land part is a straight-line guess because road data is missing. */
   approximate: boolean
   /** The sailed part passes enemy-held coast. */
   enemyCoast: boolean
+  /** The rail part runs over enemy-held ground. */
+  enemyGround: boolean
+  /** The rail part uses a straight link, so its time is an estimate. */
+  railApproximate: boolean
 }
 
 export interface JourneySegment {
-  mode: 'land' | 'sea'
+  mode: 'land' | TransferModeName
   path: Array<[number, number]>
   metres: number
 }
@@ -109,7 +137,9 @@ interface TransferMode {
   terminals: ReadonlyArray<string>
   /** Carrier speed in m/s. */
   speed: number
-  route: (from: string, to: string) => SeaRoute | null
+  /** Seconds at each terminal; absent: each terminal's own transfer time. */
+  handlingSec?: number
+  route: (from: string, to: string) => CarrierRoute | null
 }
 
 interface TransferChoice {
@@ -120,14 +150,18 @@ interface TransferChoice {
   /** Carrier seconds including handling at both terminals. */
   transferSec: number
   handlingSec: number
-  route: SeaRoute
+  route: CarrierRoute
   approximate: boolean
 }
 
-interface SeaRoute {
+/** A carrier's way between two terminals. */
+interface CarrierRoute {
   points: Array<[number, number]>
   metres: number
+  /** Passes enemy coast (ships) or enemy ground (trains). */
   enemyCoast: boolean
+  /** Part of the length is an estimate (a straight rail link). */
+  approximate?: boolean
 }
 
 export function travelSeconds(cost: TravelCost, speed: SpeedProfile): number {
@@ -139,13 +173,18 @@ export class Router {
   private nodes = new Map<string, Node>()
   private searches = new Map<number, ShortestPaths>()
   private seaSearches = new Map<number, ShortestPaths>()
-  private seaRoutes = new Map<string, SeaRoute | null>()
+  private seaRoutes = new Map<string, CarrierRoute | null>()
   private costs = new Map<string, TravelCost>()
   private ports: Array<string> = []
   /** Water near a port, open to ships even when closed otherwise. */
   private approach = new Set<number>()
   private cells: SeaCells | null = null
   private journeys = new Map<SpeedProfile, Map<string, Journey>>()
+  private rail: RailRoutes | null = null
+  private stations: Array<string> = []
+  private stationVertex = new Map<string, number>()
+  private railSearches = new Map<number, ShortestPaths>()
+  private railRoutes = new Map<string, CarrierRoute | null>()
 
   constructor(
     private graph: RoadGraph | null,
@@ -226,6 +265,34 @@ export class Router {
     this.seaSearches.clear()
     this.seaRoutes.clear()
     this.journeys.clear()
+  }
+
+  /** Sets the rail network trains run on; stations are then marked with `addStation`. */
+  setRail(rail: RailRoutes | null): void {
+    this.rail = rail
+    this.stations = []
+    this.stationVertex.clear()
+    this.railSearches.clear()
+    this.railRoutes.clear()
+    this.journeys.clear()
+  }
+
+  get hasRail(): boolean {
+    return this.rail !== null && this.rail.network.stationVertex.size >= 2
+  }
+
+  /** Marks a point added with `add` as a rail station. Ignored when no link reaches it. */
+  addStation(id: string): void {
+    const v = this.rail?.network.stationVertex.get(id)
+    if (v === undefined || this.stationVertex.has(id)) return
+    this.node(id)
+    this.stationVertex.set(id, v)
+    this.stations.push(id)
+    this.journeys.clear()
+  }
+
+  isStation(id: string): boolean {
+    return this.stationVertex.has(id)
   }
 
   has(id: string): boolean {
@@ -348,7 +415,7 @@ export class Router {
   }
 
   /** The water between two ports, straightened where the grid allows; null = none. */
-  private seaRoute(fromPort: string, toPort: string): SeaRoute | null {
+  private seaRoute(fromPort: string, toPort: string): CarrierRoute | null {
     const key = `${fromPort}|${toPort}`
     const hit = this.seaRoutes.get(key)
     if (hit !== undefined) return hit
@@ -357,7 +424,7 @@ export class Router {
     const a = this.node(fromPort)
     const b = this.node(toPort)
     const found = pathTo(g, this.seaSearch(a.seaVertex), b.seaVertex)
-    let route: SeaRoute | null = null
+    let route: CarrierRoute | null = null
     if (found) {
       const water = found.vertices.map((v): [number, number] => [
         g.xs[v],
@@ -382,6 +449,53 @@ export class Router {
     return route
   }
 
+  /** The track between two stations; null = no usable track joins them. */
+  private railRoute(
+    fromStation: string,
+    toStation: string,
+  ): CarrierRoute | null {
+    const key = fromStation + '|' + toStation
+    const hit = this.railRoutes.get(key)
+    if (hit !== undefined) return hit
+    const rail = this.rail!
+    const g = rail.network.graph
+    const a = this.stationVertex.get(fromStation)!
+    const b = this.stationVertex.get(toStation)!
+    let search = this.railSearches.get(a)
+    if (!search) {
+      // Rail edges have tier 0 (factor 1), so seconds at 1 m/s are metres.
+      search = shortestPaths(g, a, {
+        speed: { road: 1, offRoad: 1 },
+        blocked: rail.blocked,
+      })
+      this.railSearches.set(a, search)
+    }
+    let route: CarrierRoute | null = null
+    const found = pathTo(g, search, b)
+    if (found) {
+      let approximate = false
+      for (let k = 1; k < found.vertices.length; k++) {
+        const u = found.vertices[k - 1]
+        const v = found.vertices[k]
+        for (let i = g.adjStart[u]; i < g.adjStart[u + 1]; i++) {
+          if (g.adj[i] !== v) continue
+          if (g.adjFlags[i] & rail.approxFlag) approximate = true
+          break
+        }
+      }
+      const danger = rail.danger
+      route = {
+        points: found.vertices.map((v): [number, number] => [g.xs[v], g.ys[v]]),
+        metres: search.time[b],
+        enemyCoast:
+          danger !== undefined && found.vertices.some((v) => danger(v)),
+        approximate,
+      }
+    }
+    this.railRoutes.set(key, route)
+    return route
+  }
+
   /**
    * Quickest way between two points for a truck at `speed`: by road alone, or, with a
    * ship, by road to a port, ship to another port and road on. A port is joined to a point
@@ -393,13 +507,15 @@ export class Router {
     toId: string,
     speed: SpeedProfile,
     ship: ShipSpeed | null = null,
+    train: TrainSpeed | null = null,
   ): Journey {
     let cache = this.journeys.get(speed)
     if (!cache) {
       cache = new Map()
       this.journeys.set(speed, cache)
     }
-    const key = `${fromId}|${toId}|${ship ? ship.speed : 'land'}`
+    const trainKey = train ? `${train.speed}/${train.stationSec}` : 'road'
+    const key = `${fromId}|${toId}|${ship ? ship.speed : 'land'}|${trainKey}`
     const hit = cache.get(key)
     if (hit) return hit
     const direct = this.cost(fromId, toId)
@@ -407,9 +523,12 @@ export class Router {
       landSec: travelSeconds(direct, speed),
       seaSec: 0,
       portSec: 0,
+      railSec: 0,
       via: null,
       approximate: direct.approximate,
       enemyCoast: false,
+      enemyGround: false,
+      railApproximate: false,
     }
     if (ship && this.sea && fromId !== toId) {
       const found = this.viaTerminals(fromId, toId, speed, best.landSec, {
@@ -419,12 +538,35 @@ export class Router {
       })
       if (found) {
         best = {
+          ...best,
           landSec: found.landSec,
           seaSec: found.transferSec,
           portSec: found.handlingSec,
-          via: { from: found.from, to: found.to },
+          via: { from: found.from, to: found.to, mode: 'sea' },
           approximate: found.approximate,
           enemyCoast: found.route.enemyCoast,
+        }
+      }
+    }
+    if (train && this.rail && fromId !== toId) {
+      const total = best.landSec + best.seaSec
+      const found = this.viaTerminals(fromId, toId, speed, total, {
+        terminals: this.stations,
+        speed: train.speed,
+        handlingSec: train.stationSec,
+        route: (a, b) => this.railRoute(a, b),
+      })
+      if (found) {
+        best = {
+          landSec: found.landSec,
+          seaSec: 0,
+          portSec: found.handlingSec,
+          railSec: found.transferSec,
+          via: { from: found.from, to: found.to, mode: 'rail' },
+          approximate: found.approximate,
+          enemyCoast: false,
+          enemyGround: found.route.enemyCoast,
+          railApproximate: found.route.approximate === true,
         }
       }
     }
@@ -459,7 +601,10 @@ export class Router {
         if (p1 === p2) continue
         const n2 = this.node(p2)
         const fromTerminal = reach(p2, toId)
-        const handlingSec = n1.transferSec + n2.transferSec
+        const handlingSec =
+          mode.handlingSec !== undefined
+            ? 2 * mode.handlingSec
+            : n1.transferSec + n2.transferSec
         // A straight line is the shortest a carrier can travel: skip pairs that cannot win.
         const floor =
           toTerminal +
@@ -496,14 +641,15 @@ export class Router {
     toId: string,
     speed: SpeedProfile,
     ship: ShipSpeed | null = null,
+    train: TrainSpeed | null = null,
   ): {
     points: Array<[number, number]>
     metres: number
     segments: Array<JourneySegment>
-    via: { from: string; to: string } | null
+    via: Journey['via']
     bridges: Array<Bridge>
   } {
-    const j = this.journey(fromId, toId, speed, ship)
+    const j = this.journey(fromId, toId, speed, ship, train)
     if (!j.via) {
       const p = this.path(fromId, toId)
       return {
@@ -512,12 +658,15 @@ export class Router {
         via: null,
       }
     }
-    const sailed = this.seaRoute(j.via.from, j.via.to)!
+    const carried =
+      j.via.mode === 'rail'
+        ? this.railRoute(j.via.from, j.via.to)!
+        : this.seaRoute(j.via.from, j.via.to)!
     const first = this.path(fromId, j.via.from)
     const last = this.path(j.via.to, toId)
     const segments: Array<JourneySegment> = [
       { mode: 'land', path: first.points, metres: first.metres },
-      { mode: 'sea', path: sailed.points, metres: sailed.metres },
+      { mode: j.via.mode, path: carried.points, metres: carried.metres },
       { mode: 'land', path: last.points, metres: last.metres },
     ]
     return {

@@ -186,7 +186,7 @@ describe('router by sea', () => {
 
   it('goes road, ship, road when there is no road between the islands', () => {
     const j = build().journey('a', 'b', TRUCK, SHIP)
-    expect(j.via).toEqual({ from: 'port-w', to: 'port-e' })
+    expect(j.via).toEqual({ from: 'port-w', to: 'port-e', mode: 'sea' })
     expect(Number.isFinite(j.landSec)).toBe(true)
     // 1700 units of water at 8 m/s plus both transfers.
     const metres = 1700 * METRES_PER_UNIT
@@ -546,7 +546,7 @@ describe('ports, docks and enemy coast', () => {
         danger: nearEastPort,
         blocked: nearEastPort,
       }).journey('a', 'b', TRUCK, SHIP)
-      expect(j.via).toEqual({ from: 'port-w', to: 'port-e' })
+      expect(j.via).toEqual({ from: 'port-w', to: 'port-e', mode: 'sea' })
       expect(j.enemyCoast).toBe(false)
     })
   })
@@ -678,7 +678,7 @@ describe('straight-line guesses and open water', () => {
 
   it('reaches ports over dry straight-line guesses and sails across', () => {
     const j = router(CELL).journey('west', 'east', crawl, { speed: 1 })
-    expect(j.via).toEqual({ from: 'west-port', to: 'east-port' })
+    expect(j.via).toEqual({ from: 'west-port', to: 'east-port', mode: 'sea' })
     expect(j.approximate).toBe(true)
   })
 

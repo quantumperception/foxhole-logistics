@@ -3,6 +3,7 @@
 // Pure given its inputs; the client runs it in a Web Worker.
 
 import { isControlPoint } from '../icon-catalog'
+import { railStations } from '../rail'
 import { findBridges, resolveBlocks } from './bridges'
 import {
   blockedMask,
@@ -11,8 +12,10 @@ import {
   seaDangerMask,
 } from './control'
 import { planRun, portKind } from './plan-run'
+import { RAIL_APPROX, buildRailGraph } from './rail-graph'
 import { expandRequirements } from './requirements'
 import {
+  collapseUnusedRail,
   collapseUnusedShips,
   rankOptions,
   recommend,
@@ -21,6 +24,7 @@ import {
 } from './route-options'
 import { Router } from './router'
 import { SEA_CELL } from './sea-grid'
+import { pickTrain } from './trains'
 import { pickShip, shipOptions } from './vessels'
 import type { BridgeIndex } from './bridges'
 import type { BlockedPoint, ControlPoint } from './control'
@@ -34,7 +38,9 @@ import type {
   RouteOption,
   UnsafeInfo,
 } from './route-options'
-import type { SeaNetwork } from './router'
+import type { RailLink } from '../rail'
+import type { RailRoutes, SeaNetwork } from './router'
+import type { Train } from './trains'
 import type { GatherMethod } from './timing'
 import type { Vessel } from './vessels'
 
@@ -46,6 +52,10 @@ export interface PlanOptions {
   allowSea?: boolean
   /** The ship to sail; the default ship when absent or unknown. */
   shipName?: string
+  /** Ride trains on the user's rail links when quicker. Default on. */
+  allowRail?: boolean
+  /** Flatbed cars the train pulls; the default count when absent. */
+  trainCars?: number
   /**
    * Route options: 'auto' compares them unless the run is large, 'force' always does,
    * 'off' never does. Default 'auto'.
@@ -84,6 +94,8 @@ export interface PlanRequest {
   /** Every structure on the map plus every pinned site. */
   sites: Array<PlanSite>
   blockedPoints: Array<BlockedPoint>
+  /** The user's rail links in this war; stations are pinned sites in `sites`. */
+  railLinks?: Array<RailLink>
   /** Stock on offer, already filtered by age and faction. */
   pickups: Array<PickupSource>
   /** Goods already in the truck from completed steps of a run being re-planned. */
@@ -97,6 +109,8 @@ export interface PlanResponse extends LogiPlan {
   transport: Transport
   /** The ship legs may sail on; null when ships are off or unavailable. */
   ship?: Vessel | null
+  /** The train legs may ride; null when rail is off or there are no usable links. */
+  train?: Train | null
   /** True when the plan was routed on real roads rather than straight lines. */
   hasRoads: boolean
   /** Null when no deadline was requested. Absent on runs saved before deadlines existed. */
@@ -251,11 +265,36 @@ export function planRequest(
       danger: (v) => danger[v] === 1,
     }
   }
+  // The user's rail links: small, so built for every request.
+  const stations = railStations(req.sites.filter((s) => s.iconType === null))
+  const railNetwork =
+    stations.length >= 2 && (req.railLinks?.length ?? 0) > 0
+      ? buildRailGraph(
+          stations.map((s) => ({ id: s.id, wx: s.wx, wy: s.wy })),
+          req.railLinks!,
+        )
+      : null
+  const railRoutes = (safeMode: boolean): RailRoutes | null => {
+    if (!railNetwork) return null
+    const g = railNetwork.graph
+    const nearest = nearestControlPoints(g, control)
+    const enemy = blockedMask(g, nearest, control, req.faction, true, [])
+    const closed = blockedPointMask(g, blocks.points)
+    if (safeMode) for (let v = 0; v < g.vertexCount; v++) closed[v] |= enemy[v]
+    return {
+      network: railNetwork,
+      blocked: (v) => closed[v] === 1,
+      danger: (v) => enemy[v] === 1,
+      approxFlag: RAIL_APPROX,
+    }
+  }
+
   const safe = req.options.safeRoutesOnly
   const blocked = roadsBlocked(safe)
   const sea = seaNetwork(safe)
   // One router for every option: road searches are the expensive part and are shared.
   const router = new Router(graph, blocked, sea, roads)
+  router.setRail(railRoutes(safe))
 
   const pinnedCapabilities = new Set(
     req.sites.flatMap((s) => (s.iconType === null ? s.capabilities : [])),
@@ -272,13 +311,23 @@ export function planRequest(
 
   const chosenShip = pickShip(data, req.faction, req.options.shipName)
   const ship = req.options.allowSea === false || !sea ? null : chosenShip
+  const chosenTrain = router.hasRail
+    ? pickTrain(data, req.faction, req.options.trainCars)
+    : null
+  const train = req.options.allowRail === false ? null : chosenTrain
 
   const started = Date.now()
   const run = (
     pickups: ReadonlyArray<PickupSource>,
-    with_: { transport: Transport; ship: Vessel | null; router: Router } = {
+    with_: {
+      transport: Transport
+      ship: Vessel | null
+      train: Train | null
+      router: Router
+    } = {
       transport,
       ship,
+      train,
       router,
     },
   ): LogiPlan =>
@@ -286,6 +335,7 @@ export function planRequest(
       graph,
       sea,
       ship: with_.ship,
+      train: with_.train,
       blocked,
       router: with_.router,
       sites: req.sites,
@@ -448,6 +498,7 @@ export function planRequest(
     const current: RouteChoice = {
       transportName: transport.name,
       shipName: ship?.name ?? null,
+      rail: train !== null,
     }
     const transports = transportOptions(data, req.faction)
     const ships = shipOptions(data, req.faction)
@@ -458,14 +509,20 @@ export function planRequest(
       ships,
       seaAvailable: sea !== null,
       shipMatters: plan.legs.some((l) => l.sea) || req.goal.kind === 'vehicle',
+      railAvailable: chosenTrain !== null,
     })) {
       const t = transports.find((x) => x.name === choice.transportName)
       if (!t) continue
       const s = ships.find((x) => x.name === choice.shipName) ?? null
-      const p = run(pickupsUsed, { transport: t, ship: s, router })
+      const p = run(pickupsUsed, {
+        transport: t,
+        ship: s,
+        train: choice.rail ? chosenTrain : null,
+        router,
+      })
       options.push(toRouteOption(choice, p, deadlineSec, false))
     }
-    options = collapseUnusedShips(options)
+    options = collapseUnusedRail(collapseUnusedShips(options))
     options = rankOptions(options).concat(options.filter((o) => !o.ok))
     recommendation = recommend(options)
   } else if (compare === 'auto') {
@@ -481,7 +538,8 @@ export function planRequest(
       seaNetwork(false),
       roads,
     )
-    const p = run(pickupsUsed, { transport, ship, router: open })
+    open.setRail(railRoutes(false))
+    const p = run(pickupsUsed, { transport, ship, train, router: open })
     if (p.ok && (p.complete || !plan.ok)) {
       unsafeInfo = {
         ok: p.ok,
@@ -496,6 +554,7 @@ export function planRequest(
     usedStockpiles,
     transport,
     ship,
+    train,
     hasRoads: graph !== null,
     deadline,
     comparison,

@@ -8,14 +8,20 @@
 
 import { Router, travelSeconds } from './router'
 import { canCarry, carriedSizes } from './shippable'
-import { DOCK_CAPABILITY, hasCapability } from './site-kinds'
+import {
+  DOCK_CAPABILITY,
+  RAIL_STATION_CAPABILITY,
+  hasCapability,
+} from './site-kinds'
 import { HANDLING_SEC } from './timing'
+import { carsLoaded, stationSeconds } from './trains'
 import { DOCK_TRANSFER_SEC, SEAPORT_TRANSFER_SEC } from './vessels'
 import type { TeamId } from '../warapi-types'
 import type { VehicleRow } from './recipe-types'
 import type { Faction, Requirements, Task } from './requirements'
 import type { RoadGraph, SpeedProfile } from './road-graph'
-import type { JourneySegment, SeaNetwork } from './router'
+import type { JourneySegment, SeaNetwork, TrainSpeed } from './router'
+import type { Train } from './trains'
 import type { Vessel } from './vessels'
 
 export interface PlanSite {
@@ -56,6 +62,11 @@ export interface PlanRunInput {
   sea?: SeaNetwork | null
   /** The ship this run sails between ports. */
   ship?: Vessel | null
+  /**
+   * The train this run may ride between rail stations. Legs only go by rail when this is
+   * set and the router has a rail network (`Router.setRail`).
+   */
+  train?: Train | null
   /** Vertices the run may not enter (enemy ground, blocked points). */
   blocked?: (v: number) => boolean
   /**
@@ -121,6 +132,10 @@ export interface PlanLeg {
   segments?: Array<JourneySegment>
   /** Present only when part of the leg goes by ship. */
   sea?: LegSea
+  /** Train seconds of travelTime, all train trips and stations included; 0 or absent otherwise. */
+  railSec?: number
+  /** Present only when part of the leg goes by train. */
+  rail?: LegRail
   /** Points on the bridges this leg drives over, in order; absent when none. */
   bridges?: Array<[number, number]>
 }
@@ -141,12 +156,34 @@ export interface LegSea {
   enemyCoast?: boolean
 }
 
+export interface LegRail {
+  fromStation: string
+  toStation: string
+  /** Train name, e.g. "BMS Black Bolt + 4 flatbed cars". */
+  train: string
+  /** Cars loaded each trip. */
+  cars: number
+  loads: number
+  /** Station seconds within railSec. */
+  stationSec: number
+  /** Seconds the same leg would take by road alone; null when no road joins them. */
+  landOnlySec: number | null
+  /** The track used includes a straight link, so the time is an estimate. */
+  approximate: boolean
+  /** The track runs over enemy-held ground. */
+  enemyGround: boolean
+  /** Vehicle runs: the packaged vehicle riding a flatbed car. */
+  vehicle?: string
+}
+
 export interface PlanTotals {
   activeSec: number
   elapsedSec: number
   travelSec: number
   /** Part of travelSec spent on ships and at ports. Absent on runs saved before ships. */
   sailSec?: number
+  /** Part of travelSec spent on trains and at stations. Absent on runs saved before rail. */
+  railSec?: number
   workSec: number
   waitSec: number
   metres: number
@@ -301,6 +338,19 @@ export function planRun(input: PlanRunInput): LogiPlan {
       )
     }
   }
+  const train = router.hasRail ? (input.train ?? null) : null
+  /** For reachability only: the train with one car loaded. */
+  const reachTrain: TrainSpeed | null = train
+    ? { speed: train.speed, stationSec: stationSeconds(1) }
+    : null
+  if (train) {
+    for (const s of input.sites) {
+      if (s.iconType !== null) continue
+      if (!s.capabilities.includes(RAIL_STATION_CAPABILITY)) continue
+      router.add(s.id, s.wx, s.wy)
+      router.addStation(s.id)
+    }
+  }
 
   const deliver = requirements.tasks.find(
     (t) => t.id === requirements.deliverId,
@@ -333,10 +383,16 @@ export function planRun(input: PlanRunInput): LogiPlan {
     }
     let list = [...picked.values()]
     for (const s of list) router.add(s.id, s.wx, s.wy)
-    // Drop sites with no route to the destination, by road or by ship.
+    // Drop sites with no route to the destination, by road, ship or train.
     list = list.filter((s) => {
-      const j = router.journey(s.id, destination.id, transport.speed, sea)
-      return Number.isFinite(j.landSec + j.seaSec)
+      const j = router.journey(
+        s.id,
+        destination.id,
+        transport.speed,
+        sea,
+        reachTrain,
+      )
+      return Number.isFinite(j.landSec + j.seaSec + j.railSec)
     })
     list = nearestOf(list, destination, Math.max(K, 8))
     if (list.length === 0) {
@@ -351,10 +407,12 @@ export function planRun(input: PlanRunInput): LogiPlan {
         }
       } else {
         noLandRoute = true
+        const ways = ['land', sea ? 'sea' : null, train ? 'rail' : null]
+          .filter(Boolean)
+          .join(', ')
+          .replace(/, ([^,]*)$/, ' or $1')
         missing.push(
-          sea
-            ? `No land or sea route from any ${task.site.label} to the destination.`
-            : `No land route from any ${task.site.label} to the destination.`,
+          `No ${ways} route from any ${task.site.label} to the destination.`,
         )
       }
       continue
@@ -431,15 +489,52 @@ export function planRun(input: PlanRunInput): LogiPlan {
   /** Once the delivered vehicle exists, only a ship that can carry it may sail. */
   const shipFor = (mask: number): Vessel | null =>
     sea && (!(mask & vehicleMask) || shipTakesVehicle) ? sea : null
+  const trainTakesVehicle =
+    train !== null && canCarry('Flatbed Car', drivenVehicle)
+  const trainLoadsCache = new Uint16Array(1 << Math.min(n, 20))
+  const trainLoadsFor = (mask: number) => {
+    if (trainLoadsCache[mask] === 0) {
+      trainLoadsCache[mask] =
+        mask & vehicleMask
+          ? 1
+          : Math.max(
+              1,
+              Math.ceil(carried(mask) / Math.max(1, train?.slots ?? 1)),
+            )
+    }
+    return trainLoadsCache[mask]
+  }
+  type RunTrain = TrainSpeed & { cars: number }
+  const trainSpeeds = new Map<number, RunTrain>()
+  /** Once the delivered vehicle exists, the train only runs if a flatbed car takes it. */
+  const trainFor = (mask: number): RunTrain | null => {
+    if (!train) return null
+    const vehicle = (mask & vehicleMask) !== 0
+    if (vehicle && !trainTakesVehicle) return null
+    const cars = carsLoaded(train, carried(mask) / trainLoadsFor(mask), vehicle)
+    let t = trainSpeeds.get(cars)
+    if (!t) {
+      t = { speed: train.speed, stationSec: stationSeconds(cars), cars }
+      trainSpeeds.set(cars, t)
+    }
+    return t
+  }
   /** Travel seconds between two points given what has been done so far. */
   const legSeconds = (from: string, to: string, mask: number): number => {
     if (from === to) return 0
-    const j = router.journey(from, to, speedFor(mask), shipFor(mask))
+    const j = router.journey(
+      from,
+      to,
+      speedFor(mask),
+      shipFor(mask),
+      trainFor(mask),
+    )
     if (!Number.isFinite(j.landSec)) return Infinity
-    // Trucks and ships each shuttle for their own number of loads.
+    // Trucks, ships and trains each shuttle for their own number of loads.
     return (
       j.landSec * (2 * loadsFor(mask) - 1) +
-      (j.via ? j.seaSec * (2 * shipLoadsFor(mask) - 1) : 0)
+      (j.via?.mode === 'sea' ? j.seaSec * (2 * shipLoadsFor(mask) - 1) : 0) +
+      (j.via?.mode === 'rail' ? j.railSec * (2 * trainLoadsFor(mask) - 1) : 0)
     )
   }
 
@@ -572,8 +667,12 @@ export function planRun(input: PlanRunInput): LogiPlan {
       travelSec: number
       loads: number
       shipLoads: number
+      trainLoads: number
       speed: SpeedProfile
       ship: Vessel | null
+      train: RunTrain | null
+      /** The delivered vehicle exists, so it is what is carried. */
+      vehicle: boolean
       phase: number
       phaseBreak: boolean
       from: string | null
@@ -582,8 +681,11 @@ export function planRun(input: PlanRunInput): LogiPlan {
       travelSec: number
       loads: number
       shipLoads: number
+      trainLoads: number
       speed: SpeedProfile
       ship: Vessel | null
+      train: RunTrain | null
+      vehicle: boolean
       from: string | null
       phase: number
     }
@@ -646,8 +748,11 @@ export function planRun(input: PlanRunInput): LogiPlan {
         travelSec: travel,
         loads,
         shipLoads: shipLoadsFor(mask),
+        trainLoads: trainLoadsFor(mask),
         speed: speedFor(mask),
         ship: shipFor(mask),
+        train: trainFor(mask),
+        vehicle: (mask & vehicleMask) !== 0,
         phase: phaseBreak ? phase - 1 : phase,
         phaseBreak,
         from: at,
@@ -669,8 +774,11 @@ export function planRun(input: PlanRunInput): LogiPlan {
         travelSec: finalTravel,
         loads: at && at !== destination.id ? loadsFor(mask) : 1,
         shipLoads: shipLoadsFor(mask),
+        trainLoads: trainLoadsFor(mask),
         speed: speedFor(mask),
         ship: shipFor(mask),
+        train: trainFor(mask),
+        vehicle: (mask & vehicleMask) !== 0,
         from: at,
         phase,
       },
@@ -715,6 +823,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
   const legs: Array<PlanLeg> = []
   let metres = 0
   let sailTotal = 0
+  let railTotal = 0
   const labelOf = (id: string) =>
     input.sites.find((s) => s.id === id)?.label ?? id
   const addLeg = (
@@ -723,18 +832,27 @@ export function planRun(input: PlanRunInput): LogiPlan {
     travelSec: number,
     loads: number,
     shipLoads: number,
+    trainLoads: number,
     speed: SpeedProfile,
     ship: Vessel | null,
+    trainSpeed: RunTrain | null,
+    vehicleLeg = false,
   ) => {
     if (!from || from === to) return
-    const path = router.journeyPath(from, to, speed, ship)
-    const j = router.journey(from, to, speed, ship)
-    for (const seg of path.segments) {
-      metres += seg.metres * (2 * (seg.mode === 'sea' ? shipLoads : loads) - 1)
-    }
+    const path = router.journeyPath(from, to, speed, ship, trainSpeed)
+    const j = router.journey(from, to, speed, ship, trainSpeed)
+    const tripsOf = (mode: JourneySegment['mode']) =>
+      2 * (mode === 'sea' ? shipLoads : mode === 'rail' ? trainLoads : loads) -
+      1
+    for (const seg of path.segments) metres += seg.metres * tripsOf(seg.mode)
     const shipTrips = 2 * shipLoads - 1
-    const sailSec = path.via && ship ? j.seaSec * shipTrips : 0
+    const byShip = path.via?.mode === 'sea' && ship !== null
+    const byRail = path.via?.mode === 'rail' && train !== null
+    const sailSec = byShip ? j.seaSec * shipTrips : 0
     sailTotal += sailSec
+    const trainTrips = 2 * trainLoads - 1
+    const railSec = byRail ? j.railSec * trainTrips : 0
+    railTotal += railSec
     const landOnly =
       travelSeconds(router.cost(from, to), speed) * (2 * loads - 1)
     legs.push({
@@ -747,7 +865,27 @@ export function planRun(input: PlanRunInput): LogiPlan {
       ...(path.bridges.length > 0
         ? { bridges: path.bridges.map((b): [number, number] => [b.x, b.y]) }
         : {}),
-      ...(path.via && ship
+      ...(byRail && path.via
+        ? {
+            railSec,
+            segments: path.segments,
+            rail: {
+              fromStation: labelOf(path.via.from),
+              toStation: labelOf(path.via.to),
+              train: train.name,
+              cars: trainSpeed!.cars,
+              loads: trainLoads,
+              stationSec: j.portSec * trainTrips,
+              landOnlySec: Number.isFinite(landOnly) ? landOnly : null,
+              approximate: j.railApproximate,
+              enemyGround: j.enemyGround,
+              ...(vehicleLeg
+                ? { vehicle: drivenVehicle?.name ?? 'the vehicle' }
+                : {}),
+            },
+          }
+        : {}),
+      ...(byShip && path.via
         ? {
             sailSec,
             segments: path.segments,
@@ -785,8 +923,11 @@ export function planRun(input: PlanRunInput): LogiPlan {
       row.travelSec,
       row.loads,
       row.shipLoads,
+      row.trainLoads,
       row.speed,
       row.ship,
+      row.train,
+      row.vehicle,
     )
     const common = {
       taskId: task.id,
@@ -866,8 +1007,11 @@ export function planRun(input: PlanRunInput): LogiPlan {
     current.final.travelSec,
     current.final.loads,
     current.final.shipLoads,
+    current.final.trainLoads,
     current.final.speed,
     current.final.ship,
+    current.final.train,
+    current.final.vehicle,
   )
   const deliverText = describe(deliver)
   steps.push({
@@ -913,6 +1057,32 @@ export function planRun(input: PlanRunInput): LogiPlan {
   ) {
     warnings.push(shipRefusesVehicle(sea, drivenVehicle))
   }
+  if (legs.some((l) => l.rail)) {
+    warnings.push(
+      `Some legs ride ${train?.name ?? 'a train'} between rail stations. A train is assumed to be waiting at the first station, and station times are estimates.`,
+    )
+  }
+  if (legs.some((l) => l.rail?.approximate)) {
+    warnings.push(
+      'Some rail legs use straight rail links, so their times are estimates. Draw the track for exact times.',
+    )
+  }
+  if (legs.some((l) => l.rail?.enemyGround)) {
+    warnings.push(
+      'Some rail legs run over enemy-held ground. Turn on "Avoid enemy-held ground and coast" to keep trains off it.',
+    )
+  }
+  if (
+    train &&
+    !trainTakesVehicle &&
+    vehicleMask !== 0 &&
+    legs.some((l) => l.rail)
+  ) {
+    const name = drivenVehicle?.name ?? 'The vehicle'
+    warnings.push(
+      `${name} does not fit on a flatbed car (it takes Medium or Large shippables), so it is driven once it is built.`,
+    )
+  }
   if (legs.some((l) => l.loads > 1)) {
     warnings.push(
       `Some legs carry more than one ${transport.name} load and are driven several times.`,
@@ -933,6 +1103,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       elapsedSec: current.elapsedSec,
       travelSec: current.travelSec,
       sailSec: sailTotal,
+      railSec: railTotal,
       workSec: current.workSec,
       waitSec: current.waitSec,
       metres,

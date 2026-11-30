@@ -1,5 +1,5 @@
-// Route options: the same run done another way (another truck, another ship, or without
-// ships), and the recommendation of which one to switch to. Pure: the caller plans each
+// Route options: the same run done another way (another truck, another ship, without
+// ships, or with or without rail), and the recommendation of which one to switch to. Pure: the caller plans each
 // option, this module chooses which to plan and ranks the results.
 
 import type { LogiPlan, Transport } from './plan-run'
@@ -9,6 +9,8 @@ export interface RouteChoice {
   transportName: string
   /** Null: no ships, every leg by road. */
   shipName: string | null
+  /** Trains may run on the user's rail links. Absent on runs saved before rail: false. */
+  rail?: boolean
 }
 
 export interface RouteOption extends RouteChoice {
@@ -20,6 +22,12 @@ export interface RouteOption extends RouteChoice {
   elapsedSec: number
   /** Seconds on ships and at ports. */
   sailSec: number
+  /** Seconds on trains and at stations. */
+  railSec: number
+  /** A rail leg runs over enemy-held ground. */
+  enemyGround: boolean
+  /** A rail leg uses a straight link, so its time is an estimate. */
+  railEstimate: boolean
   /** Most truck loads on any leg. */
   loads: number
   enemyCoast: boolean
@@ -49,11 +57,12 @@ export const MIN_SAVING_SEC = 60
 export const MAX_OPTIONS = 10
 
 export const optionId = (c: RouteChoice) =>
-  `${c.transportName}|${c.shipName ?? 'land'}`
+  `${c.transportName}|${c.shipName ?? 'land'}${c.rail ? '|rail' : ''}`
 
 export function optionLabel(c: RouteChoice): string {
-  return c.shipName
-    ? `${c.transportName} + ${c.shipName}`
+  const carriers = [c.shipName, c.rail ? 'rail' : null].filter(Boolean)
+  return carriers.length > 0
+    ? `${c.transportName} + ${carriers.join(' + ')}`
     : `${c.transportName}, road only`
 }
 
@@ -69,8 +78,21 @@ export function routeChoices(args: {
   seaAvailable: boolean
   /** Whether the current plan sails, or the run delivers a vehicle. */
   shipMatters: boolean
+  /** Whether the user has rail links trains could use. */
+  railAvailable?: boolean
 }): Array<RouteChoice> {
   const { current } = args
+  const rail = current.rail === true
+  // `rail` is only written when on, so road and sea choices look as they did before rail.
+  const choice = (
+    transportName: string,
+    shipName: string | null,
+    withRail: boolean,
+  ): RouteChoice => ({
+    transportName,
+    shipName,
+    ...(withRail ? { rail: true } : {}),
+  })
   const ship = current.shipName ?? args.ships.at(0)?.name ?? null
   const shipsToTry = args.seaAvailable && ship ? [ship, null] : [null]
   const out: Array<RouteChoice> = []
@@ -81,16 +103,21 @@ export function routeChoices(args: {
     seen.add(id)
     out.push(c)
   }
+  // Rail on or off with everything else the same comes first: it is the switch the
+  // user is most likely to want compared.
+  if (args.railAvailable) {
+    push(choice(current.transportName, current.shipName, !rail))
+  }
   // The current truck first, so a cap never drops the simplest switch.
   for (const s of shipsToTry) {
-    push({ transportName: current.transportName, shipName: s })
+    push(choice(current.transportName, s, rail))
   }
   for (const t of args.transports) {
-    for (const s of shipsToTry) push({ transportName: t.name, shipName: s })
+    for (const s of shipsToTry) push(choice(t.name, s, rail))
   }
   if (args.seaAvailable && args.shipMatters) {
     for (const s of args.ships) {
-      push({ transportName: current.transportName, shipName: s.name })
+      push(choice(current.transportName, s.name, rail))
     }
   }
   return out
@@ -111,8 +138,11 @@ export function toRouteOption(
     activeSec: plan.totals.activeSec,
     elapsedSec: plan.totals.elapsedSec,
     sailSec: plan.totals.sailSec ?? 0,
+    railSec: plan.totals.railSec ?? 0,
     loads: plan.legs.reduce((m, l) => Math.max(m, l.loads), 1),
     enemyCoast: plan.legs.some((l) => l.sea?.enemyCoast === true),
+    enemyGround: plan.legs.some((l) => l.rail?.enemyGround === true),
+    railEstimate: plan.legs.some((l) => l.rail?.approximate === true),
     meetsDeadline:
       deadlineSec === null
         ? null
@@ -124,6 +154,30 @@ export function toRouteOption(
 /** Complete beats incomplete, then meeting the deadline, then less active time. */
 function tier(o: RouteOption): number {
   return (o.complete ? 0 : 2) + (o.meetsDeadline === false ? 1 : 0)
+}
+
+/**
+ * An option that may use rail but never does is the same plan as its rail-off twin. Keep
+ * one: the rail-off twin, unless the rail-on one is the plan being shown.
+ */
+export function collapseUnusedRail(
+  options: ReadonlyArray<RouteOption>,
+): Array<RouteOption> {
+  const drop = new Set<string>()
+  for (const o of options) {
+    if (!o.rail || o.railSec > 0 || !o.ok) continue
+    const twin = options.find(
+      (t) =>
+        t.rail !== true &&
+        t.transportName === o.transportName &&
+        t.shipName === o.shipName &&
+        t.ok &&
+        Math.abs(t.activeSec - o.activeSec) < 1,
+    )
+    if (!twin) continue
+    drop.add(twin.current ? o.id : twin.id)
+  }
+  return options.filter((o) => !drop.has(o.id))
 }
 
 /**
@@ -142,6 +196,7 @@ export function collapseUnusedShips(
       (t) =>
         t.shipName === null &&
         t.transportName === o.transportName &&
+        (t.rail === true) === (o.rail === true) &&
         t.ok &&
         Math.abs(t.activeSec - o.activeSec) < 1,
     )
@@ -156,7 +211,14 @@ export function collapseUnusedShips(
   return options
     .filter((o) => !drop.has(o.id))
     .map((o) =>
-      relabel.has(o.id) ? { ...o, label: `${o.transportName}, by road` } : o,
+      relabel.has(o.id)
+        ? {
+            ...o,
+            label: o.rail
+              ? `${o.transportName} + rail`
+              : `${o.transportName}, by road`,
+          }
+        : o,
     )
 }
 
@@ -177,7 +239,8 @@ export function rankOptions(
   )
   close.sort(
     (a, b) =>
-      Number(a.enemyCoast) - Number(b.enemyCoast) ||
+      Number(a.enemyCoast || a.enemyGround) -
+        Number(b.enemyCoast || b.enemyGround) ||
       a.loads - b.loads ||
       a.activeSec - b.activeSec,
   )

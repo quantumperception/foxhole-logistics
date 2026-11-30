@@ -20,6 +20,9 @@ export const MPF_SOURCE = 'Mass Production Factory'
 /** Pinned site capability: ships load and unload here, so it is a port. */
 export const DOCK_CAPABILITY = 'Dock'
 
+/** Pinned site capability: trains load and unload here (a crane is assumed). */
+export const RAIL_STATION_CAPABILITY = 'Rail station'
+
 export function isWorldSource(source: string): boolean {
   return source in WORLD_SOURCES
 }

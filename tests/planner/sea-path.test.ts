@@ -103,7 +103,7 @@ describe('sea path straightening', () => {
     const crawl = { road: 0.01, offRoad: 0.01 }
     const path = router.journeyPath('west', 'east', crawl, { speed: 1 })
     const j = router.journey('west', 'east', crawl, { speed: 1 })
-    expect(path.via).toEqual({ from: 'west', to: 'east' })
+    expect(path.via).toEqual({ from: 'west', to: 'east', mode: 'sea' })
     const sailed = path.segments.find((s) => s.mode === 'sea')!
     expect(j.seaSec).toBeCloseTo(sailed.metres, 6)
     expect(sailed.metres).toBeCloseTo(
