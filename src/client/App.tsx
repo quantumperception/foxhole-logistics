@@ -56,7 +56,7 @@ import {
 import type { RailDraft } from './map/map-rail'
 import { overlays, underlays } from './map/overlays'
 import WorldMap, { INITIAL_VIEW } from './map/WorldMap'
-import { FeedbackDialog } from './onboarding/FeedbackDialog'
+import { FeedbackDialog, ISSUES_URL } from './onboarding/FeedbackDialog'
 import {
   TOUR_VERSION,
   onboardingStore,
@@ -69,7 +69,7 @@ import { PlannerPanel } from './planner/PlannerPanel'
 import { requestPlan } from './planner/planner-client'
 import { factionFor, settingsStore, useSettings } from './settings'
 import { ImportDialog } from './stockpile/ImportDialog'
-import { Button, Notice, SectionTitle, inputClass } from './ui'
+import { Button, GithubIcon, Notice, SectionTitle, inputClass } from './ui'
 import { WarStatus } from './WarStatus'
 import type { SavedRun } from './data/user-data'
 import type { FilterState } from './filters/FilterPanel'
@@ -1229,6 +1229,16 @@ export default function App() {
               >
                 <MessageSquare className="size-4" />
               </button>
+              <a
+                href={ISSUES_URL}
+                target="_blank"
+                rel="noreferrer"
+                title="Open an issue on GitHub"
+                aria-label="Open an issue on GitHub"
+                className="rounded-sm p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+              >
+                <GithubIcon className="size-4" />
+              </a>
             </span>
           </div>
           <ShardPicker shard={settings.shard} onChange={changeShard} />

@@ -11,6 +11,7 @@ with or endorsed by Siege Camp.
 | `src/shared/data/recipes.json`                                                      | [Foxhole Wiki](https://foxhole.wiki.gg) contributors                             | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), derived |
 | `src/shared/data/item-names.json`, `src/shared/data/item-icon-atlas.json` (indices) | [xurxogr/foxhole-stockpiles](https://github.com/xurxogr/foxhole-stockpiles)      | MIT                                                                            |
 | Hex layout table in `src/shared/regions.ts`                                         | [notbadjon/foxhole-hexes](https://github.com/notbadjon/foxhole-hexes)            | MIT                                                                            |
+| GitHub mark in `src/client/ui.tsx`                                                  | [primer/octicons](https://github.com/primer/octicons)                            | MIT                                                                            |
 | `public/items/atlas.webp`                                                           | Siege Camp game art, as processed by [FIR](https://github.com/GICodeWarrior/fir) | None: used as fair use                                                         |
 
 Modifications: region images were converted to WebP and masked to their hex; map icons
