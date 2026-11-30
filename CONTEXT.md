@@ -11,6 +11,10 @@ code, tests and UI. Decisions live in `docs/adr/`.
 - **War**: one conquest, identified by `warId` / `warNumber`. User data is scoped to a war.
 - **Region**: one hexagonal map area (53 on Able), identified by its War API name
   (e.g. `DeadLandsHex`). Has a display name (e.g. "Deadlands").
+- **War report**: a region's running totals for the war from the War API: enlistments and
+  each side's casualties. Summed over the regions for the war-wide totals.
+- **Victory target**: the victory towns a side needs to win outright: the War API's
+  configured number less one per scorched victory town.
 - **Structure**: a world building reported by the War API (town base, refinery, depot, ...).
   Identified by a **structure key** derived from region, family and position.
 - **Family**: structures that are the same thing at different tiers (town base T1-T3).

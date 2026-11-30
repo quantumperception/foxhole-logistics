@@ -34,7 +34,20 @@ export interface WarApiMapData {
   regionId: number
   scorchedVictoryTowns: number
   mapItems: Array<WarApiMapItem>
+  /** Undocumented per-side lists; always empty on the public endpoints. */
+  mapItemsC?: Array<WarApiMapItem>
+  mapItemsW?: Array<WarApiMapItem>
   mapTextItems: Array<WarApiTextItem>
   lastUpdated: number
   version: number
+}
+
+/** `/worldconquest/warReport/:mapName`. */
+export interface WarApiWarReport {
+  totalEnlistments: number
+  colonialCasualties: number
+  wardenCasualties: number
+  dayOfWar: number
+  /** Undocumented; present on live responses. */
+  version?: number
 }

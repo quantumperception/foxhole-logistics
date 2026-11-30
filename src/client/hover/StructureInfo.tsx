@@ -71,7 +71,9 @@ export function TeamDots(props: { counts: Record<TeamId, number> }) {
           title={TEAM_LABELS[t]}
         >
           <span className={`size-2 rounded-full ${TEAM_BG[t]}`} />
-          <span className="tabular-nums text-ink-200">{props.counts[t]}</span>
+          <span className="tabular-nums text-ink-200">
+            {props.counts[t].toLocaleString('en-US')}
+          </span>
         </span>
       ))}
     </span>
@@ -183,6 +185,26 @@ export function StructureInfo(props: {
                 {status.scorchedVictoryTowns}
               </span>
             </div>
+          )}
+          {status.report && (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span>Casualties this war</span>
+                <TeamDots
+                  counts={{
+                    WARDENS: status.report.wardenCasualties,
+                    COLONIALS: status.report.colonialCasualties,
+                    NONE: 0,
+                  }}
+                />
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>Enlistments</span>
+                <span className="tabular-nums text-ink-200">
+                  {status.report.totalEnlistments.toLocaleString('en-US')}
+                </span>
+              </div>
+            </>
           )}
           <div className={status.stale ? 'text-orange-300' : 'text-ink-500'}>
             {status.stale

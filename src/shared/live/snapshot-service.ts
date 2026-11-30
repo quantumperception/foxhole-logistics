@@ -2,12 +2,18 @@
 // - a fresh snapshot is returned as is (no upstream traffic);
 // - otherwise one single-flight refresh runs and the caller waits for it;
 // - on upstream failure each region keeps its last good body and is marked stale;
-// - when most regions fail, refreshes back off exponentially.
+// - when most regions fail, refreshes back off exponentially;
+// - war reports ride along on their own, slower clock and never fail a refresh.
 
-import { buildSnapshot, buildStaticData, toLabels } from '../build-snapshot'
+import {
+  buildSnapshot,
+  buildStaticData,
+  toLabels,
+  toRegionReport,
+} from '../build-snapshot'
 import type { RegionInput } from '../build-snapshot'
 import type { RegionLabel, Snapshot, StaticData } from '../snapshot-types'
-import type { WarApiMapData, WarApiWar } from '../warapi-types'
+import type { WarApiMapData, WarApiWar, WarApiWarReport } from '../warapi-types'
 import type { LiveConfig } from './config'
 import type { WarApiClient } from './warapi-client'
 
@@ -55,6 +61,8 @@ export function createSnapshotService(deps: {
   const dynamic = new Map<string, CachedBody<WarApiMapData>>()
   const statics = new Map<string, CachedBody<WarApiMapData>>()
   let staticsWarId: string | null = null
+  const reports = new Map<string, CachedBody<WarApiWarReport>>()
+  let reportsWarId: string | null = null
 
   let snapshot: Snapshot | null = null
   let staticData: StaticData | null = null
@@ -114,18 +122,40 @@ export function createSnapshotService(deps: {
     staticData = null
   }
 
+  async function refreshReports(names: ReadonlyArray<string>): Promise<void> {
+    const warId = war?.body.warId ?? null
+    // Casualties belong to one war: never carry the previous war's numbers over.
+    if (warId !== reportsWarId) reports.clear()
+    reportsWarId = warId
+    const due = names.filter((name) => {
+      const prev = reports.get(name)
+      return !prev || now() - prev.fetchedAt >= config.reportTtlMs
+    })
+    await mapLimit(due, config.concurrency, async (name) => {
+      const res = await client.get<WarApiWarReport>(
+        `/worldconquest/warReport/${name}`,
+      )
+      // A failed report keeps the last good one and is retried on the next refresh.
+      if (res.status === 'ok') {
+        reports.set(name, { body: res.body, fetchedAt: now(), stale: false })
+      }
+    })
+  }
+
   function rebuild(names: ReadonlyArray<string>): void {
     const regions: Array<RegionInput> = []
     for (const name of names) {
       const d = dynamic.get(name)
       // A region that has never loaded is omitted; one that loaded once is never dropped.
       if (!d) continue
+      const report = reports.get(name)
       regions.push({
         name,
         dynamic: d.body,
         labels: labelsFor(name),
         fetchedAt: d.fetchedAt,
         stale: d.stale,
+        report: report ? toRegionReport(report.body, report.fetchedAt) : null,
       })
     }
     if (regions.length === 0) return
@@ -153,7 +183,10 @@ export function createSnapshotService(deps: {
         `/worldconquest/maps/${name}/dynamic/public`,
       ),
     )
-    registerOutcome(results.filter(Boolean).length, names.length)
+    const ok = results.filter(Boolean).length
+    registerOutcome(ok, names.length)
+    // Reports are extra: skip them while the shard is failing instead of adding load.
+    if (ok * 2 >= names.length) await refreshReports(names)
     rebuild(names)
     lastRefreshAt = now()
   }

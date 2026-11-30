@@ -8,6 +8,8 @@ export const config = {
   /** How long a snapshot is used without contacting the War API again. */
   snapshotTtlMs: 60_000,
   warTtlMs: 60_000,
+  /** War reports change slowly and cost one request per region, so they refresh less often. */
+  reportTtlMs: 5 * 60_000,
   staticTtlMs: 24 * 60 * 60 * 1000,
   requestTimeoutMs: 5_000,
   concurrency: 6,

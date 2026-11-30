@@ -3,9 +3,23 @@ import { config as baseConfig } from '#/shared/live/config'
 import { createSnapshotService } from '#/shared/live/snapshot-service'
 import { createWarApiClient } from '#/shared/live/warapi-client'
 import type { FetchResult, WarApiClient } from '#/shared/live/warapi-client'
-import type { WarApiMapData, WarApiWar } from '#/shared/warapi-types'
+import type {
+  WarApiMapData,
+  WarApiWar,
+  WarApiWarReport,
+} from '#/shared/warapi-types'
 
 const MAPS = ['DeadLandsHex', 'TerminusHex', 'OriginHex']
+
+const REPORT_PREFIX = '/worldconquest/warReport/'
+
+const report = (casualties: number): WarApiWarReport => ({
+  totalEnlistments: 10,
+  colonialCasualties: casualties,
+  wardenCasualties: casualties + 1,
+  dayOfWar: 5,
+  version: 1,
+})
 
 const war: WarApiWar = {
   warId: 'war-1',
@@ -36,6 +50,9 @@ function fakeClient() {
     downRegions: new Set<string>(),
     version: 1,
     delay: null as Promise<void> | null,
+    warId: war.warId,
+    reportsDown: false,
+    casualties: 100,
   }
   const client: WarApiClient = {
     async get<T>(path: string): Promise<FetchResult<T>> {
@@ -46,7 +63,12 @@ function fakeClient() {
         return { status: 'ok', body: MAPS as T }
       }
       if (path === '/worldconquest/war') {
-        return { status: 'ok', body: war as T }
+        return { status: 'ok', body: { ...war, warId: state.warId } as T }
+      }
+      if (path.startsWith(REPORT_PREFIX)) {
+        return state.reportsDown
+          ? { status: 'error', reason: 'HTTP 503' }
+          : { status: 'ok', body: report(state.casualties) as T }
       }
       const region = path.split('/')[3]
       if (state.downRegions.has(region)) {
@@ -68,7 +90,9 @@ function setup() {
   })
   const dynamicCalls = () =>
     fake.calls.filter((path) => path.endsWith('/dynamic/public'))
-  return { ...fake, clock, service, dynamicCalls }
+  const reportCalls = () =>
+    fake.calls.filter((path) => path.startsWith(REPORT_PREFIX))
+  return { ...fake, clock, service, dynamicCalls, reportCalls }
 }
 
 describe('snapshot service', () => {
@@ -152,6 +176,73 @@ describe('snapshot service', () => {
     state.down = true
     expect(await service.getSnapshot()).toBeNull()
     expect(await service.getStatic()).toBeNull()
+  })
+
+  it('attaches each region war report and refreshes it on its own slower clock', async () => {
+    const { service, clock, state, reportCalls } = setup()
+    const first = await service.getSnapshot()
+    expect(first?.regions.map((r) => r.report)).toEqual(
+      MAPS.map(() => ({
+        totalEnlistments: 10,
+        colonialCasualties: 100,
+        wardenCasualties: 101,
+        dayOfWar: 5,
+        fetchedAt: 1_000_000,
+      })),
+    )
+    expect(reportCalls()).toHaveLength(3)
+
+    // The next map refresh leaves the reports alone.
+    state.casualties = 200
+    clock.t += 61_000
+    const second = await service.getSnapshot()
+    expect(second?.regions[0].report?.colonialCasualties).toBe(100)
+    expect(reportCalls()).toHaveLength(3)
+
+    clock.t += baseConfig.reportTtlMs
+    const third = await service.getSnapshot()
+    expect(third?.regions[0].report?.colonialCasualties).toBe(200)
+    expect(reportCalls()).toHaveLength(6)
+  })
+
+  it('keeps the last good report when the report endpoint fails, without degrading the map', async () => {
+    const { service, clock, state } = setup()
+    await service.getSnapshot()
+    state.reportsDown = true
+    clock.t += baseConfig.reportTtlMs + 1
+    const after = await service.getSnapshot()
+    expect(after?.status).toBe('ok')
+    expect(after?.regions[0].stale).toBe(false)
+    expect(after?.regions[0].report?.colonialCasualties).toBe(100)
+  })
+
+  it('serves the map without reports when they have never loaded', async () => {
+    const { service, state } = setup()
+    state.reportsDown = true
+    const snapshot = await service.getSnapshot()
+    expect(snapshot?.status).toBe('ok')
+    expect(snapshot?.regions.map((r) => r.report)).toEqual([null, null, null])
+  })
+
+  it('drops the previous war reports when the war changes', async () => {
+    const { service, clock, state, reportCalls } = setup()
+    await service.getSnapshot()
+    state.warId = 'war-2'
+    state.reportsDown = true
+    clock.t += 61_000
+    const after = await service.getSnapshot()
+    expect(after?.war?.warId).toBe('war-2')
+    expect(after?.regions.map((r) => r.report)).toEqual([null, null, null])
+    expect(reportCalls()).toHaveLength(6)
+  })
+
+  it('does not ask for reports while the shard is failing', async () => {
+    const { service, clock, state, reportCalls } = setup()
+    await service.getSnapshot()
+    state.downRegions = new Set(MAPS)
+    clock.t += baseConfig.reportTtlMs + 1
+    await service.getSnapshot()
+    expect(reportCalls()).toHaveLength(3)
   })
 
   it('serves static data with labels and layout', async () => {

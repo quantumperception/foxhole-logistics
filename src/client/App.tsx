@@ -1169,6 +1169,7 @@ export default function App() {
           {war && snapshot.data ? (
             <WarStatus
               war={war}
+              regions={snapshot.data.regions}
               victoryTowns={warVictoryTowns}
               generatedAt={snapshot.data.generatedAt}
               now={now}

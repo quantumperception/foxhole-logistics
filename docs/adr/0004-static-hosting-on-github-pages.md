@@ -31,3 +31,13 @@ serves static files only, so the Node server that proxied the War API cannot run
   requests per tab per minute). Acceptable for one regiment; revisit if the audience grows.
 - The proxy, its ETag handling and `/api/health` are gone; git history and ADR 0002 keep
   them if a server is ever needed again.
+
+## Amendment (2026-11-30): war reports
+
+- Each tab also reads every region's war report (`/worldconquest/warReport/:mapName`:
+  enlistments, casualties per side, day of war), for the casualty totals in the war
+  status and the region lines in the hover card.
+- Reports refresh every 5 minutes, not every poll, so they add about 11 requests per tab
+  per minute on average (about 66 in all). They are skipped while most regions fail, a
+  failed report keeps the last good one without marking the region stale, and they are
+  dropped when the war changes.

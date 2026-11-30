@@ -5,6 +5,7 @@ import { structureKey } from './structure-key'
 import { assignNames } from './town-assignment'
 import type {
   RegionLabel,
+  RegionReport,
   RegionSnapshot,
   Snapshot,
   StaticData,
@@ -12,7 +13,7 @@ import type {
   Structure,
   WarSummary,
 } from './snapshot-types'
-import type { WarApiMapData, WarApiWar } from './warapi-types'
+import type { WarApiMapData, WarApiWar, WarApiWarReport } from './warapi-types'
 
 export function toLabels(staticData: WarApiMapData | null): Array<RegionLabel> {
   if (!staticData) return []
@@ -24,12 +25,26 @@ export function toLabels(staticData: WarApiMapData | null): Array<RegionLabel> {
   }))
 }
 
+export function toRegionReport(
+  report: WarApiWarReport,
+  fetchedAt: number,
+): RegionReport {
+  return {
+    totalEnlistments: report.totalEnlistments,
+    colonialCasualties: report.colonialCasualties,
+    wardenCasualties: report.wardenCasualties,
+    dayOfWar: report.dayOfWar,
+    fetchedAt,
+  }
+}
+
 export interface RegionInput {
   name: string
   dynamic: WarApiMapData
   labels: ReadonlyArray<RegionLabel>
   fetchedAt: number
   stale: boolean
+  report?: RegionReport | null
 }
 
 export function buildRegionSnapshot(input: RegionInput): RegionSnapshot {
@@ -52,11 +67,13 @@ export function buildRegionSnapshot(input: RegionInput): RegionSnapshot {
   }
   return {
     name: input.name,
+    regionId: input.dynamic.regionId,
     version: input.dynamic.version,
     lastUpdated: input.dynamic.lastUpdated,
     fetchedAt: input.fetchedAt,
     stale: input.stale,
     scorchedVictoryTowns: input.dynamic.scorchedVictoryTowns,
+    report: input.report ?? null,
     structures,
   }
 }
@@ -69,7 +86,10 @@ export function toWarSummary(war: WarApiWar | null): WarSummary | null {
     winner: war.winner,
     conquestStartTime: war.conquestStartTime,
     conquestEndTime: war.conquestEndTime,
+    resistanceStartTime: war.resistanceStartTime,
+    scheduledConquestEndTime: war.scheduledConquestEndTime,
     requiredVictoryTowns: war.requiredVictoryTowns,
+    shortRequiredVictoryTowns: war.shortRequiredVictoryTowns,
   }
 }
 
