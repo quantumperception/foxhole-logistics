@@ -63,6 +63,10 @@ export interface SavedRun {
   destinationLabel: string
   start: { wx: number; wy: number } | null
   transportName: string
+  /** Absent on runs saved before ships could be turned off: they sailed. */
+  useSea?: boolean
+  /** Absent on runs saved before ship choice: the default ship. */
+  shipName?: string
   options: PlanOptions
   plan: PlanResponse
   /** Task ids of steps ticked off. */

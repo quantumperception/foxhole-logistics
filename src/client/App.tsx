@@ -498,6 +498,9 @@ export default function App() {
         gatherMethod: settings.gatherMethod,
         allowMines: settings.allowMines,
         allowMpf: settings.allowMpf,
+        allowSea: core.useSea,
+        shipName: core.shipName,
+        compare: core.compare ?? 'auto',
         safeRoutesOnly: settings.safeRoutesOnly,
         craftFromScratch: core.craftFromScratch,
         stockOnly: core.stockOnly,
@@ -543,6 +546,8 @@ export default function App() {
         destinationLabel: selectedLabel,
         start,
         transportName: core.transportName,
+        useSea: core.useSea,
+        shipName: core.shipName,
         options: request.options,
         plan,
         done: [],
@@ -554,7 +559,15 @@ export default function App() {
     }
   }
 
-  const replan = async () => {
+  /**
+   * Plans the steps not ticked off again, from where the last ticked one ended. `change`
+   * switches the route option (truck, ship, ships on or off) or forces a comparison.
+   */
+  const replan = async (
+    change: Partial<
+      Pick<RunCore, 'transportName' | 'useSea' | 'shipName' | 'compare'>
+    > = {},
+  ) => {
     if (!run) return
     const done = new Set(run.done)
     const steps = run.plan.steps
@@ -587,7 +600,10 @@ export default function App() {
     const request = buildRequest(
       {
         goal: run.goal,
-        transportName: run.transportName,
+        transportName: change.transportName ?? run.transportName,
+        useSea: change.useSea ?? run.useSea ?? true,
+        shipName: change.shipName ?? run.shipName ?? '',
+        compare: change.compare,
         craftFromScratch: run.options.craftFromScratch,
         stockOnly: run.options.stockOnly ?? false,
         // Runs saved before deadlines existed have none.
@@ -606,6 +622,10 @@ export default function App() {
       const plan = await requestPlan(request)
       const next: SavedRun = {
         ...run,
+        transportName: request.transportName,
+        useSea: request.options.allowSea,
+        shipName: request.options.shipName,
+        options: request.options,
         plan,
         start: startAt,
         // What was on hand shows up as already-done pick-ups in the new plan.
@@ -906,7 +926,7 @@ export default function App() {
                 runSaved={runSaved}
                 onToggleStep={toggleStep}
                 onSaveRun={() => run && void runRepo.upsert(run)}
-                onReplan={() => void replan()}
+                onReplan={(change) => void replan(change)}
                 onCloseRun={() => {
                   setRun(null)
                   setPlanError(null)

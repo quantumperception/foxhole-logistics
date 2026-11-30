@@ -82,3 +82,12 @@ a {
   scrollbar-width: thin;
   scrollbar-color: var(--color-ink-700) transparent;
 }
+
+/* Port loading on the route timeline: teal hatching, so it reads as part of a sea leg. */
+.timeline-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(45 212 191 / 0.85) 0 2px,
+    transparent 2px 5px
+  );
+}

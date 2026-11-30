@@ -3,22 +3,52 @@
 // Pure given its inputs; the client runs it in a Web Worker.
 
 import { isControlPoint } from '../icon-catalog'
-import { blockedMask, nearestControlPoints } from './control'
-import { planRun, SEAPORT_ICON } from './plan-run'
+import {
+  blockedMask,
+  blockedPointMask,
+  nearestControlPoints,
+  seaDangerMask,
+} from './control'
+import { planRun, portKind } from './plan-run'
 import { expandRequirements } from './requirements'
+import {
+  collapseUnusedShips,
+  rankOptions,
+  recommend,
+  routeChoices,
+  toRouteOption,
+} from './route-options'
+import { Router } from './router'
+import { SEA_CELL } from './sea-grid'
+import { pickShip, shipOptions } from './vessels'
 import type { BlockedPoint, ControlPoint } from './control'
-import type { LogiPlan, PlanSite, SeaTransport, Transport } from './plan-run'
+import type { LogiPlan, PlanSite, Transport } from './plan-run'
 import type { RecipeData } from './recipe-types'
 import type { Faction, PickupSource, RunGoal } from './requirements'
 import type { RoadGraph } from './road-graph'
+import type {
+  Recommendation,
+  RouteChoice,
+  RouteOption,
+  UnsafeInfo,
+} from './route-options'
+import type { SeaNetwork } from './router'
 import type { GatherMethod } from './timing'
+import type { Vessel } from './vessels'
 
 export interface PlanOptions {
   gatherMethod: GatherMethod
   allowMines: boolean
   allowMpf: boolean
-  /** Sail between friendly seaports when that is quicker or the only way. Default on. */
+  /** Sail between ports when that is quicker or the only way. Default on. */
   allowSea?: boolean
+  /** The ship to sail; the default ship when absent or unknown. */
+  shipName?: string
+  /**
+   * Route options: 'auto' compares them unless the run is large, 'force' always does,
+   * 'off' never does. Default 'auto'.
+   */
+  compare?: 'auto' | 'force' | 'off'
   safeRoutesOnly: boolean
   craftFromScratch: boolean
   /**
@@ -63,11 +93,27 @@ export interface PlanRequest {
 export interface PlanResponse extends LogiPlan {
   usedStockpiles: boolean
   transport: Transport
+  /** The ship legs may sail on; null when ships are off or unavailable. */
+  ship?: Vessel | null
   /** True when the plan was routed on real roads rather than straight lines. */
   hasRoads: boolean
   /** Null when no deadline was requested. Absent on runs saved before deadlines existed. */
   deadline?: PlanDeadline | null
+  /**
+   * 'done': `options` holds every route option, the current one included. 'deferred':
+   * the run is large, so options are compared only on request. 'off': not asked for.
+   * Absent on runs saved before route options.
+   */
+  comparison?: 'done' | 'deferred' | 'off'
+  options?: Array<RouteOption>
+  recommendation?: Recommendation | null
+  /** Safe mode left no complete plan: what allowing enemy ground would give. */
+  unsafeInfo?: UnsafeInfo | null
 }
+
+/** Route options are compared automatically only for runs smaller than this. */
+const COMPARE_MAX_STEPS = 12
+const COMPARE_MAX_MS = 1500
 
 const PRODUCTION_ACTIONS: ReadonlyArray<string> = [
   'gather',
@@ -110,30 +156,6 @@ export function transportOptions(
   return out.sort((a, b) => a.slots - b.slots || a.name.localeCompare(b.name))
 }
 
-/** ESTIMATE: the wiki gives no ship speeds; a freighter is slow, about 8 m/s. */
-export const FREIGHTER_SPEED = 8
-/** ESTIMATE: one shipping container of crates per freighter trip, like a flatbed. */
-const FREIGHTER_SLOTS = 60
-/** ESTIMATE: seconds to load or unload crates at a seaport. */
-export const SEAPORT_TRANSFER_SEC = 180
-
-/** The ship the planner sails between seaports, or null without a freighter in the data. */
-export function seaTransportFor(
-  data: RecipeData,
-  graph: RoadGraph | null,
-): SeaTransport | null {
-  if (!graph) return null
-  const freighter = data.vehicles.find((v) => v.type === 'Freighter')
-  if (!freighter) return null
-  return {
-    name: freighter.name,
-    graph,
-    speed: FREIGHTER_SPEED,
-    slots: FREIGHTER_SLOTS,
-    transferSec: SEAPORT_TRANSFER_SEC,
-  }
-}
-
 /** Fallback when the vehicle data has no usable truck. */
 const DEFAULT_TRANSPORT: Transport = {
   name: 'Truck',
@@ -145,16 +167,28 @@ export interface PlannerCache {
   graph: RoadGraph | null
   /** Navigable water for ships; null disables sea legs. */
   seaGraph: RoadGraph | null
-  /** Nearest control point per vertex, valid for `controlKey`. */
+  /** Nearest control point per road vertex, valid for `controlKey`. */
   nearest: Int32Array | null
+  /** Nearest control point per sea vertex, valid for `controlKey`. */
+  seaNearest: Int32Array | null
   controlKey: string
+  /** Grid cell of the sea graph, for straightening sea paths; null leaves them as found. */
+  seaCell: number | null
 }
 
 export function createPlannerCache(
   graph: RoadGraph | null,
   seaGraph: RoadGraph | null = null,
+  seaCell: number | null = SEA_CELL,
 ): PlannerCache {
-  return { graph, seaGraph, nearest: null, controlKey: '' }
+  return {
+    graph,
+    seaGraph,
+    nearest: null,
+    seaNearest: null,
+    controlKey: '',
+    seaCell,
+  }
 }
 
 export function planRequest(
@@ -170,29 +204,50 @@ export function planRequest(
     transportOptions(data, req.faction).at(0) ??
     DEFAULT_TRANSPORT
 
-  let blocked: ((v: number) => boolean) | undefined
-  if (graph) {
-    const control: Array<ControlPoint> = req.sites
-      .filter((s) => s.iconType !== null && isControlPoint(s.iconType))
-      .map((s) => ({ x: s.wx, y: s.wy, team: s.team }))
-    // Control points never move within a war, so the expensive part is reused.
-    const key = control
-      .map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`)
-      .join(';')
-    if (!cache.nearest || cache.controlKey !== key) {
-      cache.nearest = nearestControlPoints(graph, control)
-      cache.controlKey = key
-    }
+  const control: Array<ControlPoint> = req.sites
+    .filter((s) => s.iconType !== null && isControlPoint(s.iconType))
+    .map((s) => ({ x: s.wx, y: s.wy, team: s.team }))
+  // Control points never move within a war, so the expensive part is reused.
+  const key = control
+    .map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`)
+    .join(';')
+  if (cache.controlKey !== key) {
+    cache.nearest = null
+    cache.seaNearest = null
+    cache.controlKey = key
+  }
+  const roadsBlocked = (safe: boolean) => {
+    if (!graph) return undefined
+    cache.nearest ??= nearestControlPoints(graph, control)
     const mask = blockedMask(
       graph,
       cache.nearest,
       control,
       req.faction,
-      req.options.safeRoutesOnly,
+      safe,
       req.blockedPoints,
     )
-    blocked = (v) => mask[v] === 1
+    return (v: number) => mask[v] === 1
   }
+  const seaNetwork = (safe: boolean): SeaNetwork | null => {
+    const g = cache.seaGraph
+    if (!g || !graph) return null
+    cache.seaNearest ??= nearestControlPoints(g, control)
+    const danger = seaDangerMask(g, cache.seaNearest, control, req.faction)
+    const closed = blockedPointMask(g, req.blockedPoints)
+    if (safe) for (let v = 0; v < g.vertexCount; v++) closed[v] |= danger[v]
+    return {
+      graph: g,
+      cell: cache.seaCell ?? undefined,
+      blocked: (v) => closed[v] === 1,
+      danger: (v) => danger[v] === 1,
+    }
+  }
+  const safe = req.options.safeRoutesOnly
+  const blocked = roadsBlocked(safe)
+  const sea = seaNetwork(safe)
+  // One router for every option: road searches are the expensive part and are shared.
+  const router = new Router(graph, blocked, sea)
 
   const pinnedCapabilities = new Set(
     req.sites.flatMap((s) => (s.iconType === null ? s.capabilities : [])),
@@ -206,21 +261,29 @@ export function planRequest(
       : null
   })()
 
-  const sea =
-    req.options.allowSea === false
-      ? null
-      : seaTransportFor(data, cache.seaGraph)
+  const chosenShip = pickShip(data, req.faction, req.options.shipName)
+  const ship = req.options.allowSea === false || !sea ? null : chosenShip
 
-  const run = (pickups: ReadonlyArray<PickupSource>): LogiPlan =>
+  const started = Date.now()
+  const run = (
+    pickups: ReadonlyArray<PickupSource>,
+    with_: { transport: Transport; ship: Vessel | null; router: Router } = {
+      transport,
+      ship,
+      router,
+    },
+  ): LogiPlan =>
     planRun({
       graph,
       sea,
+      ship: with_.ship,
       blocked,
+      router: with_.router,
       sites: req.sites,
       destinationId: req.destinationId,
       start: req.start,
       faction: req.faction,
-      transport,
+      transport: with_.transport,
       drivenSpeed,
       requirements: expandRequirements(data, req.goal, {
         faction: req.faction,
@@ -258,11 +321,11 @@ export function planRequest(
         }
       : p
   }
-  if ((stockOnly || !req.options.craftFromScratch) && req.pickups.length > 0) {
+  const ordered = (): Array<PickupSource> => {
     const destination = req.sites.find((s) => s.id === req.destinationId)
     const siteById = new Map(req.sites.map((s) => [s.id, s]))
     // Nearest stock to the drop is offered first when several stockpiles hold an item.
-    const ordered = [...req.pickups]
+    return [...req.pickups]
       .filter((p) => siteById.has(p.siteId) && p.siteId !== req.destinationId)
       .sort((a, b) => {
         if (!destination) return 0
@@ -273,7 +336,9 @@ export function planRequest(
           Math.hypot(db.wx - destination.wx, db.wy - destination.wy)
         )
       })
-    stocked = run(ordered)
+  }
+  if ((stockOnly || !req.options.craftFromScratch) && req.pickups.length > 0) {
+    stocked = run(ordered())
     const onHandIds = new Set(req.onHand.map((p) => p.siteId))
     stockedUsed = stocked.steps.some(
       (s) => s.action === 'pickup' && !onHandIds.has(s.siteId ?? ''),
@@ -337,14 +402,12 @@ export function planRequest(
           productionItems: productionItems(plan),
         }
 
-  if (plan.noLandRoute && !sea) {
-    // No land route and no ship routing available: point at the nearest friendly seaport.
+  if (plan.noLandRoute && !ship) {
+    // No land route and no ship routing available: point at the nearest friendly port.
     const destination = req.sites.find((s) => s.id === req.destinationId)
-    const seaports = req.sites.filter(
-      (s) => s.iconType === SEAPORT_ICON && s.team === req.faction,
-    )
-    if (destination && seaports.length > 0) {
-      const nearest = seaports.reduce((a, b) =>
+    const ports = req.sites.filter((s) => portKind(s, req.faction) !== null)
+    if (destination && ports.length > 0) {
+      const nearest = ports.reduce((a, b) =>
         Math.hypot(a.wx - destination.wx, a.wy - destination.wy) <=
         Math.hypot(b.wx - destination.wx, b.wy - destination.wy)
           ? a
@@ -354,8 +417,61 @@ export function planRequest(
         ...plan,
         missing: [
           ...plan.missing,
-          `No land route, and sea routing is off or unavailable. Nearest friendly seaport: ${nearest.label}.`,
+          `No land route, and ships are off or unavailable. Nearest friendly port: ${nearest.label}.`,
         ],
+      }
+    }
+  }
+
+  // --- Route options -------------------------------------------------------
+  // Every option moves the same stock as the chosen plan, so only the route differs.
+  const pickupsUsed = usedStockpiles || (stockOnly && stocked) ? ordered() : []
+  const compare = req.options.compare ?? 'auto'
+  const large =
+    plan.steps.length > COMPARE_MAX_STEPS ||
+    Date.now() - started > COMPARE_MAX_MS
+  let comparison: PlanResponse['comparison'] = 'off'
+  let options: Array<RouteOption> | undefined
+  let recommendation: Recommendation | null = null
+  if (compare === 'force' || (compare === 'auto' && !large)) {
+    comparison = 'done'
+    const current: RouteChoice = {
+      transportName: transport.name,
+      shipName: ship?.name ?? null,
+    }
+    const transports = transportOptions(data, req.faction)
+    const ships = shipOptions(data, req.faction)
+    options = [toRouteOption(current, plan, deadlineSec, true)]
+    for (const choice of routeChoices({
+      current,
+      transports,
+      ships,
+      seaAvailable: sea !== null,
+      shipMatters: plan.legs.some((l) => l.sea) || req.goal.kind === 'vehicle',
+    })) {
+      const t = transports.find((x) => x.name === choice.transportName)
+      if (!t) continue
+      const s = ships.find((x) => x.name === choice.shipName) ?? null
+      const p = run(pickupsUsed, { transport: t, ship: s, router })
+      options.push(toRouteOption(choice, p, deadlineSec, false))
+    }
+    options = collapseUnusedShips(options)
+    options = rankOptions(options).concat(options.filter((o) => !o.ok))
+    recommendation = recommend(options)
+  } else if (compare === 'auto') {
+    comparison = 'deferred'
+  }
+
+  // Safe mode found nothing complete: say what allowing enemy ground would give.
+  let unsafeInfo: UnsafeInfo | null = null
+  if (safe && (!plan.ok || !plan.complete) && plan.noLandRoute) {
+    const open = new Router(graph, roadsBlocked(false), seaNetwork(false))
+    const p = run(pickupsUsed, { transport, ship, router: open })
+    if (p.ok && (p.complete || !plan.ok)) {
+      unsafeInfo = {
+        ok: p.ok,
+        complete: p.complete,
+        activeSec: p.totals.activeSec,
       }
     }
   }
@@ -364,7 +480,12 @@ export function planRequest(
     ...plan,
     usedStockpiles,
     transport,
+    ship,
     hasRoads: graph !== null,
     deadline,
+    comparison,
+    options,
+    recommendation,
+    unsafeInfo,
   }
 }

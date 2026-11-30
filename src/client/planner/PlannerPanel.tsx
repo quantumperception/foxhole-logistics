@@ -1,14 +1,20 @@
 // Run planner: what to deliver, with what, and the resulting step list.
 
+import { Anchor, Ship, Truck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { settingsStore, useSettings } from '../settings'
 import { Button, Notice, SectionTitle, inputClass } from '../ui'
 import { ItemDetails, ItemIcon, ItemPicker } from './ItemPicker'
+import { RecommendationBanner, RouteOptions } from './RouteOptions'
+import { RouteTimeline } from './RouteTimeline'
 import type { SavedRun } from '../data/user-data'
 import { buildItemOptions } from '#/shared/planner/item-options'
 import { transportOptions } from '#/shared/planner/plan-entry'
 import { formatDistance, formatDuration } from '#/shared/planner/timing'
+import { shipOptions } from '#/shared/planner/vessels'
 import type { PlanResponse } from '#/shared/planner/plan-entry'
+import type { PlanLeg } from '#/shared/planner/plan-run'
+import type { RouteChoice } from '#/shared/planner/route-options'
 import type { RecipeData } from '#/shared/planner/recipe-types'
 import type { Faction, RunGoal } from '#/shared/planner/requirements'
 import type { GatherMethod } from '#/shared/planner/timing'
@@ -17,6 +23,12 @@ import type { ItemNameRow } from '#/shared/stockpile/types'
 export interface RunCore {
   goal: RunGoal
   transportName: string
+  /** Sail between ports when that is quicker or the only way. */
+  useSea: boolean
+  /** The ship to sail; empty for the default ship. */
+  shipName: string
+  /** 'force' compares route options even for a large run. */
+  compare?: 'auto' | 'force'
   craftFromScratch: boolean
   /** Only move goods that already exist: no gathering or production. */
   stockOnly: boolean
@@ -39,7 +51,12 @@ interface Props {
   runSaved: boolean
   onToggleStep: (taskId: string) => void
   onSaveRun: () => void
-  onReplan: () => void
+  /** Plan the steps not ticked off again, optionally with another route option. */
+  onReplan: (
+    change?: Partial<
+      Pick<RunCore, 'transportName' | 'useSea' | 'shipName' | 'compare'>
+    >,
+  ) => void
   onCloseRun: () => void
   onHighlight: (stepIndex: number | null) => void
 }
@@ -66,6 +83,8 @@ function Toggle(props: {
 function Totals(props: { plan: PlanResponse }) {
   const t = props.plan.totals
   const saved = props.plan.sequentialActiveSec - t.activeSec
+  const sail = t.sailSec ?? 0
+  const ship = props.plan.ship
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
       <div className="text-ink-400">Active time</div>
@@ -82,8 +101,14 @@ function Totals(props: { plan: PlanResponse }) {
       )}
       <div className="text-ink-400">Driving</div>
       <div className="text-right text-ink-200">
-        {formatDuration(t.travelSec)} · {formatDistance(t.metres)}
+        {formatDuration(t.travelSec - sail)} · {formatDistance(t.metres)}
       </div>
+      {sail > 0 && (
+        <>
+          <div className="text-ink-400">Sailing and port loading</div>
+          <div className="text-right text-teal-200">{formatDuration(sail)}</div>
+        </>
+      )}
       <div className="text-ink-400">Gathering and loading</div>
       <div className="text-right text-ink-200">{formatDuration(t.workSec)}</div>
       <div className="text-ink-400">Waiting on timers</div>
@@ -92,6 +117,14 @@ function Totals(props: { plan: PlanResponse }) {
       <div className="text-right text-ink-200">
         {props.plan.transport.name} ({props.plan.transport.slots} slots)
       </div>
+      {ship && sail > 0 && (
+        <>
+          <div className="text-ink-400">Ship</div>
+          <div className="text-right text-ink-200">
+            {ship.name} ({ship.slots} slots)
+          </div>
+        </>
+      )}
       {saved > 1 && (
         <div className="col-span-2 text-emerald-300">
           Working during timers saves {formatDuration(saved)}.
@@ -128,6 +161,58 @@ function DeadlineNotice(props: { plan: PlanResponse }) {
   )
 }
 
+/** How the route reaches a step: a truck, or truck, ship and truck between two ports. */
+function LegLine(props: { leg: PlanLeg }) {
+  const { leg } = props
+  const sea = leg.sea
+  const sail = leg.sailSec ?? 0
+  const loads = leg.loads > 1 ? ` · ${leg.loads} loads` : ''
+  if (!sea || sail === 0) {
+    return (
+      <div className="flex items-center gap-1 py-0.5 pl-7 text-[11px] text-ink-500">
+        <Truck className="size-3 text-sky-400/80" />
+        {formatDistance(leg.metres)} · {formatDuration(leg.travelSec)}
+        {loads}
+        {leg.approximate ? ' · estimate, no road data' : ''}
+      </div>
+    )
+  }
+  const land = (leg.segments ?? []).filter((s) => s.mode === 'land')
+  const landMetres = land.reduce((m, s) => m + s.metres, 0)
+  const landOnly = sea.landOnlySec
+  const vsRoad =
+    landOnly === undefined
+      ? ''
+      : landOnly === null
+        ? 'only way: no road'
+        : landOnly - leg.travelSec >= 60
+          ? `saves ${formatDuration(landOnly - leg.travelSec)} vs road`
+          : ''
+  return (
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 py-0.5 pl-7 text-[11px] text-ink-500">
+      <Truck className="size-3 text-sky-400/80" />
+      {formatDistance(landMetres)} · {formatDuration(leg.travelSec - sail)}
+      {loads}
+      <span className="text-ink-600">→</span>
+      <Anchor className="size-3 text-teal-300" />
+      <span className="text-teal-200/90">{sea.fromPort}</span>
+      <span className="text-ink-600">→</span>
+      <Ship className="size-3 text-teal-300" />
+      <span className="text-teal-200/90">
+        {sea.ship} · {formatDuration(sail)}
+        {sea.loads > 1 ? ` · ${sea.loads} ship loads` : ''}
+      </span>
+      <span className="text-ink-600">→</span>
+      <Anchor className="size-3 text-teal-300" />
+      <span className="text-teal-200/90">{sea.toPort}</span>
+      {sea.enemyCoast && (
+        <span className="text-amber-300">· passes enemy coast</span>
+      )}
+      {vsRoad && <span className="text-emerald-300/90">· {vsRoad}</span>}
+    </div>
+  )
+}
+
 function StepList(props: {
   run: SavedRun
   onToggle: (taskId: string) => void
@@ -151,18 +236,7 @@ function StepList(props: {
           .join(' · ')
         return (
           <li key={`${step.taskId}-${step.action}`}>
-            {leg && (
-              <div className="py-0.5 pl-7 text-[11px] text-ink-500">
-                ↓ {formatDistance(leg.metres)} · {formatDuration(leg.travelSec)}
-                {leg.loads > 1 ? ` · ${leg.loads} loads` : ''}
-                {leg.approximate ? ' · estimate, no road data' : ''}
-                {leg.sea
-                  ? ` · by sea: ${leg.sea.fromPort} → ${leg.sea.toPort}${
-                      leg.sea.loads > 1 ? `, ${leg.sea.loads} ship loads` : ''
-                    }`
-                  : ''}
-              </div>
-            )}
+            {leg && <LegLine leg={leg} />}
             <label
               onMouseEnter={() => props.onHighlight(i)}
               onMouseLeave={() => props.onHighlight(null)}
@@ -256,6 +330,10 @@ export function PlannerPanel(props: Props) {
   const transport = transports.some((t) => t.name === transportName)
     ? transportName
     : (transports[0]?.name ?? '')
+  const ships = useMemo(() => shipOptions(data, faction), [data, faction])
+  const ship = ships.some((s) => s.name === settings.defaultShipName)
+    ? settings.defaultShipName
+    : (ships[0]?.name ?? '')
 
   const addItem = () => {
     const crates = Math.floor(Number(cratesInput))
@@ -287,6 +365,12 @@ export function PlannerPanel(props: Props) {
   if (props.run) {
     const { run } = props
     const { plan } = run
+    const useChoice = (c: RouteChoice) =>
+      props.onReplan({
+        transportName: c.transportName,
+        useSea: c.shipName !== null,
+        shipName: c.shipName ?? run.shipName ?? '',
+      })
     return (
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
@@ -310,7 +394,9 @@ export function PlannerPanel(props: Props) {
           </Notice>
         )}
         <DeadlineNotice plan={plan} />
+        <RecommendationBanner plan={plan} busy={props.busy} onUse={useChoice} />
         <Totals plan={plan} />
+        <RouteTimeline plan={plan} onHighlight={props.onHighlight} />
         {!plan.hasRoads && (
           <Notice tone="info">
             No road data is installed, so every leg is a straight-line estimate.
@@ -320,6 +406,12 @@ export function PlannerPanel(props: Props) {
           run={run}
           onToggle={props.onToggleStep}
           onHighlight={props.onHighlight}
+        />
+        <RouteOptions
+          plan={plan}
+          busy={props.busy}
+          onUse={useChoice}
+          onCompare={() => props.onReplan({ compare: 'force' })}
         />
         {plan.warnings.length > 0 && (
           <Notice tone="info">
@@ -338,7 +430,7 @@ export function PlannerPanel(props: Props) {
             </Button>
           )}
           <Button
-            onClick={props.onReplan}
+            onClick={() => props.onReplan()}
             disabled={props.busy}
             title="Plan the steps that are not ticked off, from the current map"
           >
@@ -466,6 +558,31 @@ export function PlannerPanel(props: Props) {
             </option>
           ))}
         </select>
+        <Toggle
+          label="Use ships between ports when quicker or the only way"
+          checked={settings.defaultUseSea}
+          onChange={(v) => settingsStore.patch({ defaultUseSea: v })}
+        />
+        {settings.defaultUseSea && ships.length > 0 && (
+          <label className="flex items-center gap-2 text-xs text-ink-300">
+            Shipped with
+            <select
+              className={`${inputClass} !w-auto flex-1`}
+              aria-label="Ship"
+              value={ship}
+              onChange={(e) =>
+                settingsStore.patch({ defaultShipName: e.target.value })
+              }
+            >
+              {ships.map((s) => (
+                <option key={s.name} value={s.name}>
+                  {s.name} ({s.slots} slots
+                  {s.canCarryVehicles ? ', carries a vehicle' : ''})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       <div className="space-y-1">
@@ -487,7 +604,7 @@ export function PlannerPanel(props: Props) {
           </select>
         </label>
         <Toggle
-          label="Avoid enemy-held roads"
+          label="Avoid enemy-held ground and coast"
           checked={settings.safeRoutesOnly}
           onChange={(v) => settingsStore.patch({ safeRoutesOnly: v })}
         />
@@ -553,6 +670,8 @@ export function PlannerPanel(props: Props) {
           props.onPlan({
             goal,
             transportName: transport,
+            useSea: settings.defaultUseSea,
+            shipName: ship,
             craftFromScratch: craftFromScratch && !stockOnly,
             stockOnly,
             deadlineMin,

@@ -4,6 +4,9 @@
 
 import type { RawRoads } from './road-graph'
 
+/** Cell edge of the shipped sea graph in world units (~51 m). */
+export const SEA_CELL = 24
+
 export interface SeaRaster {
   /** Raster size in world units (one pixel = one world unit). */
   width: number

@@ -6,13 +6,15 @@
 // 3. Interleaving: productions become "start" + "collect" visits; a collect is moved
 //    later whenever doing other work during the timer lowers total active time.
 
-import { Router } from './router'
-import { hasCapability } from './site-kinds'
+import { Router, travelSeconds } from './router'
+import { DOCK_CAPABILITY, hasCapability } from './site-kinds'
 import { HANDLING_SEC } from './timing'
+import { DOCK_TRANSFER_SEC, SEAPORT_TRANSFER_SEC } from './vessels'
 import type { TeamId } from '../warapi-types'
 import type { Faction, Requirements, Task } from './requirements'
 import type { RoadGraph, SpeedProfile } from './road-graph'
-import type { JourneySegment } from './router'
+import type { JourneySegment, SeaNetwork } from './router'
+import type { Vessel } from './vessels'
 
 export interface PlanSite {
   id: string
@@ -32,27 +34,33 @@ export interface Transport {
   slots: number
 }
 
-/** Ship used where the planner may sail between friendly seaports. */
-export interface SeaTransport {
-  name: string
-  /** Water graph, same format as the road graph. */
-  graph: RoadGraph
-  /** Speed in m/s. */
-  speed: number
-  slots: number
-  /** Seconds to load or unload at a seaport. */
-  transferSec: number
-}
-
 /** War API iconType of a Seaport. */
 export const SEAPORT_ICON = 52
 
+export type PortKind = 'seaport' | 'dock'
+
+/** A friendly Seaport, or a pinned site marked as a dock; null when not a port. */
+export function portKind(site: PlanSite, faction: Faction): PortKind | null {
+  if (site.iconType === SEAPORT_ICON && site.team === faction) return 'seaport'
+  if (site.iconType === null && site.capabilities.includes(DOCK_CAPABILITY)) {
+    return 'dock'
+  }
+  return null
+}
+
 export interface PlanRunInput {
   graph: RoadGraph | null
-  /** When set, legs may go by ship between friendly seaports. */
-  sea?: SeaTransport | null
+  /** The water ships may sail. Legs only go by ship when this and `ship` are both set. */
+  sea?: SeaNetwork | null
+  /** The ship this run sails between ports. */
+  ship?: Vessel | null
   /** Vertices the run may not enter (enemy ground, blocked points). */
   blocked?: (v: number) => boolean
+  /**
+   * A router built from the same graph, blocked mask and sea, shared by several plans so
+   * their road searches are only done once. Built from the fields above when absent.
+   */
+  router?: Router
   sites: ReadonlyArray<PlanSite>
   destinationId: string
   start: { wx: number; wy: number } | null
@@ -100,16 +108,36 @@ export interface PlanLeg {
   approximate: boolean
   /** Trips needed to move the cargo carried on this leg (by truck). */
   loads: number
+  /** Ship seconds of travelSec, all ship trips and port handling included; 0 on land. */
+  sailSec?: number
   /** Land and sea parts, present only when part of the leg goes by ship. */
   segments?: Array<JourneySegment>
   /** Present only when part of the leg goes by ship. */
-  sea?: { fromPort: string; toPort: string; ship: string; loads: number }
+  sea?: LegSea
+}
+
+export interface LegSea {
+  fromPort: string
+  toPort: string
+  /** Absent on runs saved before docks. */
+  fromKind?: PortKind
+  toKind?: PortKind
+  ship: string
+  loads: number
+  /** Loading and unloading seconds within sailSec. */
+  portSec?: number
+  /** Seconds the same leg would take by road alone; null when no road joins them. */
+  landOnlySec?: number | null
+  /** The sailed stretch passes enemy-held coast. */
+  enemyCoast?: boolean
 }
 
 export interface PlanTotals {
   activeSec: number
   elapsedSec: number
   travelSec: number
+  /** Part of travelSec spent on ships and at ports. Absent on runs saved before ships. */
+  sailSec?: number
   workSec: number
   waitSec: number
   metres: number
@@ -242,19 +270,26 @@ export function planRun(input: PlanRunInput): LogiPlan {
     return empty
   }
 
-  const sea = input.sea ?? null
-  const router = new Router(
-    input.graph,
-    input.blocked,
-    sea && { graph: sea.graph, speed: sea.speed, transferSec: sea.transferSec },
-  )
+  const router =
+    input.router ?? new Router(input.graph, input.blocked, input.sea ?? null)
+  const sea = router.hasSea && input.ship ? input.ship : null
   router.add(destination.id, destination.wx, destination.wy)
-  if (input.start) router.add(START_ID, input.start.wx, input.start.wy, true)
-  if (sea && input.graph) {
+  // A shared router keeps points by id, and a re-plan moves the start: key it by place.
+  const startId = input.start
+    ? `${START_ID}@${input.start.wx.toFixed(1)},${input.start.wy.toFixed(1)}`
+    : START_ID
+  if (input.start) router.add(startId, input.start.wx, input.start.wy, true)
+  const kinds = new Map<string, PortKind>()
+  if (router.hasSea && input.graph) {
     for (const s of input.sites) {
-      if (s.iconType !== SEAPORT_ICON || s.team !== input.faction) continue
+      const kind = portKind(s, input.faction)
+      if (!kind) continue
+      kinds.set(s.id, kind)
       router.add(s.id, s.wx, s.wy)
-      router.addPort(s.id)
+      router.addPort(
+        s.id,
+        kind === 'dock' ? DOCK_TRANSFER_SEC : SEAPORT_TRANSFER_SEC,
+      )
     }
   }
 
@@ -291,7 +326,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
     for (const s of list) router.add(s.id, s.wx, s.wy)
     // Drop sites with no route to the destination, by road or by ship.
     list = list.filter((s) => {
-      const j = router.journey(s.id, destination.id, transport.speed)
+      const j = router.journey(s.id, destination.id, transport.speed, sea)
       return Number.isFinite(j.landSec + j.seaSec)
     })
     list = nearestOf(list, destination, Math.max(K, 8))
@@ -318,6 +353,13 @@ export function planRun(input: PlanRunInput): LogiPlan {
     placed.push(task)
     candidates.push(list)
     candidateById.set(task.id, list)
+  }
+  if (noLandRoute && sea && !router.reachesPort(destination.id)) {
+    // Ships cannot help: nothing joins the destination to a port. Islets without a
+    // Seaport are reached by landing on a beach, which is what a dock pin is for.
+    missing.push(
+      `No friendly port can be reached from ${destination.label} by land. If ships can land on its shore, pin a dock there.`,
+    )
   }
 
   const n = placed.length
@@ -375,10 +417,13 @@ export function planRun(input: PlanRunInput): LogiPlan {
     input.drivenSpeed !== null && input.drivenSpeed.road < transport.speed.road
   const speedFor = (mask: number): SpeedProfile =>
     drivenIsSlower && mask & vehicleMask ? input.drivenSpeed! : transport.speed
+  /** Once the delivered vehicle exists, only a ship that can carry it may sail. */
+  const shipFor = (mask: number): Vessel | null =>
+    sea && (!(mask & vehicleMask) || sea.canCarryVehicles) ? sea : null
   /** Travel seconds between two points given what has been done so far. */
   const legSeconds = (from: string, to: string, mask: number): number => {
     if (from === to) return 0
-    const j = router.journey(from, to, speedFor(mask))
+    const j = router.journey(from, to, speedFor(mask), shipFor(mask))
     if (!Number.isFinite(j.landSec)) return Infinity
     // Trucks and ships each shuttle for their own number of loads.
     return (
@@ -402,7 +447,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       if (depMask[i] !== 0) continue
       candidates[i].forEach((site, c) => {
         best[idx(1 << i, i, c)] = input.start
-          ? legSeconds(START_ID, site.id, 0)
+          ? legSeconds(startId, site.id, 0)
           : 0
       })
     }
@@ -464,7 +509,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       'This run has many steps, so the route is a good one rather than the best possible.',
     )
     let mask = 0
-    let at: string | null = input.start ? START_ID : null
+    let at: string | null = input.start ? startId : null
     while (order.length < n) {
       let pick = -1
       let pickC = 0
@@ -517,6 +562,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       loads: number
       shipLoads: number
       speed: SpeedProfile
+      ship: Vessel | null
       phase: number
       phaseBreak: boolean
       from: string | null
@@ -526,6 +572,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       loads: number
       shipLoads: number
       speed: SpeedProfile
+      ship: Vessel | null
       from: string | null
       phase: number
     }
@@ -539,7 +586,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
     let waitTotal = 0
     let mask = 0
     let phase = 1
-    let at: string | null = input.start ? START_ID : null
+    let at: string | null = input.start ? startId : null
     const ready = new Map<number, number>()
     const rows: Sim['rows'] = []
     for (const event of events) {
@@ -589,6 +636,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
         loads,
         shipLoads: shipLoadsFor(mask),
         speed: speedFor(mask),
+        ship: shipFor(mask),
         phase: phaseBreak ? phase - 1 : phase,
         phaseBreak,
         from: at,
@@ -611,6 +659,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
         loads: at && at !== destination.id ? loadsFor(mask) : 1,
         shipLoads: shipLoadsFor(mask),
         speed: speedFor(mask),
+        ship: shipFor(mask),
         from: at,
         phase,
       },
@@ -654,6 +703,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
   const steps: Array<PlanStep> = []
   const legs: Array<PlanLeg> = []
   let metres = 0
+  let sailTotal = 0
   const labelOf = (id: string) =>
     input.sites.find((s) => s.id === id)?.label ?? id
   const addLeg = (
@@ -663,27 +713,41 @@ export function planRun(input: PlanRunInput): LogiPlan {
     loads: number,
     shipLoads: number,
     speed: SpeedProfile,
+    ship: Vessel | null,
   ) => {
     if (!from || from === to) return
-    const path = router.journeyPath(from, to, speed)
+    const path = router.journeyPath(from, to, speed, ship)
+    const j = router.journey(from, to, speed, ship)
     for (const seg of path.segments) {
       metres += seg.metres * (2 * (seg.mode === 'sea' ? shipLoads : loads) - 1)
     }
+    const shipTrips = 2 * shipLoads - 1
+    const sailSec = path.via && ship ? j.seaSec * shipTrips : 0
+    sailTotal += sailSec
+    const landOnly =
+      travelSeconds(router.cost(from, to), speed) * (2 * loads - 1)
     legs.push({
       toStep: steps.length,
       path: path.points,
       metres: path.metres,
       travelSec,
-      approximate: router.journey(from, to, speed).approximate,
+      approximate: j.approximate,
       loads,
-      ...(path.via && sea
+      ...(path.via && ship
         ? {
+            sailSec,
             segments: path.segments,
             sea: {
               fromPort: labelOf(path.via.from),
               toPort: labelOf(path.via.to),
-              ship: sea.name,
+              fromKind: kinds.get(path.via.from) ?? 'seaport',
+              toKind: kinds.get(path.via.to) ?? 'seaport',
+              ship: ship.name,
               loads: shipLoads,
+              portSec: j.portSec * shipTrips,
+              // JSON has no Infinity, and runs are saved as JSON.
+              landOnlySec: Number.isFinite(landOnly) ? landOnly : null,
+              enemyCoast: j.enemyCoast,
             },
           }
         : {}),
@@ -708,6 +772,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       row.loads,
       row.shipLoads,
       row.speed,
+      row.ship,
     )
     const common = {
       taskId: task.id,
@@ -788,6 +853,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
     current.final.loads,
     current.final.shipLoads,
     current.final.speed,
+    current.final.ship,
   )
   const deliverText = describe(deliver)
   steps.push({
@@ -817,7 +883,22 @@ export function planRun(input: PlanRunInput): LogiPlan {
   }
   if (legs.some((l) => l.sea)) {
     warnings.push(
-      `Some legs sail ${sea?.name ?? 'a ship'} between seaports. Ship speed, capacity and loading time are estimates, and a ship is assumed ready at the port.`,
+      `Some legs sail ${sea?.name ?? 'a ship'} between ports. A ship is assumed to be waiting at the port, and loading times are estimates.`,
+    )
+  }
+  if (legs.some((l) => l.sea?.enemyCoast)) {
+    warnings.push(
+      'Some sea legs pass close to enemy-held coast. Turn on "Avoid enemy-held ground and coast" to keep ships away from it.',
+    )
+  }
+  if (
+    sea &&
+    !sea.canCarryVehicles &&
+    vehicleMask !== 0 &&
+    legs.some((l) => l.sea)
+  ) {
+    warnings.push(
+      `${sea.name} cannot carry the vehicle, so it is driven once it is built.`,
     )
   }
   if (legs.some((l) => l.loads > 1)) {
@@ -839,6 +920,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       activeSec: current.activeSec,
       elapsedSec: current.elapsedSec,
       travelSec: current.travelSec,
+      sailSec: sailTotal,
       workSec: current.workSec,
       waitSec: current.waitSec,
       metres,

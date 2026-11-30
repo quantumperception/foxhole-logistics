@@ -65,6 +65,48 @@ export interface BlockedPoint {
   radius: number
 }
 
+/** ESTIMATE: water this close to an enemy town base, relic base or keep is in gun range. ~650 m. */
+export const ENEMY_COAST_UNITS = 300
+
+/**
+ * Sea vertices near enemy-held coast: the nearest control point is the enemy's and it is
+ * within `coastUnits`. Open sea far from any base stays clear whoever is nearest.
+ */
+export function seaDangerMask(
+  g: RoadGraph,
+  nearest: Int32Array,
+  points: ReadonlyArray<ControlPoint>,
+  faction: Exclude<TeamId, 'NONE'>,
+  coastUnits = ENEMY_COAST_UNITS,
+): Uint8Array {
+  const enemy: TeamId = faction === 'WARDENS' ? 'COLONIALS' : 'WARDENS'
+  const mask = new Uint8Array(g.vertexCount)
+  const r2 = coastUnits * coastUnits
+  for (let v = 0; v < g.vertexCount; v++) {
+    const cp = nearest[v]
+    if (cp === -1 || points[cp].team !== enemy) continue
+    if ((points[cp].x - g.xs[v]) ** 2 + (points[cp].y - g.ys[v]) ** 2 <= r2) {
+      mask[v] = 1
+    }
+  }
+  return mask
+}
+
+/** Vertices inside any of the user's blocked points. */
+export function blockedPointMask(
+  g: RoadGraph,
+  blockedPoints: ReadonlyArray<BlockedPoint>,
+): Uint8Array {
+  const mask = new Uint8Array(g.vertexCount)
+  for (const b of blockedPoints) {
+    const r2 = b.radius * b.radius
+    for (let v = 0; v < g.vertexCount; v++) {
+      if ((g.xs[v] - b.x) ** 2 + (g.ys[v] - b.y) ** 2 <= r2) mask[v] = 1
+    }
+  }
+  return mask
+}
+
 /**
  * Mask of vertices a run may not enter: ground held by the enemy (when `safeOnly`) and
  * anything inside a user's blocked point. Neutral ground stays open.
@@ -78,17 +120,11 @@ export function blockedMask(
   blockedPoints: ReadonlyArray<BlockedPoint>,
 ): Uint8Array {
   const enemy: TeamId = faction === 'WARDENS' ? 'COLONIALS' : 'WARDENS'
-  const mask = new Uint8Array(g.vertexCount)
+  const mask = blockedPointMask(g, blockedPoints)
   if (safeOnly) {
     for (let v = 0; v < g.vertexCount; v++) {
       const cp = nearest[v]
       if (cp !== -1 && points[cp].team === enemy) mask[v] = 1
-    }
-  }
-  for (const b of blockedPoints) {
-    const r2 = b.radius * b.radius
-    for (let v = 0; v < g.vertexCount; v++) {
-      if ((g.xs[v] - b.x) ** 2 + (g.ys[v] - b.y) ** 2 <= r2) mask[v] = 1
     }
   }
   return mask

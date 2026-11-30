@@ -2,14 +2,18 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { METRES_PER_UNIT } from '#/shared/hex-layout'
+import { createPlannerCache, planRequest } from '#/shared/planner/plan-entry'
 import { planRun } from '#/shared/planner/plan-run'
 import { expandRequirements } from '#/shared/planner/requirements'
 import { buildGraph } from '#/shared/planner/road-graph'
 import { Router } from '#/shared/planner/router'
+import type { SeaNetwork } from '#/shared/planner/router'
 import { buildSeaRaw, isWaterPixel } from '#/shared/planner/sea-grid'
+import type { PlanRequest } from '#/shared/planner/plan-entry'
 import type { PlanRunInput, PlanSite } from '#/shared/planner/plan-run'
 import type { RecipeData } from '#/shared/planner/recipe-types'
 import type { RawRoads } from '#/shared/planner/road-graph'
+import type { Vessel } from '#/shared/planner/vessels'
 import type { SeaRaster } from '#/shared/planner/sea-grid'
 
 const data = JSON.parse(
@@ -143,7 +147,15 @@ const east = chain(2000, 2300, 0, 100, 3)
 const lane = chain(0, 2300, 100, 100, 0)
 const islands = buildGraph(raw([west, east]))
 const sea = buildGraph(raw([lane]))
-const SHIP = { graph: sea, speed: 8, transferSec: 180 }
+const SEA = { graph: sea }
+const SHIP = { speed: 8 }
+const FREIGHTER: Vessel = {
+  name: 'Freighter',
+  type: 'Freighter',
+  speed: 8,
+  slots: 60,
+  canCarryVehicles: false,
+}
 const TRUCK = { road: 10, offRoad: 2 }
 
 const site = (
@@ -162,19 +174,19 @@ const site = (
 })
 
 describe('router by sea', () => {
-  const build = (graph = islands, seaOpts: typeof SHIP | null = SHIP) => {
+  const build = (graph = islands, seaOpts: typeof SEA | null = SEA) => {
     const router = new Router(graph, undefined, seaOpts)
     router.add('a', 100, 0)
     router.add('b', 2200, 0)
     router.add('port-w', 300, 0)
     router.add('port-e', 2000, 0)
-    router.addPort('port-w')
-    router.addPort('port-e')
+    router.addPort('port-w', 180)
+    router.addPort('port-e', 180)
     return router
   }
 
   it('goes road, ship, road when there is no road between the islands', () => {
-    const j = build().journey('a', 'b', TRUCK)
+    const j = build().journey('a', 'b', TRUCK, SHIP)
     expect(j.via).toEqual({ from: 'port-w', to: 'port-e' })
     expect(Number.isFinite(j.landSec)).toBe(true)
     // 1700 units of water at 8 m/s plus both transfers.
@@ -184,13 +196,13 @@ describe('router by sea', () => {
   })
 
   it('has no route without ships', () => {
-    const j = build(islands, null).journey('a', 'b', TRUCK)
+    const j = build(islands, null).journey('a', 'b', TRUCK, SHIP)
     expect(j.via).toBeNull()
     expect(j.landSec).toBe(Infinity)
   })
 
   it('draws the sailed stretch as its own segment', () => {
-    const p = build().journeyPath('a', 'b', TRUCK)
+    const p = build().journeyPath('a', 'b', TRUCK, SHIP)
     expect(p.segments.map((s) => s.mode)).toEqual(['land', 'sea', 'land'])
     expect(p.segments[1].metres).toBeGreaterThan(1600 * METRES_PER_UNIT)
     expect(p.metres).toBeCloseTo(
@@ -203,33 +215,33 @@ describe('router by sea', () => {
     // One mainland road with the sea lane alongside: a truck beats the ship's loading.
     const main = buildGraph(raw([chain(0, 2300, 0, 100, 3)]))
     const router = build(main)
-    expect(router.journey('a', 'b', TRUCK).via).toBeNull()
+    expect(router.journey('a', 'b', TRUCK, SHIP).via).toBeNull()
     // A very slow truck makes the lane worth the transfers.
     expect(
-      router.journey('a', 'b', { road: 0.5, offRoad: 0.5 }).via,
+      router.journey('a', 'b', { road: 0.5, offRoad: 0.5 }, SHIP).via,
     ).not.toBeNull()
   })
 
   it('never reaches a port through a straight-line guess', () => {
-    const router = new Router(islands, undefined, SHIP)
+    const router = new Router(islands, undefined, SEA)
     router.add('a', 100, 0)
     router.add('lost', 100, 5000)
     router.add('b', 2200, 0)
     router.add('port-w', 300, 0)
     router.add('port-e', 2000, 0)
-    router.addPort('port-w')
-    router.addPort('port-e')
+    router.addPort('port-w', 180)
+    router.addPort('port-e', 180)
     // `lost` is far from any road, so its link to a port would be an estimate.
-    expect(router.journey('lost', 'b', TRUCK).via).toBeNull()
+    expect(router.journey('lost', 'b', TRUCK, SHIP).via).toBeNull()
   })
 
   it('ignores a port too far from water', () => {
-    const router = new Router(islands, undefined, SHIP)
+    const router = new Router(islands, undefined, SEA)
     router.add('inland', 100, 900)
-    router.addPort('inland')
+    router.addPort('inland', 180)
     router.add('port-w', 300, 0)
-    router.addPort('port-w')
-    expect(router.journey('inland', 'port-w', TRUCK).via).toBeNull()
+    router.addPort('port-w', 180)
+    expect(router.journey('inland', 'port-w', TRUCK, SHIP).via).toBeNull()
   })
 })
 
@@ -275,13 +287,8 @@ describe('run planning by sea', () => {
   it('ferries the supplies between friendly seaports', () => {
     const plan = planRun(
       run({
-        sea: {
-          name: 'Freighter',
-          graph: sea,
-          speed: 8,
-          slots: 60,
-          transferSec: 180,
-        },
+        sea: SEA,
+        ship: FREIGHTER,
       }),
     )
     expect(plan.ok).toBe(true)
@@ -320,16 +327,345 @@ describe('run planning by sea', () => {
       run({
         graph: roadsOnly,
         sites: base,
-        sea: {
-          name: 'Freighter',
-          graph: sea,
-          speed: 8,
-          slots: 60,
-          transferSec: 180,
-        },
+        sea: SEA,
+        ship: FREIGHTER,
       }),
     )
     expect(withSea.totals).toEqual(without.totals)
     expect(withSea.legs.some((l) => l.sea)).toBe(false)
+  })
+})
+
+describe('ports, docks and enemy coast', () => {
+  const BARGE: Vessel = {
+    name: 'Barge',
+    type: 'Barge',
+    speed: 5.5,
+    slots: 15,
+    canCarryVehicles: true,
+  }
+  const supplies = (pinned: Array<string> = []) =>
+    expandRequirements(
+      data,
+      { kind: 'supplies', items: [{ item: '7.62mm', crates: 1 }] },
+      {
+        faction: 'COLONIALS',
+        gatherMethod: 'sledgehammer',
+        allowMines: false,
+        allowMpf: false,
+        locked: new Set(),
+        pinnedCapabilities: new Set(pinned),
+      },
+    )
+  const base = (over: Partial<PlanRunInput>): PlanRunInput => ({
+    graph: islands,
+    sea: SEA,
+    ship: FREIGHTER,
+    sites: [],
+    destinationId: 'dest',
+    start: null,
+    requirements: supplies(),
+    faction: 'COLONIALS',
+    transport: { name: 'truck', speed: TRUCK, slots: 15 },
+    drivenSpeed: null,
+    ...over,
+  })
+  const westSites = [
+    site('field', 0, 20, 'NONE'),
+    site('refinery', 100, 17),
+    site('factory', 200, 34),
+    site('port-w', 300, 52),
+    site('dest', 2300, 56),
+  ]
+  const pinned = (id: string, x: number, caps: Array<string>): PlanSite => ({
+    ...site(id, x, 0),
+    iconType: null,
+    capabilities: caps,
+  })
+
+  it('uses a pinned dock as a port, with its slower loading', () => {
+    const plan = planRun(
+      base({ sites: [...westSites, pinned('my-dock', 2000, ['Dock'])] }),
+    )
+    expect(plan.complete).toBe(true)
+    const leg = plan.legs.find((l) => l.sea)!
+    expect(leg.sea).toMatchObject({
+      toPort: 'my-dock',
+      fromKind: 'seaport',
+      toKind: 'dock',
+      portSec: 180 + 270,
+      landOnlySec: null,
+      enemyCoast: false,
+    })
+    expect(leg.sailSec).toBeGreaterThan(450)
+    expect(plan.totals.sailSec).toBeCloseTo(leg.sailSec!, 6)
+  })
+
+  it('does not use a pinned site that is not a dock', () => {
+    const plan = planRun(
+      base({ sites: [...westSites, pinned('shed', 2000, ['Garage'])] }),
+    )
+    expect(plan.complete).toBe(false)
+    expect(plan.legs.some((l) => l.sea)).toBe(false)
+  })
+
+  it('sails slower ships for longer', () => {
+    const sites = [...westSites, site('port-e', 2000, 52)]
+    const fast = planRun(base({ sites }))
+    const slow = planRun(base({ sites, ship: BARGE }))
+    expect(slow.totals.sailSec!).toBeGreaterThan(fast.totals.sailSec!)
+  })
+
+  it('only sails a built vehicle on a ship that can carry it', () => {
+    const vehicleRun = (ship: Vessel) =>
+      planRun(
+        base({
+          ship,
+          requirements: expandRequirements(
+            data,
+            { kind: 'vehicle', vehicle: '85K-b “Falchion”' },
+            {
+              faction: 'COLONIALS',
+              gatherMethod: 'sledgehammer',
+              allowMines: false,
+              allowMpf: false,
+              locked: new Set(),
+              pinnedCapabilities: new Set(),
+            },
+          ),
+          sites: [
+            site('components', 0, 21, 'NONE'),
+            site('refinery', 100, 17),
+            site('garage', 200, 12),
+            site('port-w', 300, 52),
+            site('port-e', 2000, 52),
+            site('dest', 2300, 56),
+          ],
+          drivenSpeed: { road: 5, offRoad: 2 },
+        }),
+      )
+    const freighter = vehicleRun(FREIGHTER)
+    expect(freighter.complete && freighter.ok).toBe(false)
+    const barge = vehicleRun(BARGE)
+    expect(barge.complete).toBe(true)
+    expect(barge.legs.at(-1)?.sea?.ship).toBe('Barge')
+  })
+
+  describe('enemy coast', () => {
+    const router = (network: typeof SEA & Partial<SeaNetwork>) => {
+      const r = new Router(islands, undefined, network)
+      r.add('a', 100, 0)
+      r.add('b', 2200, 0)
+      r.add('port-w', 300, 0)
+      r.add('port-e', 2000, 0)
+      r.addPort('port-w', 180)
+      r.addPort('port-e', 180)
+      return r
+    }
+    const midLane = (v: number) => sea.xs[v] >= 1000 && sea.xs[v] <= 1200
+    const nearEastPort = (v: number) => sea.xs[v] >= 1900
+
+    it('flags a route that passes it', () => {
+      const j = router({ ...SEA, danger: midLane }).journey(
+        'a',
+        'b',
+        TRUCK,
+        SHIP,
+      )
+      expect(j.via).not.toBeNull()
+      expect(j.enemyCoast).toBe(true)
+    })
+
+    it('closes it to ships in safe mode', () => {
+      const j = router({ ...SEA, danger: midLane, blocked: midLane }).journey(
+        'a',
+        'b',
+        TRUCK,
+        SHIP,
+      )
+      expect(j.via).toBeNull()
+      expect(j.landSec).toBe(Infinity)
+    })
+
+    it('still lets a port inside it load and unload', () => {
+      const j = router({
+        ...SEA,
+        danger: nearEastPort,
+        blocked: nearEastPort,
+      }).journey('a', 'b', TRUCK, SHIP)
+      expect(j.via).toEqual({ from: 'port-w', to: 'port-e' })
+      expect(j.enemyCoast).toBe(false)
+    })
+  })
+})
+
+describe('route options for a run across water', () => {
+  const sites = (enemyAt: number | null) => [
+    site('home', 0, 56),
+    site('field', 0, 20, 'NONE'),
+    site('refinery', 100, 17),
+    site('factory', 200, 34),
+    site('port-w', 300, 52),
+    site('port-e', 2000, 52),
+    site('dest', 2300, 56),
+    ...(enemyAt === null
+      ? []
+      : [{ ...site('enemy', enemyAt, 56, 'WARDENS'), wy: 150 }]),
+  ]
+  const request = (
+    over: Partial<PlanRequest['options']> = {},
+    enemyAt: number | null = null,
+  ): PlanRequest => ({
+    goal: { kind: 'supplies', items: [{ item: '7.62mm', crates: 1 }] },
+    destinationId: 'dest',
+    start: null,
+    faction: 'COLONIALS',
+    transportName: '',
+    options: {
+      gatherMethod: 'sledgehammer',
+      allowMines: false,
+      allowMpf: false,
+      safeRoutesOnly: true,
+      craftFromScratch: true,
+      locked: [],
+      ...over,
+    },
+    sites: sites(enemyAt),
+    blockedPoints: [],
+    pickups: [],
+    onHand: [],
+    agingStockpiles: [],
+  })
+  const plan = (req: PlanRequest) =>
+    planRequest(data, createPlannerCache(islands, sea, null), req)
+
+  it('compares trucks and ships, and road only finds no route', () => {
+    const p = plan(request())
+    expect(p.complete).toBe(true)
+    expect(p.comparison).toBe('done')
+    const current = p.options!.find((o) => o.current)!
+    expect(current.shipName).not.toBeNull()
+    const roadOnly = p.options!.filter((o) => o.shipName === null)
+    expect(roadOnly.length).toBeGreaterThan(0)
+    expect(roadOnly.every((o) => !o.complete)).toBe(true)
+    // Ships can do it, so nothing beats the current plan by a different category.
+    expect(p.recommendation?.reason ?? '').not.toContain('whole run')
+  })
+
+  it('recommends ships when they are turned off and the run needs them', () => {
+    const p = plan(request({ allowSea: false }))
+    expect(p.complete).toBe(false)
+    expect(p.recommendation?.optionId).toMatch(/\|(?!land)/)
+  })
+
+  it('skips the comparison when asked not to compare', () => {
+    const p = plan(request({ compare: 'off' }))
+    expect(p.comparison).toBe('off')
+    expect(p.options).toBeUndefined()
+  })
+
+  it('keeps ships off enemy coast in safe mode, and says what allowing it gives', () => {
+    const safe = plan(request({}, 1100))
+    expect(safe.complete).toBe(false)
+    expect(safe.unsafeInfo?.complete).toBe(true)
+    const open = plan(request({ safeRoutesOnly: false }, 1100))
+    expect(open.complete).toBe(true)
+    expect(open.legs.some((l) => l.sea?.enemyCoast)).toBe(true)
+    expect(open.warnings.join(' ')).toContain('enemy-held coast')
+    expect(open.unsafeInfo).toBeNull()
+  })
+})
+
+describe('straight-line guesses and open water', () => {
+  // Two islands of land cells with a strait of water between them; no roads anywhere.
+  const CELL = 10
+  const rows = Array.from({ length: 4 }, () => `####${'~'.repeat(16)}####`)
+  const width = rows[0].length * CELL
+  const height = rows.length * CELL
+  const water = new Uint8Array(width * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      water[y * width + x] =
+        rows[Math.floor(y / CELL)][Math.floor(x / CELL)] === '~' ? 1 : 0
+    }
+  }
+  const strait = buildGraph(
+    buildSeaRaw(
+      {
+        width,
+        height,
+        originX: 0,
+        originY: 0,
+        water,
+        covered: new Uint8Array(width * height).fill(1),
+      },
+      { cell: CELL, minWater: 1 },
+    ),
+  )
+  const crawl = { road: 1, offRoad: 1 }
+  const router = (cell: number | undefined) => {
+    const r = new Router(null, undefined, { graph: strait, cell })
+    r.add('west', 5, 20)
+    r.add('east', 235, 20)
+    r.add('west-port', 38, 20)
+    r.add('east-port', 202, 20)
+    r.add('west-inland', 5, 35)
+    r.addPort('west-port', 180)
+    r.addPort('east-port', 180)
+    return r
+  }
+
+  it('does not drive a straight-line guess across open water', () => {
+    const r = router(CELL)
+    expect(r.cost('west', 'east').roadCost).toBe(Infinity)
+    // A guess over land stays a guess.
+    expect(Number.isFinite(r.cost('west', 'west-inland').roadCost)).toBe(true)
+    expect(r.cost('west', 'west-inland').approximate).toBe(true)
+  })
+
+  it('reaches ports over dry straight-line guesses and sails across', () => {
+    const j = router(CELL).journey('west', 'east', crawl, { speed: 1 })
+    expect(j.via).toEqual({ from: 'west-port', to: 'east-port' })
+    expect(j.approximate).toBe(true)
+  })
+
+  it('never uses guesses to reach a port without the water grid', () => {
+    const r = router(undefined)
+    expect(r.journey('west', 'east', crawl, { speed: 1 }).via).toBeNull()
+    expect(r.reachesPort('west')).toBe(false)
+  })
+
+  it('tells the user to pin a dock when the destination reaches no port', () => {
+    const plan = planRun({
+      graph: islands,
+      sea: SEA,
+      ship: FREIGHTER,
+      sites: [
+        site('field', 0, 20, 'NONE'),
+        site('refinery', 100, 17),
+        site('factory', 200, 34),
+        site('port-w', 300, 52),
+        site('dest', 2300, 56),
+      ],
+      destinationId: 'dest',
+      start: null,
+      requirements: expandRequirements(
+        data,
+        { kind: 'supplies', items: [{ item: '7.62mm', crates: 1 }] },
+        {
+          faction: 'COLONIALS',
+          gatherMethod: 'sledgehammer',
+          allowMines: false,
+          allowMpf: false,
+          locked: new Set(),
+          pinnedCapabilities: new Set(),
+        },
+      ),
+      faction: 'COLONIALS',
+      transport: { name: 'truck', speed: TRUCK, slots: 15 },
+      drivenSpeed: null,
+    })
+    expect(plan.complete).toBe(false)
+    expect(plan.missing.join(' ')).toContain('pin a dock')
   })
 })

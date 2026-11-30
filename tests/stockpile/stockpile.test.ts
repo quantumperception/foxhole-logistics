@@ -603,7 +603,7 @@ describe('plan request', () => {
     )
     expect(cut.complete).toBe(false)
     expect(cut.noLandRoute).toBe(true)
-    expect(cut.missing.join(' ')).toContain('Nearest friendly seaport: port')
+    expect(cut.missing.join(' ')).toContain('Nearest friendly port: port')
 
     const open = planRequest(
       data,

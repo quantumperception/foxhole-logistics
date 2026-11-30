@@ -13,10 +13,14 @@ import sharp from 'sharp'
 import { REGION_H, REGION_W, regionBounds } from '../src/shared/hex-layout'
 import { REGIONS } from '../src/shared/regions'
 import { ROADS_MAGIC, ROADS_VERSION } from '../src/shared/planner/road-graph'
-import { buildSeaRaw, isWaterPixel } from '../src/shared/planner/sea-grid'
+import {
+  SEA_CELL,
+  buildSeaRaw,
+  isWaterPixel,
+} from '../src/shared/planner/sea-grid'
 
 /** World units per cell: ~51 m, wide enough to keep the graph small. */
-const CELL = 24
+const CELL = SEA_CELL
 /** A cell must be almost all water; this keeps ships off the coastline. */
 const MIN_WATER = 0.97
 const OUT = 'public/map/sea.bin'
