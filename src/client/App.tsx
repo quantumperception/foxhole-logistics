@@ -55,6 +55,7 @@ import type { RailDraft } from './map/map-rail'
 import { overlays, underlays } from './map/overlays'
 import WorldMap, { INITIAL_VIEW } from './map/WorldMap'
 import { PinSiteDialog } from './pinned/PinSiteDialog'
+import { RailImportDialog } from './rail/RailImportDialog'
 import { PlannerPanel } from './planner/PlannerPanel'
 import { requestPlan } from './planner/planner-client'
 import { factionFor, settingsStore, useSettings } from './settings'
@@ -87,6 +88,8 @@ import { buildRailGraph } from '#/shared/planner/rail-graph'
 import { shortestPaths } from '#/shared/planner/road-graph'
 import { pickTrain } from '#/shared/planner/trains'
 import { isStationEnd, railStations } from '#/shared/rail'
+import { exportRailNetwork, looksLikeRailNetwork } from '#/shared/rail-exchange'
+import type { RailMergePlan } from '#/shared/rail-exchange'
 import type { RailEnd, RailLink } from '#/shared/rail'
 import {
   formatAge,
@@ -313,6 +316,8 @@ export default function App() {
     setRailDraftState(next)
   }
   const [railError, setRailError] = useState<string | null>(null)
+  /** Text of a rail network being imported; null when the dialog is closed. */
+  const [railImport, setRailImport] = useState<string | null>(null)
   const [importFor, setImportFor] = useState<{
     site: { id: string; label: string } | null
     text: string
@@ -556,7 +561,10 @@ export default function App() {
         return
       }
       const text = e.clipboardData?.getData('text') ?? ''
-      if (parseStockpileExport(text).ok) setImportFor({ site: null, text })
+      if (looksLikeRailNetwork(text)) setRailImport(text)
+      else if (parseStockpileExport(text).ok) {
+        setImportFor({ site: null, text })
+      }
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
@@ -1068,6 +1076,62 @@ export default function App() {
     track({ name: 'shard-changed', data: { shard: next } })
   }
 
+  // Destroyed-bridge marks of this war, as shared in a rail network export.
+  const destroyedBridgePoints = useMemo(
+    () =>
+      blocked
+        .filter((b) => b.kind === 'destroyed-bridge')
+        .map((b) => ({ x: b.wx, y: b.wy })),
+    [blocked],
+  )
+  const railMine = useMemo(
+    () => ({
+      sites: pinned,
+      links: railLinks,
+      destroyedBridges: destroyedBridgePoints,
+    }),
+    [pinned, railLinks, destroyedBridgePoints],
+  )
+  const copyRailNetwork = () => {
+    if (!war) return
+    const text = exportRailNetwork({
+      shard,
+      warId: war.warId,
+      sites: pinned,
+      links: railLinks,
+      destroyedBridges: destroyedBridgePoints,
+      now: Date.now(),
+    })
+    navigator.clipboard.writeText(text).then(
+      () =>
+        setDataMessage(
+          'Rail network copied. Paste it into this page in another browser to share it.',
+        ),
+      () => setDataMessage('The clipboard is not available here.'),
+    )
+  }
+  const applyRailImport = async (plan: RailMergePlan) => {
+    if (!war) return
+    for (const s of [...plan.addStations, ...plan.mergeStations]) {
+      await pinnedSiteRepo.upsert(s)
+    }
+    for (const l of [...plan.addLinks, ...plan.replaceLinks]) {
+      await railLinkRepo.upsert(l)
+    }
+    for (const b of plan.addDestroyedBridges) {
+      await blockedPointRepo.upsert({
+        id: newId('bridge'),
+        shard,
+        warId: war.warId,
+        wx: b.x,
+        wy: b.y,
+        kind: 'destroyed-bridge',
+      })
+    }
+    setRailImport(null)
+    setDataMessage('Rail network imported.')
+  }
+
   const downloadBackup = () => {
     const blob = new Blob([exportBackup()], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -1376,10 +1440,33 @@ export default function App() {
                 ))}
               </section>
               <section className="space-y-2">
+                <SectionTitle>Rail network</SectionTitle>
+                <div className="text-xs text-ink-400">
+                  {railLinks.length} rail link
+                  {railLinks.length === 1 ? '' : 's'} and {stations.length}{' '}
+                  station{stations.length === 1 ? '' : 's'} this war. Share
+                  them, with destroyed bridges, as text: paste it anywhere on
+                  the page to import.
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    disabled={
+                      !war || (stations.length === 0 && railLinks.length === 0)
+                    }
+                    onClick={copyRailNetwork}
+                  >
+                    Copy rail network
+                  </Button>
+                  <Button disabled={!war} onClick={() => setRailImport('')}>
+                    Paste rail network
+                  </Button>
+                </div>
+              </section>
+              <section className="space-y-2">
                 <SectionTitle>Backup</SectionTitle>
                 <div className="text-xs text-ink-400">
-                  Your stockpiles, pinned sites, blocked roads and runs are
-                  stored only in this browser.
+                  Your stockpiles, pinned sites, blocked roads, rail links and
+                  runs are stored only in this browser.
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button onClick={downloadBackup}>Download backup</Button>
@@ -1845,6 +1932,17 @@ export default function App() {
         />
       )}
 
+      {railImport !== null && war && (
+        <RailImportDialog
+          initialText={railImport}
+          shard={shard}
+          warId={war.warId}
+          mine={railMine}
+          newId={newId}
+          onApply={applyRailImport}
+          onClose={() => setRailImport(null)}
+        />
+      )}
       {pinEdit && recipeData && (
         <PinSiteDialog
           data={recipeData}
