@@ -1,6 +1,7 @@
 // Everything the user enters lives in this browser. Each collection sits behind the same
 // async Repository interface so shared (server) storage could replace it later.
 
+import type { RailLink } from '#/shared/rail'
 import { useSyncExternalStore } from 'react'
 import { createLocalStore } from '../store/local-store'
 import type { PinnedSite } from '#/shared/pinned-site'
@@ -72,6 +73,10 @@ export interface SavedRun {
   useSea?: boolean
   /** Absent on runs saved before ship choice: the default ship. */
   shipName?: string
+  /** Absent on runs saved before rail: trains were not used. */
+  useRail?: boolean
+  /** Flatbed cars the train pulls; absent: the default count. */
+  trainCars?: number
   options: PlanOptions
   plan: PlanResponse
   /** Task ids of steps ticked off. */
@@ -88,6 +93,9 @@ export const blockedPointRepo = createLocalRepository<BlockedPointRecord>(
   'foxmap:blocked-points:v1',
 )
 export const runRepo = createLocalRepository<SavedRun>('foxmap:runs:v1')
+export const railLinkRepo = createLocalRepository<RailLink>(
+  'foxmap:rail-links:v1',
+)
 
 export function useRepository<T extends { id: string }>(
   repo: Repository<T>,
@@ -106,6 +114,8 @@ interface Backup {
   pinnedSites: Array<PinnedSite>
   blockedPoints: Array<BlockedPointRecord>
   runs: Array<SavedRun>
+  /** Absent in backups made before rail. */
+  railLinks?: Array<RailLink>
 }
 
 export function exportBackup(): string {
@@ -117,6 +127,7 @@ export function exportBackup(): string {
     pinnedSites: pinnedSiteRepo.snapshot(),
     blockedPoints: blockedPointRepo.snapshot(),
     runs: runRepo.snapshot(),
+    railLinks: railLinkRepo.snapshot(),
   }
   return JSON.stringify(backup)
 }
@@ -145,5 +156,6 @@ export async function importBackup(json: string): Promise<number> {
   await merge(pinnedSiteRepo, parsed.pinnedSites)
   await merge(blockedPointRepo, parsed.blockedPoints)
   await merge(runRepo, parsed.runs)
+  await merge(railLinkRepo, parsed.railLinks)
   return count
 }

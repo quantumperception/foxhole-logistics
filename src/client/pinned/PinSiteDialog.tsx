@@ -3,7 +3,11 @@
 import { useMemo, useState } from 'react'
 import { Button, Dialog, SectionTitle, inputClass } from '../ui'
 import { PINNED_KIND_LABELS, facilityCapabilities } from '#/shared/pinned-site'
-import { DOCK_CAPABILITY, capabilityOf } from '#/shared/planner/site-kinds'
+import {
+  DOCK_CAPABILITY,
+  RAIL_STATION_CAPABILITY,
+  capabilityOf,
+} from '#/shared/planner/site-kinds'
 import type { PinnedSite, PinnedSiteKind } from '#/shared/pinned-site'
 import type { RecipeData } from '#/shared/planner/recipe-types'
 
@@ -97,6 +101,22 @@ export function PinSiteDialog(props: Props) {
                 The planner can use it as a port, like a friendly Seaport, with
                 slower crane loading. It must be within about 300 m of open
                 water.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-xs text-ink-100">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={caps.has(RAIL_STATION_CAPABILITY)}
+              onChange={() => toggle(RAIL_STATION_CAPABILITY)}
+            />
+            <span>
+              Rail station: trains load and unload here
+              <span className="block text-ink-400">
+                Rail links start and end at rail stations. Right-click it on the
+                map to link it to another station or draw the track. A crane is
+                assumed.
               </span>
             </span>
           </label>

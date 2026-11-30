@@ -40,6 +40,8 @@ import {
 } from './overlays'
 import type { BlockedPointRecord } from '../data/user-data'
 import type { MapBridge } from './map-bridges'
+import { RAIL_LAYER_ID } from './map-rail'
+import type { MapRailLink } from './map-rail'
 import type { RouteStop } from './overlays'
 import type { MapLayerSettings } from './layer-settings'
 import type { RoadSegments } from './map-assets'
@@ -107,6 +109,7 @@ export type HoverInfo = { x: number; y: number } & (
   | { kind: 'stop'; stop: RouteStop }
   | { kind: 'block'; point: BlockedPointRecord }
   | { kind: 'bridge'; bridge: MapBridge }
+  | { kind: 'rail'; link: MapRailLink }
   | { kind: 'start' }
 )
 
@@ -125,6 +128,8 @@ function hoverFor(info: PickingInfo): HoverInfo | null {
       return { kind: 'block', point: object as BlockedPointRecord, x, y }
     case START_LAYER_ID:
       return { kind: 'start', x, y }
+    case RAIL_LAYER_ID:
+      return { kind: 'rail', link: object as MapRailLink, x, y }
     case 'bridges':
       return { kind: 'bridge', bridge: (object as BridgeSegment).bridge, x, y }
     default:
@@ -152,6 +157,8 @@ interface Props {
   /** Structure key, pinned site id, or null for empty map. */
   onSelect: (id: string | null) => void
   onContextMenu: (point: MapPoint) => void
+  /** A left click on the map; return true to handle it instead of selecting. */
+  onMapClick?: (point: MapPoint) => boolean
   /** Town cells and the team holding each (null: no control point found). */
   territory: ReadonlyArray<TerritoryShape>
   /** Every victory base, filtered or not: the circles mark towns, not icons. */
@@ -547,6 +554,14 @@ export default function WorldMap(props: Props) {
         getCursor={({ isDragging }) => (isDragging ? 'grabbing' : cursor)}
         onClick={(info, event) => {
           if ((event as { rightButton?: boolean }).rightButton) return
+          const [wx, wy] = info.coordinate ?? [NaN, NaN]
+          if (
+            props.onMapClick &&
+            Number.isFinite(wx) &&
+            props.onMapClick({ x: info.x, y: info.y, wx, wy })
+          ) {
+            return
+          }
           const object = info.object as
             { key?: string; id?: string } | undefined
           if (info.layer?.id === 'structures' && object?.key) {

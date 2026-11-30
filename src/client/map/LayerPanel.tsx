@@ -51,6 +51,12 @@ const TOGGLES: Array<{
     title:
       'Bridges on the traced roads (when zoomed in). Right-click one to mark it destroyed',
   },
+  {
+    key: 'rail',
+    label: 'Rail',
+    title:
+      'Your rail links: drawn track dark, straight estimates orange, broken links red',
+  },
 ]
 
 export function LayerPanel(props: {

@@ -18,6 +18,8 @@ export interface MapLayerSettings {
   tracedRoads: boolean
   /** Bridges found in the traced roads, destroyed ones in red. */
   bridges: boolean
+  /** The user's rail links and the track being drawn. */
+  rail: boolean
   /** Selected Improved Map Mod base layer folder, or null for the region art. */
   immBase: string | null
   /** Selected Improved Map Mod overlay folders. */
@@ -35,6 +37,7 @@ export const DEFAULT_LAYERS: MapLayerSettings = {
   grid: false,
   tracedRoads: false,
   bridges: true,
+  rail: true,
   immBase: null,
   immOverlays: [],
 }

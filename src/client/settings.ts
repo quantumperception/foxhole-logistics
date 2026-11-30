@@ -24,6 +24,10 @@ export interface Settings {
   defaultUseSea: boolean
   /** Ship new runs sail; empty for the planner's default ship. */
   defaultShipName: string
+  /** New runs ride trains on your rail links when that is quicker or the only way. */
+  defaultUseRail: boolean
+  /** Flatbed cars the train pulls in new runs. */
+  defaultTrainCars: number
   /** Items and vehicles the user marked as not yet unlocked by tech. */
   lockedTech: Array<string>
 }
@@ -39,6 +43,8 @@ export const DEFAULT_SETTINGS: Settings = {
   safeRoutesOnly: true,
   defaultUseSea: true,
   defaultShipName: '',
+  defaultUseRail: true,
+  defaultTrainCars: 4,
   lockedTech: [],
 }
 

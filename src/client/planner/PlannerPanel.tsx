@@ -1,6 +1,6 @@
 // Run planner: what to deliver, with what, and the resulting step list.
 
-import { Anchor, Ship, Truck, Waves } from 'lucide-react'
+import { Anchor, Ship, TrainFront, Truck, Waves } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { settingsStore, useSettings } from '../settings'
 import { Button, Notice, SectionTitle, inputClass } from '../ui'
@@ -11,6 +11,11 @@ import type { SavedRun } from '../data/user-data'
 import { buildItemOptions } from '#/shared/planner/item-options'
 import { transportOptions } from '#/shared/planner/plan-entry'
 import { carriedSizes } from '#/shared/planner/shippable'
+import {
+  MAX_TRAIN_CARS,
+  MIN_TRAIN_CARS,
+  clampCars,
+} from '#/shared/planner/trains'
 import { formatDistance, formatDuration } from '#/shared/planner/timing'
 import { shipOptions } from '#/shared/planner/vessels'
 import type { PlanResponse } from '#/shared/planner/plan-entry'
@@ -28,6 +33,10 @@ export interface RunCore {
   useSea: boolean
   /** The ship to sail; empty for the default ship. */
   shipName: string
+  /** Ride trains on the user's rail links when quicker or the only way. */
+  useRail: boolean
+  /** Flatbed cars the train pulls. */
+  trainCars: number
   /** 'force' compares route options even for a large run. */
   compare?: 'auto' | 'force'
   craftFromScratch: boolean
@@ -55,13 +64,20 @@ interface Props {
   /** Plan the steps not ticked off again, optionally with another route option. */
   onReplan: (
     change?: Partial<
-      Pick<RunCore, 'transportName' | 'useSea' | 'shipName' | 'compare'>
+      Pick<
+        RunCore,
+        'transportName' | 'useSea' | 'shipName' | 'useRail' | 'compare'
+      >
     >,
   ) => void
   onCloseRun: () => void
   onHighlight: (stepIndex: number | null) => void
   /** Display name of the bridge at a point stored on a leg. */
   bridgeName: (point: [number, number]) => string
+  /** Whether the user has any rail links in this war. */
+  hasRail: boolean
+  /** Why the open run's route no longer works (destroyed bridge, broken rail link). */
+  routeIssues: ReadonlyArray<string>
 }
 
 const factionOk = (f: string, faction: Faction) => f === 'BOTH' || f === faction
@@ -87,7 +103,9 @@ function Totals(props: { plan: PlanResponse }) {
   const t = props.plan.totals
   const saved = props.plan.sequentialActiveSec - t.activeSec
   const sail = t.sailSec ?? 0
+  const rail = t.railSec ?? 0
   const ship = props.plan.ship
+  const train = props.plan.train
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
       <div className="text-ink-400">Active time</div>
@@ -104,12 +122,20 @@ function Totals(props: { plan: PlanResponse }) {
       )}
       <div className="text-ink-400">Driving</div>
       <div className="text-right text-ink-200">
-        {formatDuration(t.travelSec - sail)} · {formatDistance(t.metres)}
+        {formatDuration(t.travelSec - sail - rail)} · {formatDistance(t.metres)}
       </div>
       {sail > 0 && (
         <>
           <div className="text-ink-400">Sailing and port loading</div>
           <div className="text-right text-teal-200">{formatDuration(sail)}</div>
+        </>
+      )}
+      {rail > 0 && (
+        <>
+          <div className="text-ink-400">Train and station loading</div>
+          <div className="text-right text-orange-200">
+            {formatDuration(rail)}
+          </div>
         </>
       )}
       <div className="text-ink-400">Gathering and loading</div>
@@ -126,6 +152,12 @@ function Totals(props: { plan: PlanResponse }) {
           <div className="text-right text-ink-200">
             {ship.name} ({ship.slots} slots)
           </div>
+        </>
+      )}
+      {train && rail > 0 && (
+        <>
+          <div className="text-ink-400">Train</div>
+          <div className="text-right text-ink-200">{train.name}</div>
         </>
       )}
       {saved > 1 && (
@@ -182,6 +214,7 @@ function LegBridges(props: {
 /** How the route reaches a step: a truck, or truck, ship and truck between two ports. */
 function LegLine(props: { leg: PlanLeg }) {
   const { leg } = props
+  if (leg.rail && (leg.railSec ?? 0) > 0) return <RailLegLine leg={leg} />
   const sea = leg.sea
   const sail = leg.sailSec ?? 0
   const loads = leg.loads > 1 ? ` · ${leg.loads} loads` : ''
@@ -227,6 +260,47 @@ function LegLine(props: { leg: PlanLeg }) {
         <span className="text-amber-300">· passes enemy coast</span>
       )}
       {vsRoad && <span className="text-emerald-300/90">· {vsRoad}</span>}
+    </div>
+  )
+}
+
+/** Truck, train between two stations, truck. */
+function RailLegLine(props: { leg: PlanLeg }) {
+  const { leg } = props
+  const rail = leg.rail!
+  const railSec = leg.railSec ?? 0
+  const land = (leg.segments ?? []).filter((s) => s.mode === 'land')
+  const landMetres = land.reduce((m, s) => m + s.metres, 0)
+  const loads = leg.loads > 1 ? ` · ${leg.loads} loads` : ''
+  const vsRoad =
+    rail.landOnlySec === null
+      ? 'only way: no road'
+      : rail.landOnlySec - leg.travelSec >= 60
+        ? `saves ${formatDuration(rail.landOnlySec - leg.travelSec)} vs road`
+        : ''
+  return (
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 py-0.5 pl-7 text-[11px] text-ink-500">
+      <Truck className="size-3 text-sky-400/80" />
+      {formatDistance(landMetres)} · {formatDuration(leg.travelSec - railSec)}
+      {loads}
+      <span className="text-ink-600">→</span>
+      <TrainFront className="size-3 text-orange-300" />
+      <span className="text-orange-200/90">
+        {rail.fromStation} → {rail.toStation} · {formatDuration(railSec)}
+        {` · ${rail.cars} car${rail.cars === 1 ? '' : 's'}`}
+        {rail.loads > 1 ? ` · ${rail.loads} train loads` : ''}
+        {rail.approximate ? ' · estimate' : ''}
+      </span>
+      {rail.enemyGround && (
+        <span className="text-amber-300">· enemy ground</span>
+      )}
+      {vsRoad && <span className="text-emerald-300/90">· {vsRoad}</span>}
+      {rail.vehicle && (
+        <div className="w-full text-ink-400">
+          Package {rail.vehicle} (E → Package; full health, not muddy), crane it
+          onto a flatbed car, and unpack it at {rail.toStation}.
+        </div>
+      )}
     </div>
   )
 }
@@ -390,6 +464,7 @@ export function PlannerPanel(props: Props) {
         transportName: c.transportName,
         useSea: c.shipName !== null,
         shipName: c.shipName ?? run.shipName ?? '',
+        useRail: c.rail === true,
       })
     return (
       <div className="space-y-3">
@@ -411,6 +486,25 @@ export function PlannerPanel(props: Props) {
                 <li key={m}>{m}</li>
               ))}
             </ul>
+          </Notice>
+        )}
+        {props.routeIssues.length > 0 && (
+          <Notice tone="warn">
+            This run&apos;s route no longer works:
+            <ul className="mt-1 list-disc pl-4">
+              {props.routeIssues.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+            <div className="mt-1.5">
+              <Button
+                variant="primary"
+                disabled={props.busy}
+                onClick={() => props.onReplan()}
+              >
+                Re-plan remaining steps
+              </Button>
+            </div>
           </Notice>
         )}
         <DeadlineNotice plan={plan} />
@@ -607,6 +701,32 @@ export function PlannerPanel(props: Props) {
             </select>
           </label>
         )}
+        {props.hasRail && (
+          <Toggle
+            label="Use trains on your rail links when quicker or the only way"
+            checked={settings.defaultUseRail}
+            onChange={(v) => settingsStore.patch({ defaultUseRail: v })}
+          />
+        )}
+        {props.hasRail && settings.defaultUseRail && (
+          <label className="flex items-center gap-2 text-xs text-ink-300">
+            Black Bolt pulling
+            <input
+              className={`${inputClass} !w-16`}
+              type="number"
+              min={MIN_TRAIN_CARS}
+              max={MAX_TRAIN_CARS}
+              aria-label="Flatbed cars"
+              value={settings.defaultTrainCars}
+              onChange={(e) =>
+                settingsStore.patch({
+                  defaultTrainCars: clampCars(Number(e.target.value)),
+                })
+              }
+            />
+            flatbed cars (60 crates or one vehicle each)
+          </label>
+        )}
       </div>
 
       <div className="space-y-1">
@@ -696,6 +816,8 @@ export function PlannerPanel(props: Props) {
             transportName: transport,
             useSea: settings.defaultUseSea,
             shipName: ship,
+            useRail: settings.defaultUseRail,
+            trainCars: settings.defaultTrainCars,
             craftFromScratch: craftFromScratch && !stockOnly,
             stockOnly,
             deadlineMin,

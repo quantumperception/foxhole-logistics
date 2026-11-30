@@ -5,6 +5,7 @@ import { PINNED_KIND_LABELS } from '#/shared/pinned-site'
 import { formatDistance, formatDuration } from '#/shared/planner/timing'
 import { formatAge } from '#/shared/stockpile/lifecycle'
 import type { MapBridge } from '../map/map-bridges'
+import type { MapRailLink } from '../map/map-rail'
 import type { RouteStop } from '../map/overlays'
 import type { PinnedSite } from '#/shared/pinned-site'
 import type { LogiPlan } from '#/shared/planner/plan-run'
@@ -170,6 +171,47 @@ export function BridgeCard(props: { bridge: MapBridge }) {
         {bridge.destroyed
           ? 'Planned routes go around it; the road beside it stays open.'
           : 'Planned routes may cross it.'}
+      </div>
+    </>
+  )
+}
+
+export function RailCard(props: { link: MapRailLink; trainSpeed: number }) {
+  const { link } = props
+  const kicker =
+    link.state === 'broken'
+      ? 'Rail link · broken'
+      : link.state === 'straight'
+        ? 'Rail link · straight, estimate'
+        : 'Rail link · drawn track'
+  return (
+    <>
+      <CardTitle
+        title={`${link.fromLabel} → ${link.toLabel}`}
+        kicker={kicker}
+        dot={
+          link.state === 'broken'
+            ? 'bg-red-500'
+            : link.state === 'straight'
+              ? 'bg-orange-300'
+              : 'bg-stone-700'
+        }
+      />
+      <div className="text-xs text-ink-300">
+        {formatDistance(link.metres)}
+        {link.state !== 'broken' &&
+          ` · about ${formatDuration(link.metres / props.trainSpeed)} by train`}
+      </div>
+      <div className="text-xs text-ink-400">
+        {link.state === 'broken'
+          ? link.status.ok
+            ? ''
+            : link.status.reason === 'station-missing'
+              ? 'A station it joins is no longer a pinned rail station. Trains cannot use it until it is fixed.'
+              : 'Its junction no longer lies on usable track. Trains cannot use it until it is redrawn.'
+          : link.state === 'straight'
+            ? 'Timed as a straight line plus 30%. Draw the track for an exact time.'
+            : 'Timed along the drawn track.'}
       </div>
     </>
   )

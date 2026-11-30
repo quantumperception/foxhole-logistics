@@ -1,5 +1,5 @@
 // Map layers for everything that is not War API data: the planned route, pinned sites,
-// blocked points, the start point and stockpile markers.
+// blocked points, the start point and stockpile markers. Rail links are in rail-layers.ts.
 
 import { PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import type { Layer } from '@deck.gl/core'
@@ -201,6 +201,36 @@ export function overlays(args: {
           ...LABEL_HALO,
           // Above the ring, clear of a route stop marker on the same spot.
           getPixelOffset: [0, -24],
+        }),
+      )
+    }
+    // Train stretches are drawn over the route in orange; estimates (straight links) paler.
+    const railed = plan.legs.flatMap((l) =>
+      (l.segments ?? [])
+        .filter((s) => s.mode === 'rail')
+        .map((s) => ({
+          path: s.path,
+          toStep: l.toStep,
+          approximate: l.rail?.approximate === true,
+        })),
+    )
+    if (railed.length > 0) {
+      layers.push(
+        new PathLayer<(typeof railed)[number]>({
+          id: 'route-rail',
+          data: railed,
+          getPath: (s) => s.path,
+          getColor: (s) =>
+            s.toStep === args.highlightStep
+              ? [255, 255, 255, 255]
+              : s.approximate
+                ? [251, 146, 60, 170]
+                : [251, 146, 60, 255],
+          getWidth: 4,
+          widthUnits: 'pixels',
+          capRounded: true,
+          jointRounded: true,
+          updateTriggers: { getColor: [args.highlightStep] },
         }),
       )
     }

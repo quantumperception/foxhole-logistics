@@ -1,7 +1,7 @@
 // Route options: the same run with another truck, another ship or without ships, ranked
 // against the plan being shown, and the recommendation to switch when one is clearly better.
 
-import { Lightbulb, Ship, Truck } from 'lucide-react'
+import { Lightbulb, Ship, TrainFront, Truck } from 'lucide-react'
 import { Button, SectionTitle, Tag } from '../ui'
 import { formatDuration } from '#/shared/planner/timing'
 import type { PlanResponse } from '#/shared/planner/plan-entry'
@@ -20,6 +20,7 @@ function delta(option: RouteOption, current: RouteOption | undefined): string {
 const choiceOf = (o: RouteOption): RouteChoice => ({
   transportName: o.transportName,
   shipName: o.shipName,
+  rail: o.rail === true,
 })
 
 export function RecommendationBanner(props: {
@@ -100,6 +101,9 @@ export function RouteOptions(props: {
                 {o.shipName && (
                   <Ship className="size-3.5 shrink-0 text-teal-300" />
                 )}
+                {o.rail && o.railSec > 0 && (
+                  <TrainFront className="size-3.5 shrink-0 text-orange-300" />
+                )}
                 <span
                   className="min-w-0 flex-1 truncate text-ink-100"
                   title={o.label}
@@ -156,6 +160,19 @@ export function RouteOptions(props: {
                 {o.enemyCoast && (
                   <Tag title="A sea leg passes close to enemy-held coast.">
                     Enemy coast
+                  </Tag>
+                )}
+                {o.enemyGround && (
+                  <Tag title="A rail leg runs over enemy-held ground.">
+                    Enemy ground
+                  </Tag>
+                )}
+                {o.railEstimate && o.railSec > 0 && (
+                  <Tag
+                    tone="ink"
+                    title="A rail leg uses a straight rail link, so its time is an estimate."
+                  >
+                    Rail estimate
                   </Tag>
                 )}
                 {o.meetsDeadline === false && (

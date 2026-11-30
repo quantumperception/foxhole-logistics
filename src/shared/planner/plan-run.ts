@@ -159,6 +159,9 @@ export interface LegSea {
 export interface LegRail {
   fromStation: string
   toStation: string
+  /** Pinned site ids of the two stations, to check later that the line still runs. */
+  fromStationId: string
+  toStationId: string
   /** Train name, e.g. "BMS Black Bolt + 4 flatbed cars". */
   train: string
   /** Cars loaded each trip. */
@@ -872,6 +875,8 @@ export function planRun(input: PlanRunInput): LogiPlan {
             rail: {
               fromStation: labelOf(path.via.from),
               toStation: labelOf(path.via.to),
+              fromStationId: path.via.from,
+              toStationId: path.via.to,
               train: train.name,
               cars: trainSpeed!.cars,
               loads: trainLoads,

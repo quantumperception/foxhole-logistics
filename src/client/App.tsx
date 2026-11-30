@@ -6,8 +6,12 @@ import {
   Construction,
   Crosshair,
   Flag,
+  GitBranch,
   MapPin,
   OctagonX,
+  Spline,
+  Trash2,
+  TrainFront,
   Undo2,
   Wrench,
   X,
@@ -20,6 +24,7 @@ import {
   importBackup,
   newId,
   pinnedSiteRepo,
+  railLinkRepo,
   runRepo,
   stockpileRepo,
   useRepository,
@@ -31,6 +36,7 @@ import {
   BlockCard,
   BridgeCard,
   PinCard,
+  RailCard,
   StartCard,
   StopCard,
 } from './hover/OverlayCards'
@@ -39,6 +45,13 @@ import { LayerPanel } from './map/LayerPanel'
 import { useMapLayers } from './map/layer-settings'
 import { immManifestQuery, tracedRoadsQuery } from './map/map-assets'
 import { mapBridges, worldLabels } from './map/map-bridges'
+import {
+  mapRailLinks,
+  nearestRailLink,
+  pointOnDrawnTrack,
+  railLayers,
+} from './map/map-rail'
+import type { RailDraft } from './map/map-rail'
 import { overlays, underlays } from './map/overlays'
 import WorldMap, { INITIAL_VIEW } from './map/WorldMap'
 import { PinSiteDialog } from './pinned/PinSiteDialog'
@@ -70,6 +83,11 @@ import {
   bridgeName,
   nearestBridge,
 } from '#/shared/planner/bridges'
+import { buildRailGraph } from '#/shared/planner/rail-graph'
+import { shortestPaths } from '#/shared/planner/road-graph'
+import { pickTrain } from '#/shared/planner/trains'
+import { isStationEnd, railStations } from '#/shared/rail'
+import type { RailEnd, RailLink } from '#/shared/rail'
 import {
   formatAge,
   freshness,
@@ -95,6 +113,10 @@ const BLOCK_RADIUS = 30
 const BLOCK_RADIUS_METRES = 65
 /** Bridges are drawn from this zoom in, like the traced roads. */
 const BRIDGES_ZOOM = -2
+/** How close (world units, ~55 m) a click must be to a station or track to use it. */
+const RAIL_SNAP_UNITS = 26
+/** Black Bolt speed for hover estimates before the recipe data has loaded. */
+const TRAIN_SPEED_FALLBACK = 8
 
 const MAP_FONT_FALLBACK = 'system-ui, Segoe UI, sans-serif'
 const MAP_FONT = `'Barlow Condensed', ${MAP_FONT_FALLBACK}`
@@ -266,6 +288,7 @@ export default function App() {
   const allPinned = useRepository(pinnedSiteRepo)
   const allBlocked = useRepository(blockedPointRepo)
   const allRuns = useRepository(runRepo)
+  const allRail = useRepository(railLinkRepo)
 
   const [tab, setTab] = useState<Tab>('site')
   const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER)
@@ -282,6 +305,14 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [start, setStart] = useState<{ wx: number; wy: number } | null>(null)
   const [menu, setMenu] = useState<MapPoint | null>(null)
+  const [railDraft, setRailDraftState] = useState<RailDraft | null>(null)
+  // Clicks can come faster than renders: keep the latest draft for the next click.
+  const railDraftRef = useRef<RailDraft | null>(null)
+  const setRailDraft = (next: RailDraft | null) => {
+    railDraftRef.current = next
+    setRailDraftState(next)
+  }
+  const [railError, setRailError] = useState<string | null>(null)
   const [importFor, setImportFor] = useState<{
     site: { id: string; label: string } | null
     text: string
@@ -399,6 +430,23 @@ export default function App() {
       ),
     [blocked, bridgeView],
   )
+  const railLinks = useMemo(
+    () => allRail.filter(inWar),
+    [allRail, shard, war?.warId],
+  )
+  const stations = useMemo(() => railStations(pinned), [pinned])
+  const mapRail = useMemo(
+    () => mapRailLinks(railLinks, stations, pinned),
+    [railLinks, stations, pinned],
+  )
+  const trainSpeed =
+    (recipeData && faction
+      ? pickTrain(recipeData, faction, null)?.speed
+      : null) ?? TRAIN_SPEED_FALLBACK
+  const stationNear = (wx: number, wy: number) =>
+    stations.find((s) => Math.hypot(s.wx - wx, s.wy - wy) <= RAIL_SNAP_UNITS) ??
+    null
+
   /** Display name of the bridge at a point stored on a plan leg. */
   const bridgeNameAt = (p: [number, number]) => {
     const near = bridgeView?.bridges.find(
@@ -574,6 +622,8 @@ export default function App() {
         allowMpf: settings.allowMpf,
         allowSea: core.useSea,
         shipName: core.shipName,
+        allowRail: core.useRail,
+        trainCars: core.trainCars,
         compare: core.compare ?? 'auto',
         safeRoutesOnly: settings.safeRoutesOnly,
         craftFromScratch: core.craftFromScratch,
@@ -589,6 +639,7 @@ export default function App() {
         radius: BLOCK_RADIUS,
         ...(b.kind ? { kind: b.kind } : {}),
       })),
+      railLinks,
       pickups: stock.sources,
       onHand,
       agingStockpiles: stock.aging,
@@ -623,6 +674,8 @@ export default function App() {
         transportName: core.transportName,
         useSea: core.useSea,
         shipName: core.shipName,
+        useRail: core.useRail,
+        trainCars: core.trainCars,
         options: request.options,
         plan,
         done: [],
@@ -641,7 +694,10 @@ export default function App() {
    */
   const replan = async (
     change: Partial<
-      Pick<RunCore, 'transportName' | 'useSea' | 'shipName' | 'compare'>
+      Pick<
+        RunCore,
+        'transportName' | 'useSea' | 'shipName' | 'useRail' | 'compare'
+      >
     > = {},
   ) => {
     if (!run) return
@@ -679,6 +735,8 @@ export default function App() {
         transportName: change.transportName ?? run.transportName,
         useSea: change.useSea ?? run.useSea ?? true,
         shipName: change.shipName ?? run.shipName ?? '',
+        useRail: change.useRail ?? run.useRail ?? false,
+        trainCars: run.trainCars ?? settings.defaultTrainCars,
         compare: change.compare,
         craftFromScratch: run.options.craftFromScratch,
         stockOnly: run.options.stockOnly ?? false,
@@ -701,6 +759,8 @@ export default function App() {
         transportName: request.transportName,
         useSea: request.options.allowSea,
         shipName: request.options.shipName,
+        useRail: request.options.allowRail,
+        trainCars: request.options.trainCars,
         options: request.options,
         plan,
         start: startAt,
@@ -787,6 +847,182 @@ export default function App() {
       mapFont,
     ],
   )
+  // The track being drawn, ends included, in world points.
+  const draftPath = useMemo((): Array<[number, number]> | null => {
+    if (railDraft?.kind !== 'draw') return null
+    const at = (end: RailEnd): [number, number] | null => {
+      if (!isStationEnd(end)) return end.junction
+      const s = pinned.find((p) => p.id === end.station)
+      return s ? [s.wx, s.wy] : null
+    }
+    const a = at(railDraft.from)
+    const b = railDraft.to ? at(railDraft.to) : null
+    return [a, ...railDraft.points, b].filter(
+      (p): p is [number, number] => p !== null,
+    )
+  }, [railDraft, pinned])
+  const allOverlayLayers = useMemo(
+    () => [
+      ...railLayers({
+        links: mapRail,
+        draftPath,
+        visible: mapLayers.rail,
+      }),
+      ...overlayLayers,
+    ],
+    [mapRail, draftPath, mapLayers.rail, overlayLayers],
+  )
+
+  /** Saves the track being drawn. Returns an error to show, or null. */
+  const finishDraft = (draft: RailDraft & { kind: 'draw' }): string | null => {
+    if (!war) return 'No war is loaded.'
+    if (draft.linkId) {
+      const link = railLinks.find((l) => l.id === draft.linkId)
+      if (!link) return 'That rail link no longer exists.'
+      void railLinkRepo.upsert({ ...link, points: draft.points })
+      return null
+    }
+    const last = draft.points.at(-1)
+    if (!last) return 'Click along the track, then end it on a station.'
+    const station = stationNear(last[0], last[1])
+    const onTrack = station
+      ? null
+      : pointOnDrawnTrack(mapRail, last[0], last[1], RAIL_SNAP_UNITS)
+    if (!station && !onTrack) {
+      return 'End the track on a rail station or on other drawn track.'
+    }
+    const to: RailEnd = station
+      ? { station: station.id }
+      : { junction: onTrack! }
+    void railLinkRepo.upsert({
+      id: newId('rail'),
+      shard,
+      warId: war.warId,
+      from: draft.from,
+      to,
+      points: draft.points.slice(0, -1),
+      createdAt: Date.now(),
+    })
+    return null
+  }
+
+  /** Left clicks while linking stations or drawing track. */
+  const onMapClick = (p: MapPoint): boolean => {
+    const draft = railDraftRef.current
+    if (!draft) return false
+    if (draft.kind === 'pick') {
+      const target = stationNear(p.wx, p.wy)
+      if (!target || target.id === draft.fromSiteId || !war) {
+        setRailError('Click another rail station, or press Esc to cancel.')
+        return true
+      }
+      const ends = [draft.fromSiteId, target.id]
+      const exists = railLinks.some(
+        (l) =>
+          isStationEnd(l.from) &&
+          isStationEnd(l.to) &&
+          ends.includes(l.from.station) &&
+          ends.includes(l.to.station),
+      )
+      if (!exists) {
+        const link: RailLink = {
+          id: newId('rail'),
+          shard,
+          warId: war.warId,
+          from: { station: draft.fromSiteId },
+          to: { station: target.id },
+          points: [],
+          createdAt: Date.now(),
+        }
+        void railLinkRepo.upsert(link)
+      }
+      setRailDraft(null)
+      setRailError(null)
+      return true
+    }
+    // Drawing: a click on a station or other track ends new track there.
+    const next = { ...draft, points: [...draft.points, [p.wx, p.wy]] }
+    setRailError(null)
+    if (
+      !draft.linkId &&
+      draft.points.length > 0 &&
+      (stationNear(p.wx, p.wy) ||
+        pointOnDrawnTrack(mapRail, p.wx, p.wy, RAIL_SNAP_UNITS))
+    ) {
+      const error = finishDraft(next as RailDraft & { kind: 'draw' })
+      if (error) setRailError(error)
+      else setRailDraft(null)
+      return true
+    }
+    setRailDraft(next as RailDraft)
+    return true
+  }
+
+  useEffect(() => {
+    if (!railDraft) return
+    const onKey = (e: KeyboardEvent) => {
+      const draft = railDraftRef.current
+      if (!draft) return
+      if (e.target instanceof HTMLInputElement) return
+      if (e.key === 'Escape') {
+        setRailDraft(null)
+        setRailError(null)
+      } else if (e.key === 'Backspace' && draft.kind === 'draw') {
+        e.preventDefault()
+        setRailDraft({ ...draft, points: draft.points.slice(0, -1) })
+      } else if (e.key === 'Enter' && draft.kind === 'draw') {
+        const error = finishDraft(draft)
+        if (error) setRailError(error)
+        else setRailDraft(null)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  // Why the open run's route no longer works: destroyed bridges, broken rail.
+  const routeIssues = useMemo(() => {
+    if (!run) return []
+    const out: Array<string> = []
+    const done = new Set(run.done)
+    const network =
+      stations.length >= 2
+        ? buildRailGraph(
+            stations.map((s) => ({ id: s.id, wx: s.wx, wy: s.wy })),
+            railLinks,
+          )
+        : null
+    for (const leg of run.plan.legs) {
+      const step = run.plan.steps[leg.toStep] as
+        (typeof run.plan.steps)[number] | undefined
+      if (!step || done.has(step.taskId)) continue
+      for (const point of leg.bridges ?? []) {
+        const down = bridgeView?.bridges.find(
+          (b) =>
+            b.destroyed &&
+            Math.hypot(b.bridge.x - point[0], b.bridge.y - point[1]) < 1,
+        )
+        if (down) out.push(`It crosses ${down.name}, now marked destroyed.`)
+      }
+      const rail = leg.rail
+      // Runs planned before station ids were kept cannot be checked.
+      if (!rail?.fromStationId || !rail.toStationId) continue
+      const line = `${rail.fromStation} → ${rail.toStation}`
+      const a = network?.stationVertex.get(rail.fromStationId)
+      const b = network?.stationVertex.get(rail.toStationId)
+      if (a === undefined || b === undefined) {
+        out.push(`The rail line ${line} lost a station or all its links.`)
+        continue
+      }
+      const reach = shortestPaths(network!.graph, a, {
+        speed: { road: 1, offRoad: 1 },
+      })
+      if (!Number.isFinite(reach.time[b])) {
+        out.push(`The rail line ${line} no longer joins its stations.`)
+      }
+    }
+    return [...new Set(out)]
+  }, [run, bridgeView, stations, railLinks])
 
   const blockNear = menu
     ? blockCircles.find(
@@ -800,6 +1036,15 @@ export default function App() {
   const bridgeNear = bridgeHit
     ? (bridgeView?.bridges[bridgeHit.id] ?? null)
     : null
+  const menuStation = menu ? stationNear(menu.wx, menu.wy) : null
+  const menuLink =
+    menu && !menuStation
+      ? nearestRailLink(mapRail, menu.wx, menu.wy, RAIL_SNAP_UNITS / 2)
+      : null
+  const menuTrackPoint =
+    menu && !menuStation
+      ? pointOnDrawnTrack(mapRail, menu.wx, menu.wy, RAIL_SNAP_UNITS / 2)
+      : null
   // The user's marks on this bridge (normally one).
   const bridgeMarks = bridgeHit
     ? blocked.filter(
@@ -1049,6 +1294,8 @@ export default function App() {
                 }}
                 onHighlight={setHighlightStep}
                 bridgeName={bridgeNameAt}
+                hasRail={railLinks.length > 0}
+                routeIssues={routeIssues}
               />
             ) : (
               <Notice tone="info">
@@ -1211,7 +1458,11 @@ export default function App() {
             setSelectedId(id)
             if (id) setTab((t) => (t === 'data' ? 'site' : t))
           }}
-          onContextMenu={setMenu}
+          onContextMenu={(p) => {
+            // Right-click ends nothing while drawing; Esc or the banner does.
+            if (!railDraft) setMenu(p)
+          }}
+          onMapClick={onMapClick}
           territory={territory}
           victoryBases={victoryBases}
           layers={mapLayers}
@@ -1219,7 +1470,7 @@ export default function App() {
           tracedRoads={tracedRoads.data ?? null}
           bridges={bridgeView?.bridges ?? null}
           underlayLayers={underlayLayers}
-          overlayLayers={overlayLayers}
+          overlayLayers={allOverlayLayers}
           font={mapFont}
         />
 
@@ -1315,6 +1566,49 @@ export default function App() {
             </HoverHint>
           </MapTooltip>
         )}
+        {hover && !menu && hover.kind === 'rail' && (
+          <MapTooltip x={hover.x} y={hover.y} width="narrow">
+            <RailCard link={hover.link} trainSpeed={trainSpeed} />
+            <HoverHint>Right-click it to draw its track or delete it</HoverHint>
+          </MapTooltip>
+        )}
+        {railDraft && (
+          <div
+            role="status"
+            className="panel absolute bottom-4 left-1/2 z-10 flex max-w-lg -translate-x-1/2 flex-wrap items-center gap-2 rounded-sm border-l-2 border-l-khaki-400 px-3 py-2 text-xs text-ink-100"
+          >
+            <span className="min-w-0 flex-1">
+              {railDraft.kind === 'pick'
+                ? 'Click the rail station to link to.'
+                : railDraft.linkId
+                  ? 'Click along the track between the two stations. Enter saves, Backspace undoes a point.'
+                  : 'Click along the track and end it on a rail station or on other drawn track. Backspace undoes a point.'}
+              {railError && (
+                <span className="block text-amber-300">{railError}</span>
+              )}
+            </span>
+            {railDraft.kind === 'draw' && (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  const error = finishDraft(railDraft)
+                  if (error) setRailError(error)
+                  else setRailDraft(null)
+                }}
+              >
+                Save track
+              </Button>
+            )}
+            <Button
+              onClick={() => {
+                setRailDraft(null)
+                setRailError(null)
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
         {hover && !menu && hover.kind === 'start' && (
           <MapTooltip x={hover.x} y={hover.y} width="narrow">
             <StartCard inRun={run !== null} />
@@ -1360,6 +1654,83 @@ export default function App() {
                     },
                   }),
               },
+              ...(menuStation
+                ? [
+                    {
+                      label: `Link rail from ${menuStation.name || 'this station'} to…`,
+                      icon: TrainFront,
+                      disabled: !war || stations.length < 2,
+                      run: () => {
+                        setRailError(null)
+                        setRailDraft({
+                          kind: 'pick',
+                          fromSiteId: menuStation.id,
+                        })
+                      },
+                    },
+                    {
+                      label: 'Draw new track from this station',
+                      icon: Spline,
+                      disabled: !war,
+                      run: () => {
+                        setRailError(null)
+                        setRailDraft({
+                          kind: 'draw',
+                          linkId: null,
+                          from: { station: menuStation.id },
+                          to: null,
+                          points: [],
+                        })
+                      },
+                    },
+                  ]
+                : []),
+              ...(menuLink
+                ? [
+                    {
+                      label:
+                        menuLink.state === 'straight'
+                          ? 'Draw the track for this rail link'
+                          : 'Redraw the track of this rail link',
+                      icon: Spline,
+                      disabled: !war,
+                      run: () => {
+                        setRailError(null)
+                        setRailDraft({
+                          kind: 'draw',
+                          linkId: menuLink.link.id,
+                          from: menuLink.link.from,
+                          to: menuLink.link.to,
+                          points: [],
+                        })
+                      },
+                    },
+                    {
+                      label: 'Delete this rail link',
+                      icon: Trash2,
+                      run: () => void railLinkRepo.remove(menuLink.link.id),
+                    },
+                  ]
+                : []),
+              ...(menuTrackPoint
+                ? [
+                    {
+                      label: 'Draw a branch from this track',
+                      icon: GitBranch,
+                      disabled: !war,
+                      run: () => {
+                        setRailError(null)
+                        setRailDraft({
+                          kind: 'draw',
+                          linkId: null,
+                          from: { junction: menuTrackPoint },
+                          to: null,
+                          points: [],
+                        })
+                      },
+                    },
+                  ]
+                : []),
               ...(bridgeNear
                 ? [
                     bridgeNear.destroyed

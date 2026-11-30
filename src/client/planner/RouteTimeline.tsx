@@ -1,11 +1,11 @@
-// The run's active time as one bar: driving, sailing, port handling, work and timer waits,
+// The run's active time as one bar: driving, sailing, rail, loading, work and timer waits,
 // in step order. Hovering a piece highlights its leg or stop on the map.
 
 import { useState } from 'react'
 import { formatDistance, formatDuration } from '#/shared/planner/timing'
 import type { PlanResponse } from '#/shared/planner/plan-entry'
 
-type Kind = 'drive' | 'sail' | 'port' | 'work' | 'wait'
+type Kind = 'drive' | 'sail' | 'port' | 'rail' | 'station' | 'work' | 'wait'
 
 interface Piece {
   kind: Kind
@@ -18,6 +18,11 @@ const STYLE: Record<Kind, { label: string; className: string }> = {
   drive: { label: 'Drive', className: 'bg-sky-400' },
   sail: { label: 'Sail', className: 'bg-teal-400' },
   port: { label: 'Port loading', className: 'bg-teal-900 timeline-hatch' },
+  rail: { label: 'Train', className: 'bg-orange-400' },
+  station: {
+    label: 'Station loading',
+    className: 'bg-orange-900 timeline-hatch',
+  },
   work: { label: 'Work', className: 'bg-amber-400' },
   wait: { label: 'Timer', className: 'bg-violet-400' },
 }
@@ -38,7 +43,48 @@ function pieces(plan: PlanResponse): {
   plan.steps.forEach((step, i) => {
     const leg = legByStep.get(i)
     const to = `to ${i + 1}. ${step.siteLabel}`
-    if (leg) {
+    if (leg?.rail && (leg.railSec ?? 0) > 0) {
+      const rail = leg.rail
+      const railSec = leg.railSec ?? 0
+      const drive = Math.max(0, leg.travelSec - railSec)
+      const land = (leg.segments ?? []).filter((s) => s.mode === 'land')
+      const before = land.at(0)?.metres ?? 0
+      const after = land.at(-1)?.metres ?? 0
+      const share = before + after > 0 ? before / (before + after) : 0.5
+      const station = rail.stationSec
+      push({
+        kind: 'drive',
+        sec: drive * share,
+        step: i,
+        text: `Drive to ${rail.fromStation}`,
+      })
+      push({
+        kind: 'station',
+        sec: station / 2,
+        step: i,
+        text: `Load the train at ${rail.fromStation}`,
+      })
+      push({
+        kind: 'rail',
+        sec: railSec - station,
+        step: i,
+        text: `Train ${rail.fromStation} → ${rail.toStation}${
+          rail.loads > 1 ? ` · ${rail.loads} train loads` : ''
+        }${rail.approximate ? ' (estimate)' : ''}`,
+      })
+      push({
+        kind: 'station',
+        sec: station / 2,
+        step: i,
+        text: `Unload at ${rail.toStation}`,
+      })
+      push({
+        kind: 'drive',
+        sec: drive * (1 - share),
+        step: i,
+        text: `Drive ${to}`,
+      })
+    } else if (leg) {
       const sail = leg.sailSec ?? 0
       const drive = Math.max(0, leg.travelSec - sail)
       const sea = leg.sea

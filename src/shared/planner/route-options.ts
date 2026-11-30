@@ -132,7 +132,11 @@ export function toRouteOption(
   return {
     ...choice,
     id: optionId(choice),
-    label: optionLabel(choice),
+    // "+ rail" only when the plan rides a train; rail allowed but unused reads as road.
+    label: optionLabel({
+      ...choice,
+      rail: choice.rail === true && (plan.totals.railSec ?? 0) > 0,
+    }),
     ok: plan.ok,
     complete: plan.ok && plan.complete,
     activeSec: plan.totals.activeSec,
@@ -214,9 +218,10 @@ export function collapseUnusedShips(
       relabel.has(o.id)
         ? {
             ...o,
-            label: o.rail
-              ? `${o.transportName} + rail`
-              : `${o.transportName}, by road`,
+            label:
+              o.rail && o.railSec > 0
+                ? `${o.transportName} + rail`
+                : `${o.transportName}, by road`,
           }
         : o,
     )
