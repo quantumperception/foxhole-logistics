@@ -78,6 +78,12 @@ a {
     0 8px 24px rgb(0 0 0 / 0.45);
 }
 
+/* An element the tour keeps clickable: lifted above its click blocker. */
+.tour-raised {
+  position: relative;
+  z-index: 55;
+}
+
 .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--color-ink-700) transparent;

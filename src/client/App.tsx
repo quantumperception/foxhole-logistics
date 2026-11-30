@@ -3,15 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
+  CircleHelp,
   Construction,
   Crosshair,
   Flag,
   GitBranch,
   MapPin,
+  MessageSquare,
   OctagonX,
   Spline,
-  Trash2,
   TrainFront,
+  Trash2,
   Undo2,
   Wrench,
   X,
@@ -54,6 +56,13 @@ import {
 import type { RailDraft } from './map/map-rail'
 import { overlays, underlays } from './map/overlays'
 import WorldMap, { INITIAL_VIEW } from './map/WorldMap'
+import { FeedbackDialog } from './onboarding/FeedbackDialog'
+import {
+  TOUR_VERSION,
+  onboardingStore,
+  useOnboarding,
+} from './onboarding/onboarding'
+import { TOUR_STEPS, Tour } from './onboarding/Tour'
 import { PinSiteDialog } from './pinned/PinSiteDialog'
 import { RailImportDialog } from './rail/RailImportDialog'
 import { PlannerPanel } from './planner/PlannerPanel'
@@ -332,6 +341,12 @@ export default function App() {
   const [highlightStep, setHighlightStep] = useState<number | null>(null)
   const [dataMessage, setDataMessage] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  // First-visit tour: `auto` marks the one that opened on its own, which may lead to the
+  // feedback dialog.
+  const onboarding = useOnboarding()
+  const [tour, setTour] = useState<{ auto: boolean } | null>(null)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [tourWaitOver, setTourWaitOver] = useState(false)
   // Map labels switch to the UI font once it has loaded, so deck.gl builds its glyph
   // atlas from the right font.
   const [fontsReady, setFontsReady] = useState(false)
@@ -1142,10 +1157,39 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
-  const tabButton = (id: Tab, label: string) => (
+  // --- Tour ------------------------------------------------------------------------
+  const openTour = (auto: boolean) => {
+    setTab('site')
+    setMenu(null)
+    setTour({ auto })
+  }
+  const closeTour = (completed: boolean) => {
+    const firstEver = onboardingStore.get().seenVersion === 0
+    onboardingStore.markSeen()
+    track({ name: 'tour', data: { completed } })
+    if (tour?.auto && firstEver) setFeedbackOpen(true)
+    setTour(null)
+  }
+  const tourDue = onboarding.seenVersion < TOUR_VERSION
+  const tourAutoStarted = useRef(false)
+  // Wait for war data so the faction picker can be shown; give up after 5 s.
+  useEffect(() => {
+    if (!tourDue) return
+    const timer = setTimeout(() => setTourWaitOver(true), 5_000)
+    return () => clearTimeout(timer)
+  }, [tourDue])
+  useEffect(() => {
+    if (!tourDue || tourAutoStarted.current) return
+    if (!war && !tourWaitOver && !snapshot.isError) return
+    tourAutoStarted.current = true
+    openTour(true)
+  }, [tourDue, war, tourWaitOver, snapshot.isError])
+
+  const tabButton = (id: Tab, label: string, tourId?: string) => (
     <button
       type="button"
       role="tab"
+      data-tour={tourId}
       aria-selected={tab === id}
       onClick={() => setTab(id)}
       className={`-mb-px flex-1 border-b-2 px-2 py-2 font-display text-xs font-semibold uppercase tracking-[0.12em] ${
@@ -1162,9 +1206,31 @@ export default function App() {
     <div className="flex h-screen w-screen overflow-hidden bg-ink-950 text-ink-100">
       <aside className="flex w-80 shrink-0 flex-col border-r border-ink-800 bg-ink-900">
         <header className="space-y-3 border-b border-ink-800 p-4 pb-3">
-          <h1 className="font-display text-xl font-bold uppercase leading-none tracking-[0.16em] text-ink-50">
-            Foxhole <span className="text-khaki-400">Logistics</span>
-          </h1>
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="font-display text-xl font-bold uppercase leading-none tracking-[0.16em] text-ink-50">
+              Foxhole <span className="text-khaki-400">Logistics</span>
+            </h1>
+            <span data-tour="help" className="flex items-center gap-0.5">
+              <button
+                type="button"
+                title="Show the tour"
+                aria-label="Show the tour"
+                className="rounded-sm p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+                onClick={() => openTour(false)}
+              >
+                <CircleHelp className="size-4" />
+              </button>
+              <button
+                type="button"
+                title="Feedback and contact"
+                aria-label="Feedback and contact"
+                className="rounded-sm p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+                onClick={() => setFeedbackOpen(true)}
+              >
+                <MessageSquare className="size-4" />
+              </button>
+            </span>
+          </div>
           <ShardPicker shard={settings.shard} onChange={changeShard} />
           {war && snapshot.data ? (
             <WarStatus
@@ -1178,7 +1244,7 @@ export default function App() {
             <div className="text-xs text-ink-400">Waiting for war data…</div>
           )}
           {war && (
-            <div className="space-y-1">
+            <div className="space-y-1" data-tour="faction">
               <FactionPicker warId={war.warId} faction={faction} />
               {!faction && (
                 <div className="text-xs text-amber-300">
@@ -1190,38 +1256,40 @@ export default function App() {
         </header>
         <div role="tablist" className="flex border-b border-ink-700 px-2">
           {tabButton('site', 'Map')}
-          {tabButton('plan', run ? 'Run ●' : 'Plan a run')}
-          {tabButton('data', 'My data')}
+          {tabButton('plan', run ? 'Run ●' : 'Plan a run', 'plan-tab')}
+          {tabButton('data', 'My data', 'data-tab')}
         </div>
 
         <div className="scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
           {tab === 'site' && (
             <>
-              <section className="space-y-1">
-                <SectionTitle
-                  aside={
-                    <span className="text-[11px] tabular-nums text-ink-500">
-                      {visible.length.toLocaleString('en-US')} /{' '}
-                      {all.length.toLocaleString('en-US')}
-                    </span>
-                  }
-                >
-                  Show
-                </SectionTitle>
-                <FilterPanel
-                  filter={filter}
-                  onChange={setFilter}
-                  structures={all}
-                />
-              </section>
-              <section className="space-y-1">
-                <SectionTitle>Layers</SectionTitle>
-                <LayerPanel
-                  layers={mapLayers}
-                  immManifest={immManifest}
-                  roadsMissing={tracedRoads.isSuccess && !tracedRoads.data}
-                />
-              </section>
+              <div data-tour="filters" className="space-y-5">
+                <section className="space-y-1">
+                  <SectionTitle
+                    aside={
+                      <span className="text-[11px] tabular-nums text-ink-500">
+                        {visible.length.toLocaleString('en-US')} /{' '}
+                        {all.length.toLocaleString('en-US')}
+                      </span>
+                    }
+                  >
+                    Show
+                  </SectionTitle>
+                  <FilterPanel
+                    filter={filter}
+                    onChange={setFilter}
+                    structures={all}
+                  />
+                </section>
+                <section className="space-y-1">
+                  <SectionTitle>Layers</SectionTitle>
+                  <LayerPanel
+                    layers={mapLayers}
+                    immManifest={immManifest}
+                    roadsMissing={tracedRoads.isSuccess && !tracedRoads.data}
+                  />
+                </section>
+              </div>
               <section className="space-y-2">
                 <SectionTitle
                   aside={
@@ -1530,7 +1598,11 @@ export default function App() {
         </footer>
       </aside>
 
-      <main className="relative min-w-0 flex-1" onClick={() => setMenu(null)}>
+      <main
+        data-tour="map"
+        className="relative min-w-0 flex-1"
+        onClick={() => setMenu(null)}
+      >
         <WorldMap
           structures={visible}
           staticData={statics.data}
@@ -1944,6 +2016,12 @@ export default function App() {
           onClose={() => setRailImport(null)}
         />
       )}
+
+      {tour && <Tour steps={TOUR_STEPS} onClose={closeTour} />}
+      {feedbackOpen && (
+        <FeedbackDialog onClose={() => setFeedbackOpen(false)} />
+      )}
+
       {pinEdit && recipeData && (
         <PinSiteDialog
           data={recipeData}

@@ -27,6 +27,7 @@ type AnalyticsEvent =
   | { name: 'stockpile-imported'; data: { newSite: boolean } }
   | { name: 'site-pinned'; data?: undefined }
   | { name: 'shard-changed'; data: { shard: string } }
+  | { name: 'tour'; data: { completed: boolean } }
 
 declare global {
   interface Window {
