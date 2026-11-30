@@ -132,10 +132,10 @@ const vehicleRows = await cargo('vehicles', [
   'speed',
   'offspeed',
   'slots',
-  'crate_amount',
+  // Cargo turns underscores in result keys into spaces, so alias those fields.
+  'crate_amount=crateAmount',
   'TechID',
-  'build_location',
-  // Cargo turns underscores in result keys into spaces, so alias the field.
+  'build_location=buildLocation',
   'shippable_size=shippableSize',
   'version',
 ])
@@ -151,9 +151,9 @@ for (const v of vehicleRows) {
     speed: num(v.speed),
     offSpeed: num(v.offspeed),
     slots: num(v.slots),
-    crateAmount: num(v.crate_amount),
+    crateAmount: num(v.crateAmount),
     techId: v.TechID || null,
-    buildLocation: v.build_location || null,
+    buildLocation: v.buildLocation || null,
     shippableSize: shippableSize(v.shippableSize),
   })
 }
