@@ -31,7 +31,7 @@ import { immLayerDef } from '#/shared/imm'
 import { REGIONS } from '#/shared/regions'
 import { assetUrl } from '../asset-url'
 import { immImageUrl } from './map-assets'
-import { LABEL_HALO } from './label-style'
+import { labelScale, labelText } from './label-style'
 import {
   BLOCKED_LAYER_ID,
   PINNED_LAYER_ID,
@@ -86,6 +86,33 @@ const ROAD_TIER_RGBA: Record<number, [number, number, number, number]> = {
   1: [176, 112, 64, 230],
   2: [236, 154, 74, 230],
   3: [245, 245, 245, 235],
+}
+
+// Label sizes in px at zoom 0; `labelScale` grows them with zoom inside these bounds.
+const REGION_LABEL = { size: 21, min: 14, max: 18 }
+const TOWN_LABEL = { size: 17, min: 13, max: 22 }
+const LOCALITY_LABEL = { size: 14, min: 12, max: 18 }
+const GRID_LABEL_SIZE = 13
+
+// Region names only show zoomed out, where `labelScale` puts them near 16 px.
+const REGION_TEXT = labelText(16)
+const TOWN_TEXT = labelText(TOWN_LABEL.size)
+const LOCALITY_TEXT = labelText(LOCALITY_LABEL.size)
+const GRID_TEXT = labelText(GRID_LABEL_SIZE)
+
+// Structure icons are world-sized (`common` units), clamped to these pixel bounds.
+const ICON_SIZE = 34
+const ICON_SELECTED_SIZE = 46
+const ICON_MIN_PX = 15
+const ICON_MAX_PX = 44
+
+/** Town names sit just above the town's icon, whose on-screen size follows the zoom. */
+function townLabelOffset(zoom: number, labelPx: number): [number, number] {
+  const iconPx = Math.min(
+    Math.max(ICON_SIZE * 2 ** zoom, ICON_MIN_PX),
+    ICON_MAX_PX,
+  )
+  return [0, -Math.round(iconPx / 2 + labelPx / 2 + 2)]
 }
 
 const BRIDGE_RGBA: [number, number, number, number] = [120, 200, 255, 255]
@@ -329,6 +356,12 @@ export default function WorldMap(props: Props) {
   const zoom = viewState.zoom
   const showTowns = zoom >= TOWN_LABEL_ZOOM
   const overview = zoom < OVERVIEW_ZOOM
+  const textScale = labelScale(zoom)
+  const townPx = Math.min(
+    Math.max(TOWN_LABEL.size * textScale, TOWN_LABEL.min),
+    TOWN_LABEL.max,
+  )
+  const townOffset = townLabelOffset(zoom, townPx)
 
   const iconData = useMemo(
     () =>
@@ -450,10 +483,11 @@ export default function WorldMap(props: Props) {
       getPosition: (s) => [s.wx, s.wy],
       // World-sized icons shrink as the user zooms out, which keeps the overview readable.
       sizeUnits: 'common',
-      getSize: (s) => (s.key === props.selectedId ? 46 : 34),
+      getSize: (s) =>
+        s.key === props.selectedId ? ICON_SELECTED_SIZE : ICON_SIZE,
       // A floor high enough that icons stay recognisable on the overview.
-      sizeMinPixels: 15,
-      sizeMaxPixels: 44,
+      sizeMinPixels: ICON_MIN_PX,
+      sizeMaxPixels: ICON_MAX_PX,
       pickable: true,
       updateTriggers: { getSize: [props.selectedId] },
     }),
@@ -468,10 +502,13 @@ export default function WorldMap(props: Props) {
       },
       characterSet: 'auto',
       fontFamily: FONT,
-      getSize: 16,
+      getSize: REGION_LABEL.size,
+      sizeScale: textScale,
+      sizeMinPixels: REGION_LABEL.min,
+      sizeMaxPixels: REGION_LABEL.max,
       getColor: [235, 235, 225, 235],
       fontWeight: 700,
-      ...LABEL_HALO,
+      ...REGION_TEXT,
       wordBreak: 'break-word',
       maxWidth: 12,
     }),
@@ -483,10 +520,13 @@ export default function WorldMap(props: Props) {
       getPosition: (t) => t.position,
       characterSet: 'auto',
       fontFamily: FONT,
-      getSize: 13,
+      getSize: LOCALITY_LABEL.size,
+      sizeScale: textScale,
+      sizeMinPixels: LOCALITY_LABEL.min,
+      sizeMaxPixels: LOCALITY_LABEL.max,
       getColor: [230, 230, 220, 240],
       fontWeight: 600,
-      ...LABEL_HALO,
+      ...LOCALITY_TEXT,
     }),
     new TextLayer<MapLabel>({
       id: 'town-names',
@@ -496,11 +536,14 @@ export default function WorldMap(props: Props) {
       getPosition: (t) => t.position,
       characterSet: 'auto',
       fontFamily: FONT,
-      getSize: 15,
+      getSize: TOWN_LABEL.size,
+      sizeScale: textScale,
+      sizeMinPixels: TOWN_LABEL.min,
+      sizeMaxPixels: TOWN_LABEL.max,
       getColor: [245, 245, 235, 255],
       fontWeight: 600,
-      ...LABEL_HALO,
-      getPixelOffset: [0, -22],
+      ...TOWN_TEXT,
+      getPixelOffset: townOffset,
     }),
     new TextLayer<MapLabel>({
       id: 'grid-labels',
@@ -510,10 +553,10 @@ export default function WorldMap(props: Props) {
       getPosition: (t) => t.position,
       characterSet: 'auto',
       fontFamily: FONT,
-      getSize: 13,
+      getSize: GRID_LABEL_SIZE,
       getColor: [255, 255, 255, 170],
       fontWeight: 600,
-      ...LABEL_HALO,
+      ...GRID_TEXT,
     }),
     ...(props.overlayLayers ?? []),
   ]

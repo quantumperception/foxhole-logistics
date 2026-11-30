@@ -3,10 +3,13 @@
 
 import { PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import type { Layer } from '@deck.gl/core'
-import { LABEL_HALO } from './label-style'
+import { labelText } from './label-style'
 import type { BlockedPointRecord } from '../data/user-data'
 import type { PinnedSite } from '#/shared/pinned-site'
 import type { LogiPlan, PlanLeg } from '#/shared/planner/plan-run'
+
+const PORT_TEXT = labelText(12)
+const PINNED_TEXT = labelText(14)
 
 /** Ids of the overlay layers that show a hover card. */
 export const PINNED_LAYER_ID = 'pinned-sites'
@@ -198,7 +201,7 @@ export function overlays(args: {
           fontWeight: 600,
           getSize: 12,
           getColor: [153, 246, 228, 255],
-          ...LABEL_HALO,
+          ...PORT_TEXT,
           // Above the ring, clear of a route stop marker on the same spot.
           getPixelOffset: [0, -24],
         }),
@@ -330,7 +333,7 @@ export function overlays(args: {
         fontWeight: 600,
         getSize: 14,
         getColor: [255, 255, 255, 255],
-        ...LABEL_HALO,
+        ...PINNED_TEXT,
         getPixelOffset: [0, 18],
       }),
     )
