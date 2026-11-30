@@ -104,6 +104,26 @@ export interface JourneySegment {
   metres: number
 }
 
+/** A carrier network between terminals (ports for ships), as `journey` searches it. */
+interface TransferMode {
+  terminals: ReadonlyArray<string>
+  /** Carrier speed in m/s. */
+  speed: number
+  route: (from: string, to: string) => SeaRoute | null
+}
+
+interface TransferChoice {
+  from: string
+  to: string
+  /** Truck seconds to the first terminal and from the second. */
+  landSec: number
+  /** Carrier seconds including handling at both terminals. */
+  transferSec: number
+  handlingSec: number
+  route: SeaRoute
+  approximate: boolean
+}
+
 interface SeaRoute {
   points: Array<[number, number]>
   metres: number
@@ -391,50 +411,82 @@ export class Router {
       approximate: direct.approximate,
       enemyCoast: false,
     }
-    if (ship && this.sea && fromId !== toId && this.ports.length >= 2) {
-      let bestTotal = best.landSec
-      const reach = (a: string, b: string) => {
-        const c = this.cost(a, b)
-        return c.approximate && !this.cells ? Infinity : travelSeconds(c, speed)
-      }
-      for (const p1 of this.ports) {
-        const toPort = reach(fromId, p1)
-        if (!Number.isFinite(toPort) || toPort >= bestTotal) continue
-        const n1 = this.node(p1)
-        for (const p2 of this.ports) {
-          if (p1 === p2) continue
-          const n2 = this.node(p2)
-          const fromPort = reach(p2, toId)
-          const portSec = n1.transferSec + n2.transferSec
-          // Straight water is the shortest a ship can sail: skip pairs that cannot win.
-          const floor =
-            toPort +
-            fromPort +
-            portSec +
-            (Math.hypot(n1.x - n2.x, n1.y - n2.y) * METRES_PER_UNIT) /
-              ship.speed
-          if (!(floor < bestTotal)) continue
-          const route = this.seaRoute(p1, p2)
-          if (!route) continue
-          const seaSec = route.metres / ship.speed + portSec
-          const total = toPort + seaSec + fromPort
-          if (total < bestTotal) {
-            bestTotal = total
-            best = {
-              landSec: toPort + fromPort,
-              seaSec,
-              portSec,
-              via: { from: p1, to: p2 },
-              approximate:
-                this.cost(fromId, p1).approximate ||
-                this.cost(p2, toId).approximate,
-              enemyCoast: route.enemyCoast,
-            }
-          }
+    if (ship && this.sea && fromId !== toId) {
+      const found = this.viaTerminals(fromId, toId, speed, best.landSec, {
+        terminals: this.ports,
+        speed: ship.speed,
+        route: (a, b) => this.seaRoute(a, b),
+      })
+      if (found) {
+        best = {
+          landSec: found.landSec,
+          seaSec: found.transferSec,
+          portSec: found.handlingSec,
+          via: { from: found.from, to: found.to },
+          approximate: found.approximate,
+          enemyCoast: found.route.enemyCoast,
         }
       }
     }
     cache.set(key, best)
+    return best
+  }
+
+  /**
+   * Best road - carrier - road trip through a pair of terminals that beats `bestTotal`
+   * seconds, or null. A terminal is joined to a point by real roads, or by a straight-line
+   * guess only when the water grid shows that line stays on land; without the grid,
+   * guesses never reach a terminal.
+   */
+  private viaTerminals(
+    fromId: string,
+    toId: string,
+    speed: SpeedProfile,
+    bestTotal: number,
+    mode: TransferMode,
+  ): TransferChoice | null {
+    if (mode.terminals.length < 2) return null
+    let best: TransferChoice | null = null
+    const reach = (a: string, b: string) => {
+      const c = this.cost(a, b)
+      return c.approximate && !this.cells ? Infinity : travelSeconds(c, speed)
+    }
+    for (const p1 of mode.terminals) {
+      const toTerminal = reach(fromId, p1)
+      if (!Number.isFinite(toTerminal) || toTerminal >= bestTotal) continue
+      const n1 = this.node(p1)
+      for (const p2 of mode.terminals) {
+        if (p1 === p2) continue
+        const n2 = this.node(p2)
+        const fromTerminal = reach(p2, toId)
+        const handlingSec = n1.transferSec + n2.transferSec
+        // A straight line is the shortest a carrier can travel: skip pairs that cannot win.
+        const floor =
+          toTerminal +
+          fromTerminal +
+          handlingSec +
+          (Math.hypot(n1.x - n2.x, n1.y - n2.y) * METRES_PER_UNIT) / mode.speed
+        if (!(floor < bestTotal)) continue
+        const route = mode.route(p1, p2)
+        if (!route) continue
+        const transferSec = route.metres / mode.speed + handlingSec
+        const total = toTerminal + transferSec + fromTerminal
+        if (total < bestTotal) {
+          bestTotal = total
+          best = {
+            from: p1,
+            to: p2,
+            landSec: toTerminal + fromTerminal,
+            transferSec,
+            handlingSec,
+            route,
+            approximate:
+              this.cost(fromId, p1).approximate ||
+              this.cost(p2, toId).approximate,
+          }
+        }
+      }
+    }
     return best
   }
 
