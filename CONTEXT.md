@@ -31,13 +31,30 @@ code, tests and UI. Decisions live in `docs/adr/`.
   **Active time** excludes those waits; **elapsed time** includes them.
 - **Road graph**: the roads trucks can use, traced from the region art. Every edge has a
   tier (mud, dirt or paved); traced edges are dirt.
-- **Blocked point**: a user mark that removes nearby road edges and water (e.g. a destroyed
-  bridge).
+- **Blocked point**: a user mark that removes nearby road edges and water (e.g. a cratered
+  road).
+- **Bridge**: a stretch of road with water on both sides, longer than about 13 m. Named after
+  its locality when that label says "Bridge" or "Crossing", else "Bridge near _locality_".
+- **Destroyed bridge**: a bridge the user has marked down. It cuts only that bridge, never
+  the road beside it; it is a state of the bridge, not a blocked point.
 - **Port**: a place where cargo moves between truck and ship: a friendly Seaport or a dock.
 - **Dock**: a pinned site capability marking a player-made place where ships load and unload.
+- **Rail station**: a pinned site capability marking where trains load and unload.
+- **Rail link**: user-entered rail joining two rail stations, or a rail station or junction to
+  a junction. A **straight link** joins two stations and is timed as an estimate; **drawn
+  track** follows the points the user drew.
+- **Junction**: where the end of drawn track meets other drawn track. Nothing loads there.
+  Tracks that only cross do not connect.
+- **Broken link**: a rail link whose station or junction is gone. Kept, but unusable until
+  fixed.
+- **Terminal**: a port or a rail station: where cargo moves between truck and another
+  transport.
+- **Train**: a Black Bolt pulling 1-14 flatbed cars, chosen per run.
+- **Shippable size**: Medium, Large, Extra Large or Unpackageable. It decides whether a
+  vehicle fits on a flatbed car, a Barge or a Freighter.
 - **Enemy coast**: water close to an enemy-held town base, relic base or keep.
 - **Route option**: one way to do a whole run, differing in truck, ship, or whether ships
-  are used at all.
+  or rail are used at all.
 - **Recommendation**: the route option the planner suggests instead of the current one,
   and how much time it saves.
 - **Snapshot**: the aggregated view of all regions, built in the browser from War API
@@ -49,3 +66,4 @@ code, tests and UI. Decisions live in `docs/adr/`.
 - "Facility" for world structures: facilities are player-built, so they are pinned sites.
 - "Inventory" for API data: the API has none; only imported stockpiles have contents.
 - "Navigation option" or "alternative": say route option.
+- "Line", "railway" or "track" on their own: say rail link, straight link or drawn track.

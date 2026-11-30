@@ -81,3 +81,33 @@ Date: 2026-11-27. Status: accepted.
   the planner says what allowing it would give, and leaves the choice to the user.
 - Truck, ship and ships on or off are stored on the run. Applying a route option re-plans
   the steps not ticked off, like "re-plan remaining steps".
+
+## Amendment (2026-11-30): bridges, rail and vehicle sizes
+
+- **Bridges** are kept in the road graph: `roads.bin` version 2 adds a flags byte per edge,
+  and bit 0 marks a bridge. A bridge is road with water on both sides for at least about
+  13 m, whether the tracing joined a gap over a river or followed a deck drawn in the art.
+  Gap joins over dry land, ravines and narrow streams stay plain roads.
+- A **destroyed bridge** cuts only that bridge's edges, so the road along the bank beside it
+  stays open. Marks are stored as points and matched to the nearest bridge within about
+  85 m; one that no longer matches a bridge (the graph was rebuilt) falls back to a blocked
+  circle, so the crossing stays cut. Ships pass under bridges. Legs list the bridges they
+  cross, and an open run warns when one of them is marked destroyed.
+- **Rail** is entered by the user (ADR 0007): rail links between pinned rail stations, as
+  straight links or drawn track. A straight link is timed as its straight length times
+  1.3, the road guess's detour factor, and flagged as an estimate.
+- A leg may go truck, train, truck between two rail stations when that is quicker or the
+  only way, like truck, ship, truck between ports. A leg uses at most one of ship or train;
+  chains are not modelled. Rail is used automatically, and route options compare with it
+  off; options that may use rail but never do read as by road.
+- A **train** is a BMS Black Bolt (8 m/s, from the recipe data) pulling 1 to 14 flatbed cars,
+  default 4, a run setting. Each car takes one shippable: a 60-crate container (the same
+  estimate as the Freighter) or one packaged vehicle. ESTIMATE: 60 s at each station plus
+  45 s per car loaded or unloaded, with a crane assumed. The train is assumed waiting at
+  the first station, and trucks and the train each make their own number of trips.
+- Rail on enemy ground is closed in safe mode and flagged otherwise; blocked points cut rail
+  as they cut roads. Straight links are checked along their line.
+- **Vehicle sizes** come from the wiki's `shippable_size`. A flatbed car, a Barge and a
+  Freighter each take a Medium or Large vehicle; the Light Freighter none; Extra Large,
+  Unpackageable and unknown sizes never ride. This supersedes the Barge being the only
+  ship that can carry the built vehicle. A vehicle riding a train is packaged and craned onto a flatbed car.

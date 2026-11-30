@@ -21,6 +21,8 @@ recipes. Everything else must come from other sources.
 | Item icons                 | `GICodeWarrior/fir` icon set (Update 63) | **none** (Siege Camp art, fair use) |
 | Road graph                 | LogiWaze `road_source.geojson`           | **none**                            |
 | Sea graph                  | water pixels of our region art           | CC BY-NC 4.0 (derived, committed)   |
+| Vehicle shippable size     | foxhole.wiki.gg Cargo `vehicles` table   | CC BY-NC-SA 4.0                     |
+| Rail network               | entered by the user (ADR 0007)           | user's own data                     |
 
 - The app is non-commercial and shows attribution in the UI and `public/ATTRIBUTION.txt`.
 - LogiWaze road data is used for private local use only. The downloaded source and the

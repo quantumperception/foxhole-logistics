@@ -77,9 +77,16 @@ its data stays in the gitignored `.data-cache/` and is never committed or deploy
 ## Known limits
 
 - Trucks drive; ships sail between friendly ports (Seaports, or pinned sites marked as
-  docks) when that is quicker or the only way, so crossing water always means a ship
-  between two ports. Bridges and rail are not modelled. Right-click the map to block a
-  road or a stretch of water.
+  docks), and trains run between your rail stations, when that is quicker or the only way.
+  A leg uses at most one ship or train, and ferries are not modelled. Right-click the map to
+  block a road or a stretch of water, or to mark a bridge destroyed.
+- Rail is not on any map or API, so you enter it: pin rail stations, link them, and draw
+  the track for exact times (straight links are estimates). Share it with your regiment as
+  text from My data. Station loading times and train capacity are estimates, and a train
+  is assumed to be waiting at the first station.
+- Bridges are found where the traced road has water on both sides; a bridge over a ravine
+  is a plain road (block it with a road block). A flatbed truck never carries a vehicle:
+  vehicles are driven, shipped or put on a train.
 - Sea lanes are read from the region art as a coarse grid, so shallows, reefs, narrow
   rivers and ship draught are ignored. Ship speeds come from the wiki; Freighter capacity,
   port loading time and enemy-coast range are estimates, and a ship is assumed to be
