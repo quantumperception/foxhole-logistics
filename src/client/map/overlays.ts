@@ -22,6 +22,12 @@ export interface RouteStop {
   steps: Array<number>
 }
 
+/** A port the plan's ships load or unload at. */
+interface Port {
+  position: [number, number]
+  label: string
+}
+
 export function underlays(args: {
   stockpileSites: ReadonlyArray<{ wx: number; wy: number; aging: boolean }>
 }): Array<Layer> {
@@ -119,9 +125,41 @@ export function overlays(args: {
     const sailed = plan.legs.flatMap((l) =>
       (l.segments ?? [])
         .filter((s) => s.mode === 'sea')
-        .map((s) => ({ path: s.path, toStep: l.toStep })),
+        .map((s) => ({
+          path: s.path,
+          toStep: l.toStep,
+          enemyCoast: l.sea?.enemyCoast === true,
+        })),
     )
+    const ports = new Map<string, Port>()
+    for (const l of plan.legs) {
+      const sea = l.segments?.find((s) => s.mode === 'sea')
+      if (!sea || !l.sea) continue
+      const ends: Array<[[number, number], string]> = [
+        [sea.path[0], l.sea.fromPort],
+        [sea.path[sea.path.length - 1], l.sea.toPort],
+      ]
+      for (const [position, label] of ends) {
+        ports.set(label, { position, label })
+      }
+    }
     if (sailed.length > 0) {
+      // Sea legs that pass enemy-held coast get a wide amber edge under the teal line.
+      const risky = sailed.filter((s) => s.enemyCoast)
+      if (risky.length > 0) {
+        layers.push(
+          new PathLayer<(typeof risky)[number]>({
+            id: 'route-sea-danger',
+            data: risky,
+            getPath: (s) => s.path,
+            getColor: [245, 158, 11, 220],
+            getWidth: 10,
+            widthUnits: 'pixels',
+            capRounded: true,
+            jointRounded: true,
+          }),
+        )
+      }
       layers.push(
         new PathLayer<{ path: Array<[number, number]>; toStep: number }>({
           id: 'route-sea',
@@ -136,6 +174,33 @@ export function overlays(args: {
           capRounded: true,
           jointRounded: true,
           updateTriggers: { getColor: [args.highlightStep] },
+        }),
+        new ScatterplotLayer<Port>({
+          id: 'route-ports',
+          data: [...ports.values()],
+          getPosition: (p) => p.position,
+          getRadius: 9,
+          radiusUnits: 'pixels',
+          stroked: true,
+          filled: true,
+          getFillColor: [10, 12, 16, 200],
+          getLineColor: [45, 212, 191, 255],
+          getLineWidth: 3,
+          lineWidthUnits: 'pixels',
+        }),
+        new TextLayer<Port>({
+          id: 'route-port-names',
+          data: [...ports.values()],
+          getPosition: (p) => p.position,
+          getText: (p) => p.label,
+          characterSet: 'auto',
+          fontFamily: FONT,
+          fontWeight: 600,
+          getSize: 12,
+          getColor: [153, 246, 228, 255],
+          ...LABEL_HALO,
+          // Above the ring, clear of a route stop marker on the same spot.
+          getPixelOffset: [0, -24],
         }),
       )
     }

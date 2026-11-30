@@ -112,10 +112,32 @@ plan.steps.forEach((s, i) => {
   const leg = plan.legs.find((l) => l.toStep === i)
   if (leg) {
     console.log(
-      `      ↓ ${formatDistance(leg.metres)}, ${formatDuration(leg.travelSec)}, ${leg.loads} load(s), ${leg.path.length} points${leg.approximate ? ', approximate' : ''}${leg.sea ? `, by sea ${leg.sea.fromPort} -> ${leg.sea.toPort}` : ''}`,
+      `      ↓ ${formatDistance(leg.metres)}, ${formatDuration(leg.travelSec)}, ${leg.loads} load(s), ${leg.path.length} points${leg.approximate ? ', approximate' : ''}${leg.sea ? `, by sea ${leg.sea.fromPort} -> ${leg.sea.toPort} (${leg.sea.ship}, sail ${formatDuration(leg.sailSec ?? 0)}, road only ${leg.sea.landOnlySec == null ? 'none' : formatDuration(leg.sea.landOnlySec)}${leg.sea.enemyCoast ? ', enemy coast' : ''})` : ''}`,
     )
   }
   console.log(`  ${i + 1}. ${s.title} @ ${s.siteLabel}`)
 })
 for (const m of plan.missing) console.log(`  MISSING: ${m}`)
 for (const w of plan.warnings) console.log(`  note: ${w}`)
+if (plan.options) {
+  console.log(`route options (${plan.comparison}):`)
+  for (const o of plan.options) {
+    const flags = [
+      o.current ? 'current' : '',
+      plan.recommendation?.optionId === o.id ? 'RECOMMENDED' : '',
+      o.ok ? '' : 'no route',
+      o.ok && !o.complete ? 'incomplete' : '',
+      o.enemyCoast ? 'enemy coast' : '',
+    ].filter(Boolean)
+    console.log(
+      `  ${o.label.padEnd(48)} ${o.ok ? formatDuration(o.activeSec).padStart(12) : '-'.padStart(12)}  ${flags.join(', ')}`,
+    )
+  }
+}
+if (plan.recommendation)
+  console.log(`recommendation: ${plan.recommendation.reason}`)
+if (plan.unsafeInfo) {
+  console.log(
+    `with enemy ground allowed: ${formatDuration(plan.unsafeInfo.activeSec)}`,
+  )
+}

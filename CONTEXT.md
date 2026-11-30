@@ -30,7 +30,15 @@ code, tests and UI. Decisions live in `docs/adr/`.
   **Active time** excludes those waits; **elapsed time** includes them.
 - **Road graph**: the roads trucks can use, traced from the region art. Every edge has a
   tier (mud, dirt or paved); traced edges are dirt.
-- **Blocked point**: a user mark that removes nearby road edges (e.g. a destroyed bridge).
+- **Blocked point**: a user mark that removes nearby road edges and water (e.g. a destroyed
+  bridge).
+- **Port**: a place where cargo moves between truck and ship: a friendly Seaport or a dock.
+- **Dock**: a pinned site capability marking a player-made place where ships load and unload.
+- **Enemy coast**: water close to an enemy-held town base, relic base or keep.
+- **Route option**: one way to do a whole run, differing in truck, ship, or whether ships
+  are used at all.
+- **Recommendation**: the route option the planner suggests instead of the current one,
+  and how much time it saves.
 - **Snapshot**: the aggregated view of all regions, built in the browser from War API
   responses and refreshed on a poll. Each visitor has their own.
 
@@ -39,3 +47,4 @@ code, tests and UI. Decisions live in `docs/adr/`.
 - "Base" on its own: say town base, relic base, keep, or bunker base (a pinned site).
 - "Facility" for world structures: facilities are player-built, so they are pinned sites.
 - "Inventory" for API data: the API has none; only imported stockpiles have contents.
+- "Navigation option" or "alternative": say route option.

@@ -16,6 +16,10 @@ export interface Settings {
   allowMpf: boolean
   allowMines: boolean
   safeRoutesOnly: boolean
+  /** New runs sail between ports when that is quicker or the only way. */
+  defaultUseSea: boolean
+  /** Ship new runs sail; empty for the planner's default ship. */
+  defaultShipName: string
   /** Items and vehicles the user marked as not yet unlocked by tech. */
   lockedTech: Array<string>
 }
@@ -28,6 +32,8 @@ export const DEFAULT_SETTINGS: Settings = {
   allowMpf: false,
   allowMines: false,
   safeRoutesOnly: true,
+  defaultUseSea: true,
+  defaultShipName: '',
   lockedTech: [],
 }
 

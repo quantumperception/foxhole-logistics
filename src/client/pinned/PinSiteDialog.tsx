@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Button, Dialog, SectionTitle, inputClass } from '../ui'
 import { PINNED_KIND_LABELS, facilityCapabilities } from '#/shared/pinned-site'
-import { capabilityOf } from '#/shared/planner/site-kinds'
+import { DOCK_CAPABILITY, capabilityOf } from '#/shared/planner/site-kinds'
 import type { PinnedSite, PinnedSiteKind } from '#/shared/pinned-site'
 import type { RecipeData } from '#/shared/planner/recipe-types'
 
@@ -79,6 +79,26 @@ export function PinSiteDialog(props: Props) {
                 ),
               )}
             </select>
+          </label>
+        </div>
+
+        <div className="space-y-1">
+          <SectionTitle>Logistics</SectionTitle>
+          <label className="flex items-start gap-2 text-xs text-ink-100">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={caps.has(DOCK_CAPABILITY)}
+              onChange={() => toggle(DOCK_CAPABILITY)}
+            />
+            <span>
+              Dock: ships load and unload here
+              <span className="block text-ink-400">
+                The planner can use it as a port, like a friendly Seaport, with
+                slower crane loading. It must be within about 300 m of open
+                water.
+              </span>
+            </span>
           </label>
         </div>
 

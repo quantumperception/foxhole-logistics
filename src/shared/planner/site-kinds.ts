@@ -17,6 +17,9 @@ const WORLD_SOURCES: Record<string, Array<number>> = {
 
 export const MPF_SOURCE = 'Mass Production Factory'
 
+/** Pinned site capability: ships load and unload here, so it is a port. */
+export const DOCK_CAPABILITY = 'Dock'
+
 export function isWorldSource(source: string): boolean {
   return source in WORLD_SOURCES
 }

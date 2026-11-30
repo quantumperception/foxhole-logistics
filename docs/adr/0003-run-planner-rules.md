@@ -41,3 +41,43 @@ Date: 2026-11-27. Status: accepted.
   heuristic is benchmarked against LogiWaze before it is adopted.
 - Road ends that face each other across a gap of 40 m or less are joined, so bridges drawn
   faintly or not at all still connect; blocked points cut destroyed ones.
+
+## Amendment (2026-11-30): ships, ports and route options
+
+- A **port** is a friendly Seaport or a pinned site with the Dock capability. Loading or
+  unloading takes 180 s at a Seaport and 270 s at a dock (mobile crane). Both are estimates.
+- The user picks the ship per run: Barge (BMS Aquatipper), Freighter (BMS Ironship) or
+  Light Freighter (Das Krokodil); Freighter is the default. Speeds are the wiki's (5.5, 6.2
+  and 6.63 m/s). Capacity: Barge 15 slots plus one vehicle; Light Freighter 62; Freighter 310,
+  an estimate that its five-shippable hold is filled with 60-crate containers.
+- A ship is still assumed to be waiting at the first port, and every sea route option says
+  so. Bringing the ship from a home port is not modelled.
+- On a vehicle run, once the vehicle is built only a ship that can carry it (the Barge) may
+  sail; otherwise those legs stay on land, or have no route.
+- **Enemy coast** is water within about 650 m of an enemy town base, relic base or keep (an
+  estimate of coastal gun range). Open sea far from any base is never enemy coast. With
+  "Avoid enemy-held ground and coast" on, ships may not enter it, except the water within
+  about 430 m of a port, so a port near the front can still load. With it off, sea legs may
+  cross it and are flagged. Blocked points close water as well as roads.
+- Straight-line guesses (no road data at one end) respect water. One that crosses more
+  than about 220 m of open water on the water grid is no route, not a drive. One that stays
+  on land may now join a point to a port, which supersedes "only real roads lead to a
+  port"; without the water grid, guesses still never reach a port. When nothing joins the
+  destination to a port, the plan says so and suggests pinning a dock on its shore, since
+  islets without a Seaport are reached by landing on a beach.
+- Sea paths are straightened over the water grid (any straight line that stays on
+  navigable cells), and ships are timed on the straightened path that is drawn.
+- Rivers are not routed on purpose. Wide river stretches and lakes are in the sea graph,
+  narrow rivers mostly are not, and ships only sail between ports on connected water.
+- **Route options**: after planning, the planner re-plans the same run (same stock) with
+  every truck, with and without ships, and with every ship when the run sails or carries a
+  vehicle, at most 10 plans. A ship option that never sails is shown once, as by road.
+  Runs with more than 12 steps, or that took over 1.5 s to plan, compare only on request.
+- **Recommendation** order: complete plans, then plans that meet the deadline, then least
+  active time; within 60 s, no enemy coast and then fewer loads win. A switch is suggested
+  only when it saves at least 60 s, or when it finishes the run or meets the deadline and
+  the current plan does not.
+- Allowing enemy ground is never a route option. When safe mode leaves no complete plan,
+  the planner says what allowing it would give, and leaves the choice to the user.
+- Truck, ship and ships on or off are stored on the run. Applying a route option re-plans
+  the steps not ticked off, like "re-plan remaining steps".
