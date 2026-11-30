@@ -8,6 +8,8 @@ export interface Shard {
   /** Short qualifier shown next to the label. */
   detail: string
   baseUrl: string
+  /** A live game shard, as opposed to the Dev Branch test server. */
+  live: boolean
 }
 
 export const SHARDS = [
@@ -16,24 +18,28 @@ export const SHARDS = [
     label: 'Able',
     detail: 'Live-1',
     baseUrl: 'https://war-service-live.foxholeservices.com/api',
+    live: true,
   },
   {
     id: 'baker',
     label: 'Baker',
     detail: 'Live-2',
     baseUrl: 'https://war-service-live-2.foxholeservices.com/api',
+    live: true,
   },
   {
     id: 'charlie',
     label: 'Charlie',
     detail: 'Live-3',
     baseUrl: 'https://war-service-live-3.foxholeservices.com/api',
+    live: true,
   },
   {
     id: 'dev',
     label: 'Dev Branch',
     detail: 'test server',
     baseUrl: 'https://war-service-dev.foxholeservices.com/api',
+    live: false,
   },
 ] as const satisfies ReadonlyArray<Shard>
 
