@@ -8,6 +8,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
+import { analyticsScripts } from '../client/analytics'
 
 import appCss from '../styles.css?url'
 
@@ -37,6 +38,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
         href: appCss,
       },
     ],
+    scripts: analyticsScripts,
   }),
   shellComponent: RootDocument,
 })

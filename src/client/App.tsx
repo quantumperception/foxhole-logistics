@@ -17,6 +17,7 @@ import {
 } from './data/user-data'
 import { DEFAULT_FILTER, FilterPanel } from './filters/FilterPanel'
 import { HoverHint, MapMenu, MapTooltip } from './hover/MapTooltip'
+import { track } from './analytics'
 import { BlockCard, PinCard, StartCard, StopCard } from './hover/OverlayCards'
 import { StructureInfo, TEAM_BG, TEAM_TEXT } from './hover/StructureInfo'
 import { LayerPanel } from './map/LayerPanel'
@@ -552,6 +553,7 @@ export default function App() {
         plan,
         done: [],
       })
+      track({ name: 'plan-run', data: { goal: core.goal.kind } })
     } catch (err) {
       setPlanError(err instanceof Error ? err.message : 'Planning failed.')
     } finally {
@@ -1294,6 +1296,10 @@ export default function App() {
                 ),
             )
             void stockpileRepo.replaceAll([...kept, stockpile])
+            track({
+              name: 'stockpile-imported',
+              data: { newSite: newPin !== null },
+            })
             setSelectedId(stockpile.siteId)
             const pos = newPin
               ? { wx: newPin.wx, wy: newPin.wy }
@@ -1318,6 +1324,7 @@ export default function App() {
           onClose={() => setPinEdit(null)}
           onSave={(site) => {
             void pinnedSiteRepo.upsert(site)
+            if (pinEdit.isNew) track({ name: 'site-pinned' })
             setSelectedId(site.id)
             setTab('site')
             setPinEdit(null)

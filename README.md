@@ -13,7 +13,9 @@ Foxhole world map with stockpile import and a logistics run planner.
 - **Pinned sites**: mark player facilities and bunker bases the API cannot show.
 
 Domain terms are in [CONTEXT.md](CONTEXT.md); decisions are in [docs/adr](docs/adr).
-Everything you enter is stored in your browser only.
+Everything you enter is stored in your browser only. The public site counts visits and
+feature use (plans made, stockpiles imported, sites pinned) through cookieless
+[Umami](https://umami.is) analytics; nothing you type or import is sent.
 
 ## Run it
 
@@ -28,7 +30,9 @@ server.
 ## Deploy
 
 Every push to `main` deploys to GitHub Pages through `.github/workflows/pages.yml` (set
-the repository's Pages source to GitHub Actions). To try the Pages build locally:
+the repository's Pages source to GitHub Actions). Usage counts are on only when the
+repository variable `UMAMI_WEBSITE_ID` holds the site's Umami Cloud website ID
+([ADR 0005](docs/adr/0005-usage-analytics.md)). To try the Pages build locally:
 
 ```powershell
 $env:BASE_PATH = '/foxhole-logistics/'; npm run build
