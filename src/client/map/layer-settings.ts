@@ -16,6 +16,8 @@ export interface MapLayerSettings {
   grid: boolean
   /** Road graph traced from the region art (the one the planner routes on). */
   tracedRoads: boolean
+  /** Bridges found in the traced roads, destroyed ones in red. */
+  bridges: boolean
   /** Selected Improved Map Mod base layer folder, or null for the region art. */
   immBase: string | null
   /** Selected Improved Map Mod overlay folders. */
@@ -32,6 +34,7 @@ export const DEFAULT_LAYERS: MapLayerSettings = {
   victoryBases: true,
   grid: false,
   tracedRoads: false,
+  bridges: true,
   immBase: null,
   immOverlays: [],
 }

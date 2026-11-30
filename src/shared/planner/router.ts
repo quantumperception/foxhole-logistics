@@ -4,8 +4,10 @@
 // graph to the sea graph; one router serves every truck, every ship and land-only legs.
 
 import { METRES_PER_UNIT } from '../hex-layout'
+import { bridgesOnPath } from './bridges'
 import { nearestVertex, pathTo, shortestPaths } from './road-graph'
 import { polylineLength, seaCells, smoothPath, waterAlong } from './sea-path'
+import type { Bridge, BridgeIndex } from './bridges'
 import type { RoadGraph, ShortestPaths, SpeedProfile } from './road-graph'
 import type { SeaCells } from './sea-path'
 
@@ -59,6 +61,20 @@ export interface SeaNetwork {
   blocked?: (v: number) => boolean
   /** Water near enemy-held coast, flagged when a route crosses it. */
   danger?: (v: number) => boolean
+}
+
+/** Road-graph extras: edges that are cut, and the bridges to report on paths. */
+export interface RoadExtras {
+  /** Per input edge: 1 when it may not be used (a destroyed bridge). */
+  blockedEdge?: Uint8Array | null
+  bridges?: BridgeIndex | null
+}
+
+/** A road path, with the bridges it crosses in order. */
+export interface RoadPath {
+  points: Array<[number, number]>
+  metres: number
+  bridges: Array<Bridge>
 }
 
 /** A ship as the router needs it. */
@@ -115,6 +131,7 @@ export class Router {
     private graph: RoadGraph | null,
     private blocked?: (v: number) => boolean,
     private sea: SeaNetwork | null = null,
+    private roads: RoadExtras = {},
   ) {
     if (sea?.cell) this.cells = seaCells(sea.graph, sea.cell)
   }
@@ -222,6 +239,7 @@ export class Router {
       s = shortestPaths(this.graph!, vertex, {
         speed: { road: 1, offRoad: 1 },
         blocked: this.blocked,
+        blockedEdge: this.roads.blockedEdge,
       })
       this.searches.set(vertex, s)
     }
@@ -265,10 +283,7 @@ export class Router {
   }
 
   /** Polyline in world coordinates and its real length in metres. */
-  path(
-    fromId: string,
-    toId: string,
-  ): { points: Array<[number, number]>; metres: number } {
+  path(fromId: string, toId: string): RoadPath {
     const a = this.node(fromId)
     const b = this.node(toId)
     const straight = {
@@ -277,6 +292,7 @@ export class Router {
         [b.x, b.y],
       ] as Array<[number, number]>,
       metres: Math.hypot(a.x - b.x, a.y - b.y) * METRES_PER_UNIT,
+      bridges: [],
     }
     if (!this.graph || a.vertex === -1 || b.vertex === -1) {
       return { ...straight, metres: straight.metres * DETOUR_FACTOR }
@@ -285,6 +301,7 @@ export class Router {
     const found = pathTo(this.graph, this.search(a.vertex), b.vertex)
     if (!found) return straight
     const g = this.graph
+    const bridges = this.roads.bridges
     return {
       points: [
         [a.x, a.y],
@@ -292,6 +309,7 @@ export class Router {
         [b.x, b.y],
       ],
       metres: found.metres + a.connectorMetres + b.connectorMetres,
+      bridges: bridges ? bridgesOnPath(g, bridges, found.vertices) : [],
     }
   }
 
@@ -431,6 +449,7 @@ export class Router {
     metres: number
     segments: Array<JourneySegment>
     via: { from: string; to: string } | null
+    bridges: Array<Bridge>
   } {
     const j = this.journey(fromId, toId, speed, ship)
     if (!j.via) {
@@ -454,6 +473,7 @@ export class Router {
       metres: segments.reduce((m, s) => m + s.metres, 0),
       segments,
       via: j.via,
+      bridges: [...first.bridges, ...last.bridges],
     }
   }
 }

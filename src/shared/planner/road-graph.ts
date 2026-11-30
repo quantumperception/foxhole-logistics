@@ -188,6 +188,8 @@ export interface RouteOptions {
   speed: SpeedProfile
   /** Vertices that may not be entered (enemy ground, blocked points). */
   blocked?: (v: number) => boolean
+  /** Per input edge (adjEdge): 1 when it may not be used, e.g. a destroyed bridge. */
+  blockedEdge?: Uint8Array | null
 }
 
 class MinHeap {
@@ -259,6 +261,7 @@ export function shortestPaths(
     for (let i = g.adjStart[v]; i < g.adjStart[v + 1]; i++) {
       const w = g.adj[i]
       if (opts.blocked && opts.blocked(w)) continue
+      if (opts.blockedEdge && opts.blockedEdge[g.adjEdge[i]]) continue
       const nt =
         t + g.adjLen[i] / (opts.speed.road * (TIER_FACTOR[g.adjTier[i]] ?? 1))
       if (nt < time[w]) {

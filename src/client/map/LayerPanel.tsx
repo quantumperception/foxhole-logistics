@@ -45,6 +45,12 @@ const TOGGLES: Array<{
     label: 'Roads (traced)',
     title: 'The road network the planner routes on, coloured by road tier',
   },
+  {
+    key: 'bridges',
+    label: 'Bridges',
+    title:
+      'Bridges on the traced roads (when zoomed in). Right-click one to mark it destroyed',
+  },
 ]
 
 export function LayerPanel(props: {

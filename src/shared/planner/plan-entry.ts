@@ -3,6 +3,7 @@
 // Pure given its inputs; the client runs it in a Web Worker.
 
 import { isControlPoint } from '../icon-catalog'
+import { findBridges, resolveBlocks } from './bridges'
 import {
   blockedMask,
   blockedPointMask,
@@ -21,6 +22,7 @@ import {
 import { Router } from './router'
 import { SEA_CELL } from './sea-grid'
 import { pickShip, shipOptions } from './vessels'
+import type { BridgeIndex } from './bridges'
 import type { BlockedPoint, ControlPoint } from './control'
 import type { LogiPlan, PlanSite, Transport } from './plan-run'
 import type { RecipeData } from './recipe-types'
@@ -165,6 +167,8 @@ const DEFAULT_TRANSPORT: Transport = {
 
 export interface PlannerCache {
   graph: RoadGraph | null
+  /** Bridges in `graph`, for destroyed-bridge marks and leg descriptions. */
+  bridges: BridgeIndex | null
   /** Navigable water for ships; null disables sea legs. */
   seaGraph: RoadGraph | null
   /** Nearest control point per road vertex, valid for `controlKey`. */
@@ -183,6 +187,7 @@ export function createPlannerCache(
 ): PlannerCache {
   return {
     graph,
+    bridges: graph ? findBridges(graph) : null,
     seaGraph,
     nearest: null,
     seaNearest: null,
@@ -216,6 +221,9 @@ export function planRequest(
     cache.seaNearest = null
     cache.controlKey = key
   }
+  // Destroyed bridges cut their own edges; everything else is a circle.
+  const blocks = resolveBlocks(cache.bridges, req.blockedPoints)
+  const roads = { blockedEdge: blocks.edgeMask, bridges: cache.bridges }
   const roadsBlocked = (safe: boolean) => {
     if (!graph) return undefined
     cache.nearest ??= nearestControlPoints(graph, control)
@@ -225,7 +233,7 @@ export function planRequest(
       control,
       req.faction,
       safe,
-      req.blockedPoints,
+      blocks.points,
     )
     return (v: number) => mask[v] === 1
   }
@@ -234,7 +242,7 @@ export function planRequest(
     if (!g || !graph) return null
     cache.seaNearest ??= nearestControlPoints(g, control)
     const danger = seaDangerMask(g, cache.seaNearest, control, req.faction)
-    const closed = blockedPointMask(g, req.blockedPoints)
+    const closed = blockedPointMask(g, blocks.points)
     if (safe) for (let v = 0; v < g.vertexCount; v++) closed[v] |= danger[v]
     return {
       graph: g,
@@ -247,7 +255,7 @@ export function planRequest(
   const blocked = roadsBlocked(safe)
   const sea = seaNetwork(safe)
   // One router for every option: road searches are the expensive part and are shared.
-  const router = new Router(graph, blocked, sea)
+  const router = new Router(graph, blocked, sea, roads)
 
   const pinnedCapabilities = new Set(
     req.sites.flatMap((s) => (s.iconType === null ? s.capabilities : [])),
@@ -465,7 +473,12 @@ export function planRequest(
   // Safe mode found nothing complete: say what allowing enemy ground would give.
   let unsafeInfo: UnsafeInfo | null = null
   if (safe && (!plan.ok || !plan.complete) && plan.noLandRoute) {
-    const open = new Router(graph, roadsBlocked(false), seaNetwork(false))
+    const open = new Router(
+      graph,
+      roadsBlocked(false),
+      seaNetwork(false),
+      roads,
+    )
     const p = run(pickupsUsed, { transport, ship, router: open })
     if (p.ok && (p.complete || !plan.ok)) {
       unsafeInfo = {

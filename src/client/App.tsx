@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Crosshair, Flag, MapPin, OctagonX, Undo2, X } from 'lucide-react'
+import {
+  Construction,
+  Crosshair,
+  Flag,
+  MapPin,
+  OctagonX,
+  Undo2,
+  Wrench,
+  X,
+} from 'lucide-react'
 import { assetUrl } from './asset-url'
 import { snapshotQuery, staticQuery } from './data/queries'
 import {
@@ -18,11 +27,18 @@ import {
 import { DEFAULT_FILTER, FilterPanel } from './filters/FilterPanel'
 import { HoverHint, MapMenu, MapTooltip } from './hover/MapTooltip'
 import { track } from './analytics'
-import { BlockCard, PinCard, StartCard, StopCard } from './hover/OverlayCards'
+import {
+  BlockCard,
+  BridgeCard,
+  PinCard,
+  StartCard,
+  StopCard,
+} from './hover/OverlayCards'
 import { StructureInfo, TEAM_BG, TEAM_TEXT } from './hover/StructureInfo'
 import { LayerPanel } from './map/LayerPanel'
 import { useMapLayers } from './map/layer-settings'
 import { immManifestQuery, tracedRoadsQuery } from './map/map-assets'
+import { mapBridges, worldLabels } from './map/map-bridges'
 import { overlays, underlays } from './map/overlays'
 import WorldMap, { INITIAL_VIEW } from './map/WorldMap'
 import { PinSiteDialog } from './pinned/PinSiteDialog'
@@ -48,6 +64,11 @@ import {
 } from '#/shared/territory'
 import { crateCapacity } from '#/shared/planner/requirements'
 import {
+  BRIDGE_MATCH_UNITS,
+  bridgeName,
+  nearestBridge,
+} from '#/shared/planner/bridges'
+import {
   formatAge,
   freshness,
   pickupSources,
@@ -70,6 +91,8 @@ import type { ItemNameRow } from '#/shared/stockpile/types'
 const BLOCK_RADIUS = 30
 /** BLOCK_RADIUS in metres, for the UI. */
 const BLOCK_RADIUS_METRES = 65
+/** Bridges are drawn from this zoom in, like the traced roads. */
+const BRIDGES_ZOOM = -2
 
 const MAP_FONT_FALLBACK = 'system-ui, Segoe UI, sans-serif'
 const MAP_FONT = `'Barlow Condensed', ${MAP_FONT_FALLBACK}`
@@ -203,11 +226,6 @@ export default function App() {
   const statics = useQuery(staticQuery)
   const mapLayers = useMapLayers()
   const immManifest = useQuery(immManifestQuery).data ?? null
-  // The road graph is 2 MB: only fetch it once someone turns the layer on.
-  const tracedRoads = useQuery({
-    ...tracedRoadsQuery,
-    enabled: mapLayers.tracedRoads,
-  })
   const settings = useSettings()
   const recipeData = useLazy(() =>
     import('#/shared/data/recipes.json').then(
@@ -228,6 +246,14 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('site')
   const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER)
   const [viewState, setViewState] = useState<MapViewState>(INITIAL_VIEW)
+  // The road graph is ~0.7 MB: only fetch it once someone shows the roads, or zooms in
+  // far enough to see bridges. Once loaded it stays cached.
+  const tracedRoads = useQuery({
+    ...tracedRoadsQuery,
+    enabled:
+      mapLayers.tracedRoads ||
+      (mapLayers.bridges && viewState.zoom >= BRIDGES_ZOOM),
+  })
   const [hover, setHover] = useState<HoverInfo | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [start, setStart] = useState<{ wx: number; wy: number } | null>(null)
@@ -333,6 +359,29 @@ export default function App() {
     () => allBlocked.filter(inWar),
     [allBlocked, shard, war?.warId],
   )
+  const labels = useMemo(() => worldLabels(statics.data), [statics.data])
+  const bridgeIndex = tracedRoads.data?.bridges ?? null
+  const bridgeView = useMemo(
+    () => (bridgeIndex ? mapBridges(bridgeIndex, labels, blocked) : null),
+    [bridgeIndex, labels, blocked],
+  )
+  // Circles on the map: road blocks, and bridge marks that no longer match a bridge.
+  const blockCircles = useMemo(
+    () =>
+      blocked.filter(
+        (b) =>
+          b.kind !== 'destroyed-bridge' ||
+          (bridgeView !== null && bridgeView.unmatched.includes(b)),
+      ),
+    [blocked, bridgeView],
+  )
+  /** Display name of the bridge at a point stored on a plan leg. */
+  const bridgeNameAt = (p: [number, number]) => {
+    const near = bridgeView?.bridges.find(
+      (b) => Math.hypot(b.bridge.x - p[0], b.bridge.y - p[1]) < 1,
+    )
+    return near?.name ?? bridgeName({ x: p[0], y: p[1] }, labels)
+  }
   const runs = useMemo(
     () => allRuns.filter(inWar).sort((a, b) => b.createdAt - a.createdAt),
     [allRuns, shard, war?.warId],
@@ -514,6 +563,7 @@ export default function App() {
         x: b.wx,
         y: b.wy,
         radius: BLOCK_RADIUS,
+        ...(b.kind ? { kind: b.kind } : {}),
       })),
       pickups: stock.sources,
       onHand,
@@ -696,20 +746,44 @@ export default function App() {
         done: doneSet,
         highlightStep,
         pinnedSites: pinned,
-        blockedPoints: blocked,
+        blockedPoints: blockCircles,
         blockedRadius: BLOCK_RADIUS,
         start: run ? run.start : start,
         selectedId,
         font: mapFont,
       }),
-    [run, doneSet, highlightStep, pinned, blocked, start, selectedId, mapFont],
+    [
+      run,
+      doneSet,
+      highlightStep,
+      pinned,
+      blockCircles,
+      start,
+      selectedId,
+      mapFont,
+    ],
   )
 
   const blockNear = menu
-    ? blocked.find(
+    ? blockCircles.find(
         (b) => Math.hypot(b.wx - menu.wx, b.wy - menu.wy) <= BLOCK_RADIUS * 1.5,
       )
     : undefined
+  const bridgeHit =
+    menu && bridgeIndex
+      ? nearestBridge(bridgeIndex, menu.wx, menu.wy, BRIDGE_MATCH_UNITS / 2)
+      : null
+  const bridgeNear = bridgeHit
+    ? (bridgeView?.bridges[bridgeHit.id] ?? null)
+    : null
+  // The user's marks on this bridge (normally one).
+  const bridgeMarks = bridgeHit
+    ? blocked.filter(
+        (b) =>
+          b.kind === 'destroyed-bridge' &&
+          nearestBridge(bridgeIndex!, b.wx, b.wy)?.id === bridgeHit.id,
+      )
+    : []
 
   const downloadBackup = () => {
     const blob = new Blob([exportBackup()], { type: 'application/json' })
@@ -935,6 +1009,7 @@ export default function App() {
                   setHighlightStep(null)
                 }}
                 onHighlight={setHighlightStep}
+                bridgeName={bridgeNameAt}
               />
             ) : (
               <Notice tone="info">
@@ -1103,6 +1178,7 @@ export default function App() {
           layers={mapLayers}
           immManifest={immManifest}
           tracedRoads={tracedRoads.data ?? null}
+          bridges={bridgeView?.bridges ?? null}
           underlayLayers={underlayLayers}
           overlayLayers={overlayLayers}
           font={mapFont}
@@ -1176,7 +1252,12 @@ export default function App() {
         )}
         {hover && !menu && hover.kind === 'stop' && run && (
           <MapTooltip x={hover.x} y={hover.y}>
-            <StopCard stop={hover.stop} plan={run.plan} done={doneSet} />
+            <StopCard
+              stop={hover.stop}
+              plan={run.plan}
+              done={doneSet}
+              bridgeName={bridgeNameAt}
+            />
             <HoverHint>Tick steps off in the Run tab</HoverHint>
           </MapTooltip>
         )}
@@ -1184,6 +1265,15 @@ export default function App() {
           <MapTooltip x={hover.x} y={hover.y} width="narrow">
             <BlockCard radiusMetres={BLOCK_RADIUS_METRES} />
             <HoverHint>Right-click it to remove</HoverHint>
+          </MapTooltip>
+        )}
+        {hover && !menu && hover.kind === 'bridge' && (
+          <MapTooltip x={hover.x} y={hover.y} width="narrow">
+            <BridgeCard bridge={hover.bridge} />
+            <HoverHint>
+              Right-click it to mark it{' '}
+              {hover.bridge.destroyed ? 'repaired' : 'destroyed'}
+            </HoverHint>
           </MapTooltip>
         )}
         {hover && !menu && hover.kind === 'start' && (
@@ -1231,6 +1321,35 @@ export default function App() {
                     },
                   }),
               },
+              ...(bridgeNear
+                ? [
+                    bridgeNear.destroyed
+                      ? {
+                          label: `Mark ${bridgeNear.name} repaired`,
+                          icon: Wrench,
+                          run: () => {
+                            for (const m of bridgeMarks) {
+                              void blockedPointRepo.remove(m.id)
+                            }
+                          },
+                        }
+                      : {
+                          label: `Mark ${bridgeNear.name} destroyed`,
+                          icon: Construction,
+                          disabled: !war,
+                          run: () =>
+                            war &&
+                            void blockedPointRepo.upsert({
+                              id: newId('bridge'),
+                              shard,
+                              warId: war.warId,
+                              wx: bridgeNear.bridge.x,
+                              wy: bridgeNear.bridge.y,
+                              kind: 'destroyed-bridge',
+                            }),
+                        },
+                  ]
+                : []),
               blockNear
                 ? {
                     label: 'Remove road block',

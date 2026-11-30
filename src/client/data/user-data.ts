@@ -50,6 +50,11 @@ export interface BlockedPointRecord {
   warId: string
   wx: number
   wy: number
+  /**
+   * 'destroyed-bridge': the bridge nearest this point is down, and only it is cut.
+   * Absent on plain road blocks.
+   */
+  kind?: 'destroyed-bridge'
 }
 
 export interface SavedRun {

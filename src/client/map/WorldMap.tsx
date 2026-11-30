@@ -39,6 +39,7 @@ import {
   START_LAYER_ID,
 } from './overlays'
 import type { BlockedPointRecord } from '../data/user-data'
+import type { MapBridge } from './map-bridges'
 import type { RouteStop } from './overlays'
 import type { MapLayerSettings } from './layer-settings'
 import type { RoadSegments } from './map-assets'
@@ -85,6 +86,15 @@ const ROAD_TIER_RGBA: Record<number, [number, number, number, number]> = {
   3: [245, 245, 245, 235],
 }
 
+const BRIDGE_RGBA: [number, number, number, number] = [120, 200, 255, 255]
+const BRIDGE_DOWN_RGBA: [number, number, number, number] = [235, 60, 50, 255]
+
+interface BridgeSegment {
+  bridge: MapBridge
+  from: [number, number]
+  to: [number, number]
+}
+
 interface TerritoryShape {
   polygon: Polygon
   team: TeamId | null
@@ -96,6 +106,7 @@ export type HoverInfo = { x: number; y: number } & (
   | { kind: 'pin'; site: PinnedSite }
   | { kind: 'stop'; stop: RouteStop }
   | { kind: 'block'; point: BlockedPointRecord }
+  | { kind: 'bridge'; bridge: MapBridge }
   | { kind: 'start' }
 )
 
@@ -114,6 +125,8 @@ function hoverFor(info: PickingInfo): HoverInfo | null {
       return { kind: 'block', point: object as BlockedPointRecord, x, y }
     case START_LAYER_ID:
       return { kind: 'start', x, y }
+    case 'bridges':
+      return { kind: 'bridge', bridge: (object as BridgeSegment).bridge, x, y }
     default:
       return null
   }
@@ -146,6 +159,8 @@ interface Props {
   layers: MapLayerSettings
   immManifest: ImmManifest | null
   tracedRoads: RoadSegments | null
+  /** Bridges with names and destroyed state; null until the road graph has loaded. */
+  bridges: ReadonlyArray<MapBridge> | null
   /** Extra layers drawn around the structures (routes, pins). */
   underlayLayers?: ReadonlyArray<Layer>
   overlayLayers?: ReadonlyArray<Layer>
@@ -339,6 +354,18 @@ export default function WorldMap(props: Props) {
     }
   }, [roads])
 
+  const bridgeSegments = useMemo(
+    () =>
+      (props.bridges ?? []).flatMap((bridge) =>
+        bridge.bridge.segments.map(([from, to]): BridgeSegment => ({
+          bridge,
+          from,
+          to,
+        })),
+      ),
+    [props.bridges],
+  )
+
   const layers: Array<Layer> = [
     ...regionLayers,
     ...immOverlayLayers,
@@ -373,6 +400,20 @@ export default function WorldMap(props: Props) {
       getWidth: 2,
       widthUnits: 'pixels',
       updateTriggers: { getColor: [roads] },
+    }),
+    new LineLayer<BridgeSegment>({
+      id: 'bridges',
+      data: bridgeSegments,
+      visible: settings.bridges && zoom >= ROADS_ZOOM,
+      getSourcePosition: (s) => s.from,
+      getTargetPosition: (s) => s.to,
+      getColor: (s) => (s.bridge.destroyed ? BRIDGE_DOWN_RGBA : BRIDGE_RGBA),
+      // Wide enough to read over the art's own deck and to hover.
+      getWidth: 12,
+      widthUnits: 'common',
+      widthMinPixels: 4,
+      widthMaxPixels: 14,
+      pickable: true,
     }),
     outlineLayer,
     ...(props.underlayLayers ?? []),

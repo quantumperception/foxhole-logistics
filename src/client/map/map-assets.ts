@@ -4,8 +4,10 @@
 
 import { queryOptions } from '@tanstack/react-query'
 import { assetUrl } from '../asset-url'
-import { parseRoads } from '#/shared/planner/road-graph'
+import { findBridges } from '#/shared/planner/bridges'
+import { buildGraph, parseRoads } from '#/shared/planner/road-graph'
 import type { ImmManifest } from '#/shared/imm'
+import type { BridgeIndex } from '#/shared/planner/bridges'
 
 async function fetchOptional(path: string): Promise<Response | null> {
   try {
@@ -46,6 +48,8 @@ export interface RoadSegments {
   positions: Float32Array
   /** Road tier per edge: 1 mud, 2 dirt, 3 paved. */
   tiers: Uint8Array
+  /** Bridges in the graph, the same ones the planner sees. */
+  bridges: BridgeIndex
 }
 
 export const tracedRoadsQuery = queryOptions({
@@ -65,7 +69,12 @@ export const tracedRoadsQuery = queryOptions({
         positions[i * 6 + 3] = raw.xs[b]
         positions[i * 6 + 4] = raw.ys[b]
       }
-      return { length: n, positions, tiers: raw.tiers }
+      return {
+        length: n,
+        positions,
+        tiers: raw.tiers,
+        bridges: findBridges(buildGraph(raw)),
+      }
     } catch {
       return null
     }

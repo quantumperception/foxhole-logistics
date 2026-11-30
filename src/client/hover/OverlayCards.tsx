@@ -1,9 +1,10 @@
-// Hover cards for the app's own map markers: pinned sites, route stops, road blocks and
-// the run's start point.
+// Hover cards for the app's own map markers: pinned sites, route stops, road blocks,
+// bridges and the run's start point.
 
 import { PINNED_KIND_LABELS } from '#/shared/pinned-site'
 import { formatDistance, formatDuration } from '#/shared/planner/timing'
 import { formatAge } from '#/shared/stockpile/lifecycle'
+import type { MapBridge } from '../map/map-bridges'
 import type { RouteStop } from '../map/overlays'
 import type { PinnedSite } from '#/shared/pinned-site'
 import type { LogiPlan } from '#/shared/planner/plan-run'
@@ -73,6 +74,8 @@ export function StopCard(props: {
   stop: RouteStop
   plan: LogiPlan
   done: ReadonlySet<string>
+  /** Display name of the bridge at a point stored on a leg. */
+  bridgeName: (point: [number, number]) => string
 }) {
   const steps = props.stop.steps.map((i) => ({
     index: i,
@@ -92,6 +95,9 @@ export function StopCard(props: {
           Drive in: {formatDistance(first.leg.metres)} ·{' '}
           {formatDuration(first.leg.travelSec)}
           {first.leg.approximate ? ' (estimate, no road data)' : ''}
+          {first.leg.bridges && first.leg.bridges.length > 0
+            ? ` · crossing ${first.leg.bridges.map(props.bridgeName).join(', ')}`
+            : ''}
         </div>
       )}
       <ol className="space-y-1.5">
@@ -142,6 +148,28 @@ export function BlockCard(props: { radiusMetres: number }) {
       <div className="text-xs text-ink-300">
         Planned routes avoid roads within about {props.radiusMetres} m of this
         point.
+      </div>
+    </>
+  )
+}
+
+export function BridgeCard(props: { bridge: MapBridge }) {
+  const { bridge } = props
+  return (
+    <>
+      <CardTitle
+        title={bridge.name}
+        kicker={bridge.destroyed ? 'Bridge · marked destroyed' : 'Bridge'}
+        dot={bridge.destroyed ? 'bg-red-500' : 'bg-sky-400'}
+      />
+      <div className="text-xs text-ink-300">
+        {formatDistance(bridge.bridge.metres)} long
+        {bridge.place ? ` · ${bridge.place}` : ''}
+      </div>
+      <div className="text-xs text-ink-400">
+        {bridge.destroyed
+          ? 'Planned routes go around it; the road beside it stays open.'
+          : 'Planned routes may cross it.'}
       </div>
     </>
   )

@@ -63,6 +63,11 @@ export interface BlockedPoint {
   y: number
   /** Radius in world units. */
   radius: number
+  /**
+   * 'destroyed-bridge' marks the bridge nearest the point as down: only its edges are cut
+   * (see bridges.ts). Absent or 'point' is a circle that cuts roads and water.
+   */
+  kind?: 'point' | 'destroyed-bridge'
 }
 
 /** ESTIMATE: water this close to an enemy town base, relic base or keep is in gun range. ~650 m. */

@@ -114,6 +114,8 @@ export interface PlanLeg {
   segments?: Array<JourneySegment>
   /** Present only when part of the leg goes by ship. */
   sea?: LegSea
+  /** Points on the bridges this leg drives over, in order; absent when none. */
+  bridges?: Array<[number, number]>
 }
 
 export interface LegSea {
@@ -733,6 +735,9 @@ export function planRun(input: PlanRunInput): LogiPlan {
       travelSec,
       approximate: j.approximate,
       loads,
+      ...(path.bridges.length > 0
+        ? { bridges: path.bridges.map((b): [number, number] => [b.x, b.y]) }
+        : {}),
       ...(path.via && ship
         ? {
             sailSec,

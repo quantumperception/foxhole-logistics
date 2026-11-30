@@ -1,6 +1,6 @@
 // Run planner: what to deliver, with what, and the resulting step list.
 
-import { Anchor, Ship, Truck } from 'lucide-react'
+import { Anchor, Ship, Truck, Waves } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { settingsStore, useSettings } from '../settings'
 import { Button, Notice, SectionTitle, inputClass } from '../ui'
@@ -59,6 +59,8 @@ interface Props {
   ) => void
   onCloseRun: () => void
   onHighlight: (stepIndex: number | null) => void
+  /** Display name of the bridge at a point stored on a leg. */
+  bridgeName: (point: [number, number]) => string
 }
 
 const factionOk = (f: string, faction: Faction) => f === 'BOTH' || f === faction
@@ -161,6 +163,21 @@ function DeadlineNotice(props: { plan: PlanResponse }) {
   )
 }
 
+/** The bridges a leg drives over, so the user can check they still stand. */
+function LegBridges(props: {
+  leg: PlanLeg
+  bridgeName: (point: [number, number]) => string
+}) {
+  const bridges = props.leg.bridges ?? []
+  if (bridges.length === 0) return null
+  return (
+    <div className="flex items-center gap-1 pb-0.5 pl-7 text-[11px] text-ink-500">
+      <Waves className="size-3 text-sky-300/80" />
+      Crosses {bridges.map(props.bridgeName).join(', ')}
+    </div>
+  )
+}
+
 /** How the route reaches a step: a truck, or truck, ship and truck between two ports. */
 function LegLine(props: { leg: PlanLeg }) {
   const { leg } = props
@@ -217,6 +234,7 @@ function StepList(props: {
   run: SavedRun
   onToggle: (taskId: string) => void
   onHighlight: (stepIndex: number | null) => void
+  bridgeName: (point: [number, number]) => string
 }) {
   const { plan } = props.run
   const done = new Set(props.run.done)
@@ -237,6 +255,7 @@ function StepList(props: {
         return (
           <li key={`${step.taskId}-${step.action}`}>
             {leg && <LegLine leg={leg} />}
+            {leg && <LegBridges leg={leg} bridgeName={props.bridgeName} />}
             <label
               onMouseEnter={() => props.onHighlight(i)}
               onMouseLeave={() => props.onHighlight(null)}
@@ -406,6 +425,7 @@ export function PlannerPanel(props: Props) {
           run={run}
           onToggle={props.onToggleStep}
           onHighlight={props.onHighlight}
+          bridgeName={props.bridgeName}
         />
         <RouteOptions
           plan={plan}
