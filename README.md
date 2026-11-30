@@ -72,11 +72,14 @@ its data stays in the gitignored `.data-cache/` and is never committed or deploy
 
 ## Known limits
 
-- Trucks drive; ships sail between friendly seaports when that is quicker or the only
-  way. Bridges, ferries and rail are not modelled (block a road by right-clicking the map).
-- Sea lanes are read from the region art as a coarse grid, so shallows, reefs and ship
-  draught are ignored. Ship speed, capacity and port loading time are estimates, and a
-  ship is assumed to be waiting at the port.
+- Trucks drive; ships sail between friendly ports (Seaports, or pinned sites marked as
+  docks) when that is quicker or the only way, so crossing water always means a ship
+  between two ports. Bridges and rail are not modelled. Right-click the map to block a
+  road or a stretch of water.
+- Sea lanes are read from the region art as a coarse grid, so shallows, reefs, narrow
+  rivers and ship draught are ignored. Ship speeds come from the wiki; Freighter capacity,
+  port loading time and enemy-coast range are estimates, and a ship is assumed to be
+  waiting at the port.
 - Roads are traced from the map art: every road counts as dirt, and a few may be missing or
   join where the game has no bridge (block them by right-clicking the map).
 - Gathering rates, hammer build times and the mud-road speed are estimates.
