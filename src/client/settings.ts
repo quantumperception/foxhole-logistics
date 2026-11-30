@@ -10,6 +10,8 @@ export type GatherMethod = 'hammer' | 'sledgehammer' | 'harvester'
 export interface Settings {
   /** War API shard the map shows. User data is kept per shard and war. */
   shard: ShardId
+  /** The user chose the shard. Until then the app opens on the first shard with data. */
+  shardPicked: boolean
   /** Faction is chosen per war: players can switch sides between wars. */
   factionByWar: Record<string, Faction>
   gatherMethod: GatherMethod
@@ -34,6 +36,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   shard: DEFAULT_SHARD,
+  shardPicked: false,
   factionByWar: {},
   gatherMethod: 'sledgehammer',
   stockpileFreshHours: 6,

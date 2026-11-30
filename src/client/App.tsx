@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { assetUrl } from './asset-url'
 import { snapshotQuery, staticQuery } from './data/queries'
+import { useWorkingShard } from './data/working-shard'
 import {
   blockedPointRepo,
   exportBackup,
@@ -281,8 +282,15 @@ function StockpileCard(props: {
 
 export default function App() {
   const settings = useSettings()
-  const snapshot = useQuery(snapshotQuery(settings.shard))
-  const statics = useQuery(staticQuery(settings.shard))
+  const shardReady = useWorkingShard(settings)
+  const snapshot = useQuery({
+    ...snapshotQuery(settings.shard),
+    enabled: shardReady,
+  })
+  const statics = useQuery({
+    ...staticQuery(settings.shard),
+    enabled: shardReady,
+  })
   const mapLayers = useMapLayers()
   const immManifest = useQuery(immManifestQuery).data ?? null
   const recipeData = useLazy(() =>
@@ -1087,7 +1095,7 @@ export default function App() {
     setRun(null)
     setPlanError(null)
     setHighlightStep(null)
-    settingsStore.patch({ shard: next })
+    settingsStore.patch({ shard: next, shardPicked: true })
     track({ name: 'shard-changed', data: { shard: next } })
   }
 
