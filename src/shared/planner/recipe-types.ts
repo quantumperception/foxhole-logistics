@@ -32,6 +32,9 @@ export interface RecipeRow {
   rank: number
 }
 
+/** How a vehicle packs onto a flatbed car or a ship; Unpackageable never does. */
+export type ShippableSize = 'Medium' | 'Large' | 'Extra Large' | 'Unpackageable'
+
 export interface VehicleRow {
   name: string
   codename: string | null
@@ -44,6 +47,8 @@ export interface VehicleRow {
   crateAmount: number | null
   techId: string | null
   buildLocation: string | null
+  /** Null when the wiki gives no size. */
+  shippableSize: ShippableSize | null
 }
 
 export interface RecipeData {

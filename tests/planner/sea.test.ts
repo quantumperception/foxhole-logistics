@@ -154,7 +154,6 @@ const FREIGHTER: Vessel = {
   type: 'Freighter',
   speed: 8,
   slots: 60,
-  canCarryVehicles: false,
 }
 const TRUCK = { road: 10, offRoad: 2 }
 
@@ -342,7 +341,12 @@ describe('ports, docks and enemy coast', () => {
     type: 'Barge',
     speed: 5.5,
     slots: 15,
-    canCarryVehicles: true,
+  }
+  const LIGHT_FREIGHTER: Vessel = {
+    name: 'Light Freighter',
+    type: 'Light Freighter',
+    speed: 6.63,
+    slots: 62,
   }
   const supplies = (pinned: Array<string> = []) =>
     expandRequirements(
@@ -416,39 +420,88 @@ describe('ports, docks and enemy coast', () => {
     expect(slow.totals.sailSec!).toBeGreaterThan(fast.totals.sailSec!)
   })
 
-  it('only sails a built vehicle on a ship that can carry it', () => {
-    const vehicleRun = (ship: Vessel) =>
-      planRun(
-        base({
-          ship,
-          requirements: expandRequirements(
-            data,
-            { kind: 'vehicle', vehicle: '85K-b “Falchion”' },
-            {
-              faction: 'COLONIALS',
-              gatherMethod: 'sledgehammer',
-              allowMines: false,
-              allowMpf: false,
-              locked: new Set(),
-              pinnedCapabilities: new Set(),
-            },
-          ),
-          sites: [
-            site('components', 0, 21, 'NONE'),
-            site('refinery', 100, 17),
-            site('garage', 200, 12),
-            site('port-w', 300, 52),
-            site('port-e', 2000, 52),
-            site('dest', 2300, 56),
-          ],
-          drivenSpeed: { road: 5, offRoad: 2 },
-        }),
-      )
-    const freighter = vehicleRun(FREIGHTER)
-    expect(freighter.complete && freighter.ok).toBe(false)
-    const barge = vehicleRun(BARGE)
-    expect(barge.complete).toBe(true)
-    expect(barge.legs.at(-1)?.sea?.ship).toBe('Barge')
+  const FALCHION = '85K-b “Falchion”'
+  const vehicleRun = (
+    ship: Vessel,
+    sites: Array<PlanSite>,
+    drivenVehicle: PlanRunInput['drivenVehicle'] = data.vehicles.find(
+      (v) => v.name === FALCHION,
+    ),
+  ) =>
+    planRun(
+      base({
+        ship,
+        requirements: expandRequirements(
+          data,
+          { kind: 'vehicle', vehicle: FALCHION },
+          {
+            faction: 'COLONIALS',
+            gatherMethod: 'sledgehammer',
+            allowMines: false,
+            allowMpf: false,
+            locked: new Set(),
+            pinnedCapabilities: new Set(),
+          },
+        ),
+        sites,
+        drivenSpeed: { road: 5, offRoad: 2 },
+        drivenVehicle,
+      }),
+    )
+  // The tank is built on the west island and must cross to the east one.
+  const builtWest = [
+    site('components', 0, 21, 'NONE'),
+    site('refinery', 100, 17),
+    site('garage', 200, 12),
+    site('port-w', 300, 52),
+    site('port-e', 2000, 52),
+    site('dest', 2300, 56),
+  ]
+  // The materials cross and the tank is built on the east island.
+  const builtEast = [
+    site('components', 0, 21, 'NONE'),
+    site('refinery', 100, 17),
+    site('port-w', 300, 52),
+    site('port-e', 2000, 52),
+    site('garage', 2200, 12),
+    site('dest', 2300, 56),
+  ]
+
+  it('sails a Large tank on a Barge or a Freighter', () => {
+    for (const ship of [BARGE, FREIGHTER]) {
+      const plan = vehicleRun(ship, builtWest)
+      expect(plan.complete).toBe(true)
+      expect(plan.legs.at(-1)?.sea?.ship).toBe(ship.name)
+    }
+  })
+
+  it('does not sail a built vehicle on a ship that cannot carry it', () => {
+    const light = vehicleRun(LIGHT_FREIGHTER, builtWest)
+    expect(light.complete && light.ok).toBe(false)
+    const unpackageable = vehicleRun(FREIGHTER, builtWest, {
+      name: 'Big Tank',
+      shippableSize: 'Unpackageable',
+    })
+    expect(unpackageable.complete && unpackageable.ok).toBe(false)
+    const unknown = vehicleRun(FREIGHTER, builtWest, null)
+    expect(unknown.complete && unknown.ok).toBe(false)
+  })
+
+  it('names the vehicle a ship leaves to be driven', () => {
+    const light = vehicleRun(LIGHT_FREIGHTER, builtEast)
+    expect(light.complete).toBe(true)
+    expect(light.warnings).toContain(
+      `Light Freighter cannot carry vehicles, so ${FALCHION} is driven once it is built.`,
+    )
+    const big = vehicleRun(FREIGHTER, builtEast, {
+      name: 'Big Tank',
+      shippableSize: 'Unpackageable',
+    })
+    expect(big.warnings).toContain(
+      'Freighter only carries Medium or Large vehicles and Big Tank is Unpackageable, so Big Tank is driven once it is built.',
+    )
+    const fits = vehicleRun(FREIGHTER, builtEast)
+    expect(fits.warnings.some((w) => w.includes('is driven once'))).toBe(false)
   })
 
   describe('enemy coast', () => {

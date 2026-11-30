@@ -260,14 +260,15 @@ export function planRequest(
   const pinnedCapabilities = new Set(
     req.sites.flatMap((s) => (s.iconType === null ? s.capabilities : [])),
   )
-  const drivenSpeed = (() => {
+  const drivenVehicle = (() => {
     if (req.goal.kind !== 'vehicle') return null
     const name = req.goal.vehicle
-    const v = data.vehicles.find((x) => x.name === name)
-    return v?.speed && v.offSpeed
-      ? { road: v.speed, offRoad: v.offSpeed }
-      : null
+    return data.vehicles.find((x) => x.name === name) ?? null
   })()
+  const drivenSpeed =
+    drivenVehicle?.speed && drivenVehicle.offSpeed
+      ? { road: drivenVehicle.speed, offRoad: drivenVehicle.offSpeed }
+      : null
 
   const chosenShip = pickShip(data, req.faction, req.options.shipName)
   const ship = req.options.allowSea === false || !sea ? null : chosenShip
@@ -293,6 +294,7 @@ export function planRequest(
       faction: req.faction,
       transport: with_.transport,
       drivenSpeed,
+      drivenVehicle,
       requirements: expandRequirements(data, req.goal, {
         faction: req.faction,
         gatherMethod: req.options.gatherMethod,

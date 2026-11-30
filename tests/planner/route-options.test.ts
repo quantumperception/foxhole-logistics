@@ -95,7 +95,6 @@ describe('route choices', () => {
     type: 'Freighter',
     speed: 6,
     slots: 60,
-    canCarryVehicles: false,
   })
 
   it('tries every truck with and without ships, not the current one', () => {

@@ -11,16 +11,13 @@ export interface Vessel {
   type: VesselType
   /** Speed on water in m/s. */
   speed: number
-  /** Crate slots per trip. */
+  /** Crate slots per trip. Which vehicles it carries is decided by `canCarry`. */
   slots: number
-  /** Whether it can carry a land vehicle (the delivered vehicle of a vehicle run). */
-  canCarryVehicles: boolean
 }
 
 interface VesselSpec {
   speed: number
   slots: number
-  canCarryVehicles: boolean
 }
 
 /**
@@ -29,9 +26,9 @@ interface VesselSpec {
  * crates, like a flatbed. Light Freighter: 2 slots plus a 60 crate stockpile.
  */
 const SPECS: Record<VesselType, VesselSpec> = {
-  Barge: { speed: 5.5, slots: 15, canCarryVehicles: true },
-  Freighter: { speed: 6.2, slots: 10 + 5 * 60, canCarryVehicles: false },
-  'Light Freighter': { speed: 6.63, slots: 2 + 60, canCarryVehicles: false },
+  Barge: { speed: 5.5, slots: 15 },
+  Freighter: { speed: 6.2, slots: 10 + 5 * 60 },
+  'Light Freighter': { speed: 6.63, slots: 2 + 60 },
 }
 
 /** The ship a run sails when the user has not picked one. */
