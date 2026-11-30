@@ -4,7 +4,11 @@
 import { METRES_PER_UNIT } from '../hex-layout'
 
 export const ROADS_MAGIC = 0x44525846 // 'FXRD' little endian
-export const ROADS_VERSION = 1
+/** v2 adds one flags byte per edge after the tiers; v1 files are still read. */
+export const ROADS_VERSION = 2
+
+/** Edge flag: the edge is (part of) a bridge. */
+export const EDGE_BRIDGE = 1
 
 export interface RoadGraph {
   vertexCount: number
@@ -17,6 +21,10 @@ export interface RoadGraph {
   adjLen: Float32Array
   /** Road tier 1..3, parallel to adj. */
   adjTier: Uint8Array
+  /** Edge flags (EDGE_BRIDGE, ...), parallel to adj. */
+  adjFlags: Uint8Array
+  /** Input edge index (into RawRoads.edgesA) of each adj entry. */
+  adjEdge: Uint32Array
   /** Spatial hash for nearest-vertex lookups. */
   cellSize: number
   cells: Map<number, Array<number>>
@@ -28,6 +36,10 @@ export interface RawRoads {
   edgesA: Uint32Array
   edgesB: Uint32Array
   tiers: Uint8Array
+  /** Edge flags (EDGE_BRIDGE, ...), parallel to edgesA; absent means none. */
+  flags?: Uint8Array
+  /** Edge lengths in metres, parallel to edgesA; absent means straight-line length. */
+  lengths?: Float32Array
 }
 
 export function parseRoads(buffer: ArrayBuffer): RawRoads {
@@ -35,7 +47,8 @@ export function parseRoads(buffer: ArrayBuffer): RawRoads {
   if (view.getUint32(0, true) !== ROADS_MAGIC) {
     throw new Error('not a road graph file')
   }
-  if (view.getUint32(4, true) !== ROADS_VERSION) {
+  const version = view.getUint32(4, true)
+  if (version !== 1 && version !== 2) {
     throw new Error('unsupported road graph version')
   }
   const nv = view.getUint32(8, true)
@@ -54,7 +67,10 @@ export function parseRoads(buffer: ArrayBuffer): RawRoads {
     edgesB[i] = view.getUint32(o + 4, true)
   }
   const tiers = new Uint8Array(buffer.slice(o, o + ne))
-  return { xs, ys, edgesA, edgesB, tiers }
+  o += ne
+  const flags =
+    version >= 2 ? new Uint8Array(buffer.slice(o, o + ne)) : new Uint8Array(ne)
+  return { xs, ys, edgesA, edgesB, tiers, flags }
 }
 
 const CELL = 64
@@ -74,19 +90,27 @@ export function buildGraph(raw: RawRoads): RoadGraph {
   const adj = new Uint32Array(ne * 2)
   const adjLen = new Float32Array(ne * 2)
   const adjTier = new Uint8Array(ne * 2)
+  const adjFlags = new Uint8Array(ne * 2)
+  const adjEdge = new Uint32Array(ne * 2)
   for (let i = 0; i < ne; i++) {
     const a = raw.edgesA[i]
     const b = raw.edgesB[i]
     const len =
+      raw.lengths?.[i] ??
       Math.hypot(raw.xs[a] - raw.xs[b], raw.ys[a] - raw.ys[b]) * METRES_PER_UNIT
+    const flags = raw.flags?.[i] ?? 0
     const ia = fill[a]++
     adj[ia] = b
     adjLen[ia] = len
     adjTier[ia] = raw.tiers[i]
+    adjFlags[ia] = flags
+    adjEdge[ia] = i
     const ib = fill[b]++
     adj[ib] = a
     adjLen[ib] = len
     adjTier[ib] = raw.tiers[i]
+    adjFlags[ib] = flags
+    adjEdge[ib] = i
   }
   const cells = new Map<number, Array<number>>()
   for (let v = 0; v < nv; v++) {
@@ -108,6 +132,8 @@ export function buildGraph(raw: RawRoads): RoadGraph {
     adj,
     adjLen,
     adjTier,
+    adjFlags,
+    adjEdge,
     cellSize: CELL,
     cells,
   }

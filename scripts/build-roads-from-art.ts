@@ -7,7 +7,7 @@
 //   npx tsx scripts/build-roads-from-art.ts [--debug]
 //
 // --debug writes one PNG per region to .data-cache/road-debug/: traced roads in red,
-// bridged gaps in blue, dead ends in yellow, and the LogiWaze reference in green when
+// bridges (road with water on both sides) in blue, dead ends in yellow, and the LogiWaze reference in green when
 // .data-cache/logiwaze-roads.bin exists (local only, see build-logiwaze-reference.ts).
 //
 // Output layout of public/map/roads.bin (little endian):
@@ -15,6 +15,7 @@
 //   f32 x, f32 y            per vertex  (world units, y down; see src/shared/hex-layout.ts)
 //   u32 a, u32 b            per edge
 //   u8 tier                 per edge    (1 = mud, 2 = dirt, 3 = paved)
+//   u8 flags                per edge    (version 2; bit 0 = bridge)
 
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
@@ -28,6 +29,7 @@ import {
   traceRegions,
   writeRoads,
 } from './road-sources'
+import { EDGE_BRIDGE } from '../src/shared/planner/road-graph'
 import type { RawRoads } from '../src/shared/planner/road-graph'
 
 const OUT = 'public/map/roads.bin'
@@ -37,13 +39,15 @@ const REFERENCE = '.data-cache/logiwaze-roads.bin'
 const t0 = performance.now()
 const traced = await traceRegions(DEFAULT_TRACE)
 const { regions } = traced
-const { raw, widths } = artRoads(traced, DEFAULT_JOIN)
+const { raw } = artRoads(traced, DEFAULT_JOIN)
 console.log(
   `traced ${regions.length} regions in ${Math.round(performance.now() - t0)} ms: ${raw.xs.length} vertices, ${raw.edgesA.length} edges`,
 )
 if (raw.edgesA.length < 10000) {
   throw new Error('almost no roads found: the road mask is probably wrong')
 }
+const bridgeEdges = raw.flags?.filter((f) => f & EDGE_BRIDGE).length ?? 0
+console.log(`bridge edges: ${bridgeEdges}`)
 await writeRoads(OUT, raw)
 console.log(`wrote ${OUT}`)
 
@@ -93,7 +97,9 @@ if (process.argv.includes('--debug')) {
       }
     }
     if (reference) draw(reference, () => [0, 170, 0])
-    draw(raw, (e) => (widths[e] === 0 ? [0, 60, 255] : [220, 0, 0]))
+    draw(raw, (e) =>
+      (raw.flags?.[e] ?? 0) & EDGE_BRIDGE ? [0, 60, 255] : [220, 0, 0],
+    )
     const degree = new Uint32Array(raw.xs.length)
     for (let e = 0; e < raw.edgesA.length; e++) {
       degree[raw.edgesA[e]]++

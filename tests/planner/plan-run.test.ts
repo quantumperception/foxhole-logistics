@@ -7,7 +7,6 @@ import { planRun } from '#/shared/planner/plan-run'
 import { expandRequirements } from '#/shared/planner/requirements'
 import {
   ROADS_MAGIC,
-  ROADS_VERSION,
   buildGraph,
   nearestVertex,
   parseRoads,
@@ -105,7 +104,7 @@ describe('road graph', () => {
     const raw = roads(linePoints, lineEdges)
     const buf = Buffer.alloc(16 + raw.xs.length * 8 + raw.edgesA.length * 9)
     buf.writeUInt32LE(ROADS_MAGIC, 0)
-    buf.writeUInt32LE(ROADS_VERSION, 4)
+    buf.writeUInt32LE(1, 4) // version 1: no flags byte
     buf.writeUInt32LE(raw.xs.length, 8)
     buf.writeUInt32LE(raw.edgesA.length, 12)
     let o = 16

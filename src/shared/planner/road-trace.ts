@@ -9,6 +9,7 @@
 // gaps are guessed, and streets painted into town blocks are not visible in the art.
 
 import { isWaterPixel } from './sea-grid'
+import { EDGE_BRIDGE } from './road-graph'
 import type { RawRoads } from './road-graph'
 
 export interface RgbaImage {
@@ -536,6 +537,8 @@ export interface PolyEdge {
   pts: Array<number>
   /** Mean road width in px, for tier experiments. */
   width: number
+  /** Set by markBridges: the whole edge spans water. */
+  bridge?: boolean
 }
 
 /** Nodes joined by polylines; pixel or world coordinates depending on the stage. */
@@ -1360,6 +1363,104 @@ function planarizeBridges(g: PolyGraph): PolyGraph {
   return { xs, ys, edges: applySplits(edges, splits, xs, ys) }
 }
 
+/** Shortest stretch (px) with water on both sides that counts as a bridge (~13 m). */
+export const MIN_BRIDGE_PX = 6
+/** Dry samples (px) tolerated inside a bridge, for rivers crossed at a slant. */
+const BRIDGE_DRY_GAP = 2
+
+/**
+ * Marks bridges: stretches of road with water on both flanks for at least `minLength` px.
+ * Edges are cut where a bridge starts and ends, and the pieces over water get
+ * `bridge: true`. Gap joins over dry land, ravines and narrow streams stay plain roads.
+ */
+export function markBridges(
+  g: PolyGraph,
+  water: WaterLookup,
+  minLength = MIN_BRIDGE_PX,
+): PolyGraph {
+  const xs = g.xs.slice()
+  const ys = g.ys.slice()
+  const edges: Array<PolyEdge> = []
+  for (const e of g.edges) {
+    // Sample the polyline every pixel: segment index, position on it, spanning water?
+    const samples: Array<{ k: number; t: number; arc: number; wet: boolean }> =
+      []
+    let arc = 0
+    for (let k = 0; k + 2 < e.pts.length; k += 2) {
+      const ax = e.pts[k]
+      const ay = e.pts[k + 1]
+      const bx = e.pts[k + 2]
+      const by = e.pts[k + 3]
+      const len = Math.hypot(bx - ax, by - ay)
+      if (len === 0) continue
+      const nx = -(by - ay) / len
+      const ny = (bx - ax) / len
+      const steps = Math.max(1, Math.ceil(len))
+      for (let s = k === 0 ? 0 : 1; s <= steps; s++) {
+        const t = s / steps
+        const x = ax + (bx - ax) * t
+        const y = ay + (by - ay) * t
+        const flank = (sign: number) =>
+          BRIDGE_FLANKS.some(
+            (f) => water(x + sign * nx * f, y + sign * ny * f) === 2,
+          )
+        const wet = water(x, y) !== 0 && flank(1) && flank(-1)
+        samples.push({ k, t, arc: arc + len * t, wet })
+      }
+      arc += len
+    }
+    // Runs of wet samples, allowing short dry gaps inside a run.
+    const runs: Array<[number, number]> = []
+    let start = -1
+    let lastWet = -1
+    samples.forEach((p, i) => {
+      if (!p.wet) return
+      if (start === -1 || i - lastWet > BRIDGE_DRY_GAP + 1) {
+        if (start !== -1) runs.push([start, lastWet])
+        start = i
+      }
+      lastWet = i
+    })
+    if (start !== -1) runs.push([start, lastWet])
+    const spans = runs.filter(
+      ([i, j]) => samples[j].arc - samples[i].arc >= minLength,
+    )
+    if (spans.length === 0) {
+      edges.push(e)
+      continue
+    }
+    // Cut points along the edge; pieces between a span's start and end are bridges.
+    const total = arc
+    const cutAt = (p: { k: number; t: number }): Split => {
+      const node = xs.length
+      xs.push(e.pts[p.k] + (e.pts[p.k + 2] - e.pts[p.k]) * p.t)
+      ys.push(e.pts[p.k + 1] + (e.pts[p.k + 3] - e.pts[p.k + 1]) * p.t)
+      return { k: p.k, t: p.t, node }
+    }
+    const cuts: Array<{ split: Split; bridgeAfter: boolean }> = []
+    let firstBridge = false
+    for (const [i, j] of spans) {
+      const a = samples[i]
+      const b = samples[j]
+      if (a.arc < 1) firstBridge = true
+      else cuts.push({ split: cutAt(a), bridgeAfter: true })
+      if (b.arc <= total - 1) cuts.push({ split: cutAt(b), bridgeAfter: false })
+    }
+    const pieces = applySplits(
+      [e],
+      new Map([[0, cuts.map((c) => c.split)]]),
+      xs,
+      ys,
+    )
+    let bridge = firstBridge
+    pieces.forEach((piece, n) => {
+      if (n > 0) bridge = cuts[n - 1].bridgeAfter
+      edges.push(bridge ? { ...piece, bridge: true } : piece)
+    })
+  }
+  return { xs, ys, edges }
+}
+
 /** Drops connected networks whose total road length is below `minLength`. */
 export function dropSmallNetworks(g: PolyGraph, minLength: number): PolyGraph {
   const parent = g.xs.map((_, i) => i)
@@ -1441,6 +1542,7 @@ export function toRawRoads(
   const a: Array<number> = []
   const b: Array<number> = []
   const tiers: Array<number> = []
+  const flags: Array<number> = []
   const widths: Array<number> = []
   const nodeIndex = new Map<number, number>()
   const nodeVertex = (n: number) => {
@@ -1470,6 +1572,7 @@ export function toRawRoads(
         a.push(prev)
         b.push(v)
         tiers.push(tier)
+        flags.push(e.bridge ? EDGE_BRIDGE : 0)
         widths.push(e.width)
       }
       prev = v
@@ -1482,6 +1585,7 @@ export function toRawRoads(
       edgesA: Uint32Array.from(a),
       edgesB: Uint32Array.from(b),
       tiers: Uint8Array.from(tiers),
+      flags: Uint8Array.from(flags),
     },
     widths: Float32Array.from(widths),
   }
@@ -1497,6 +1601,7 @@ export function assembleRoads(
   let g = joinRegions(placed, opts.borderSnap)
   g = bridgeGaps(g, opts, water)
   g = dropSmallNetworks(g, opts.minNetwork)
+  if (water) g = markBridges(g, water)
   return toRawRoads(g, opts.simplify, tierOf)
 }
 
@@ -1508,7 +1613,8 @@ export function encodeRoads(
 ): Uint8Array {
   const nv = raw.xs.length
   const ne = raw.edgesA.length
-  const out = new Uint8Array(16 + nv * 8 + ne * 9)
+  const withFlags = version >= 2
+  const out = new Uint8Array(16 + nv * 8 + ne * (withFlags ? 10 : 9))
   const view = new DataView(out.buffer)
   view.setUint32(0, magic, true)
   view.setUint32(4, version, true)
@@ -1524,5 +1630,6 @@ export function encodeRoads(
     view.setUint32(o + 4, raw.edgesB[i], true)
   }
   out.set(raw.tiers, o)
+  if (withFlags && raw.flags) out.set(raw.flags, o + ne)
   return out
 }

@@ -1,21 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import {
+  EDGE_BRIDGE,
   ROADS_MAGIC,
   ROADS_VERSION,
   parseRoads,
 } from '#/shared/planner/road-graph'
+import { isWaterPixel } from '#/shared/planner/sea-grid'
 import {
   DEFAULT_JOIN,
   DEFAULT_TRACE,
   assembleRoads,
   encodeRoads,
   looksLikeBridge,
+  markBridges,
   polylineLength,
   simplifyPolyline,
   traceRegion,
 } from '#/shared/planner/road-trace'
 import type { RawRoads } from '#/shared/planner/road-graph'
-import type { PolyGraph, RgbaImage } from '#/shared/planner/road-trace'
+import type {
+  PolyGraph,
+  RgbaImage,
+  WaterLookup,
+} from '#/shared/planner/road-trace'
 
 type Rgb = [number, number, number]
 const TAN: Rgb = [178, 164, 137]
@@ -93,6 +100,120 @@ const assemble = (
     // The test roads are short; real networks below DEFAULT_JOIN.minNetwork are clutter.
     { ...DEFAULT_JOIN, minNetwork: 60 },
   )
+
+/** The water lookup the build script makes, for one image placed at the origin. */
+const waterOf =
+  (img: RgbaImage): WaterLookup =>
+  (x, y) => {
+    const px = Math.floor(x)
+    const py = Math.floor(y)
+    if (px < 0 || py < 0 || px >= img.width || py >= img.height) return 0
+    const i = (py * img.width + px) * 4
+    const d = img.data
+    return isWaterPixel(d[i], d[i + 1], d[i + 2]) ? 2 : 1
+  }
+
+const assembleWet = (img: RgbaImage) =>
+  assembleRoads(
+    [{ graph: traceRegion(img, DEFAULT_TRACE), left: 0, top: 0 }],
+    { ...DEFAULT_JOIN, minNetwork: 60 },
+    waterOf(img),
+  )
+
+/** Total length (px) of the edges flagged as bridges. */
+function bridgeLength(raw: RawRoads): number {
+  let sum = 0
+  for (let e = 0; e < raw.edgesA.length; e++) {
+    if (!((raw.flags?.[e] ?? 0) & EDGE_BRIDGE)) continue
+    const a = raw.edgesA[e]
+    const b = raw.edgesB[e]
+    sum += Math.hypot(raw.xs[a] - raw.xs[b], raw.ys[a] - raw.ys[b])
+  }
+  return sum
+}
+
+describe('bridges', () => {
+  /** A river at 48 <= x < 60, with water everywhere in it (no deck drawn). */
+  const river: WaterLookup = (x, y) =>
+    x < 0 || y < 0 || x >= 100 || y >= 40 ? 0 : x >= 48 && x < 60 ? 2 : 1
+  const straight = (x0: number, x1: number): PolyGraph => ({
+    xs: [x0, x1],
+    ys: [20, 20],
+    edges: [{ a: 0, b: 1, pts: [x0, 20, x1, 20], width: 4 }],
+  })
+
+  it('cuts a road where it crosses a river and flags the middle', () => {
+    const g = markBridges(straight(10, 90), river)
+    expect(g.edges).toHaveLength(3)
+    expect(g.edges.map((e) => e.bridge === true)).toEqual([false, true, false])
+    const deck = g.edges[1]
+    expect(deck.pts[0]).toBeGreaterThanOrEqual(47)
+    expect(deck.pts[deck.pts.length - 2]).toBeLessThanOrEqual(60)
+    // The pieces still join end to end.
+    expect(g.edges[0].b).toBe(deck.a)
+    expect(deck.b).toBe(g.edges[2].a)
+  })
+
+  it('flags a whole edge that lies over water', () => {
+    const g = markBridges(straight(50, 58), river)
+    expect(g.edges).toHaveLength(1)
+    expect(g.edges[0].bridge).toBe(true)
+  })
+
+  it('leaves dry roads and narrow streams alone', () => {
+    const dry = markBridges(straight(5, 45), river)
+    expect(dry.edges).toHaveLength(1)
+    expect(dry.edges[0].bridge).toBeUndefined()
+    const stream: WaterLookup = (x, y) =>
+      x < 0 || y < 0 || x >= 100 || y >= 40 ? 0 : x >= 50 && x < 53 ? 2 : 1
+    const g = markBridges(straight(10, 90), stream)
+    expect(g.edges).toHaveLength(1)
+    expect(g.edges[0].bridge).toBeUndefined()
+  })
+
+  it('flags a deck drawn over a river and keeps the road connected', () => {
+    const img = image(160, 60, TAN)
+    fill(img, 74, 0, 86, 60, WATER) // 12 px river
+    fill(img, 10, 28, 150, 32, CREAM) // road drawn across it
+    const { raw } = assembleWet(img)
+    expect(connected(raw, [12, 30], [148, 30])).toBe(true)
+    expect(bridgeLength(raw)).toBeGreaterThanOrEqual(6)
+    expect(bridgeLength(raw)).toBeLessThan(20)
+  })
+
+  it('flags a gap joined across a river, but not one across dry land', () => {
+    const wet = image(160, 60, TAN)
+    fill(wet, 10, 28, 150, 32, CREAM)
+    fill(wet, 74, 0, 86, 60, WATER) // the river breaks the road
+    const bridged = assembleWet(wet)
+    expect(connected(bridged.raw, [12, 30], [148, 30])).toBe(true)
+    expect(bridgeLength(bridged.raw)).toBeGreaterThanOrEqual(6)
+
+    const dry = image(160, 60, TAN)
+    fill(dry, 10, 28, 72, 32, CREAM)
+    fill(dry, 86, 28, 150, 32, CREAM) // a 14 px (~30 m) gap, no water
+    const joined = assembleWet(dry)
+    expect(connected(joined.raw, [12, 30], [148, 30])).toBe(true)
+    expect(bridgeLength(joined.raw)).toBe(0)
+  })
+
+  it('round-trips bridge flags through the file format', () => {
+    const img = image(160, 60, TAN)
+    fill(img, 74, 0, 86, 60, WATER)
+    fill(img, 10, 28, 150, 32, CREAM)
+    const { raw } = assembleWet(img)
+    const back = parseRoads(
+      encodeRoads(raw, ROADS_MAGIC, ROADS_VERSION).buffer as ArrayBuffer,
+    )
+    expect(Array.from(back.flags ?? [])).toEqual(Array.from(raw.flags ?? []))
+    // Version 1 files have no flags.
+    const v1 = parseRoads(
+      encodeRoads(raw, ROADS_MAGIC, 1).buffer as ArrayBuffer,
+    )
+    expect(Array.from(v1.flags ?? []).every((f) => f === 0)).toBe(true)
+    expect(Array.from(v1.tiers)).toEqual(Array.from(raw.tiers))
+  })
+})
 
 describe('road tracing', () => {
   it('traces a straight road as one edge', () => {

@@ -69,7 +69,7 @@ if (raw.xs.length < 1000) {
   )
 }
 
-const buf = Buffer.alloc(16 + raw.xs.length * 8 + raw.edgesA.length * 9)
+const buf = Buffer.alloc(16 + raw.xs.length * 8 + raw.edgesA.length * 10)
 let o = 0
 buf.writeUInt32LE(ROADS_MAGIC, o)
 buf.writeUInt32LE(ROADS_VERSION, (o += 4))
@@ -87,6 +87,7 @@ for (let i = 0; i < raw.edgesA.length; i++) {
   o += 8
 }
 for (const tier of raw.tiers) buf.writeUInt8(tier, o++)
+// Version 2: one flags byte per edge follows; sea edges have none (already zero).
 
 await mkdir(path.dirname(OUT), { recursive: true })
 await writeFile(OUT, buf)
