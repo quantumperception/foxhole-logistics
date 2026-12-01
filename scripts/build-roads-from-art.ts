@@ -1,13 +1,15 @@
-// Builds the road graph trucks route over by tracing the committed region art
-// (public/map/regions, CC BY-NC 4.0 via clapfoot/warapi). The pure steps live in
-// src/shared/planner/road-trace.ts. The result is an ESTIMATE: every edge is dirt (tier 2),
-// gaps up to ~40 m between facing road ends are bridged blind, and longer ones only where
-// the art draws a bridge deck over water. scripts/compare-roads.ts measures it locally.
+// Builds the road graph trucks route over from the committed region art
+// (public/map/regions, CC BY-NC 4.0 via clapfoot/warapi). By default it traces the road
+// masks our segmentation model drew from that art (scripts/roadseg/masks, see
+// scripts/roadseg/README.md). The pure steps live in src/shared/planner/road-trace.ts.
+// The result is an ESTIMATE: every edge is dirt (tier 2), gaps up to ~40 m between facing
+// road ends are bridged blind, and longer ones only where the art draws a bridge deck over
+// water. scripts/compare-roads.ts measures it locally.
 //
-//   npx tsx scripts/build-roads-from-art.ts [--debug] [--masks <dir>] [--out <file>]
+//   npx tsx scripts/build-roads-from-art.ts [--debug] [--masks <dir> | --art] [--out <file>]
 //
-// --masks traces per-region road masks (<ApiName>.png, road >= 128) instead of the
-// colour-contrast mask, e.g. the output of a segmentation model.
+// --masks traces another folder of per-region road masks (<ApiName>.png, road >= 128).
+// --art traces the colour-contrast mask of the art instead of any model masks.
 //
 // --debug writes one PNG per region to .data-cache/road-debug/: traced roads in red,
 // bridges (road with water on both sides) in blue, dead ends in yellow, and the LogiWaze reference in green when
@@ -18,7 +20,7 @@
 //   f32 x, f32 y            per vertex  (world units, y down; see src/shared/hex-layout.ts)
 //   u32 a, u32 b            per edge
 //   u8 tier                 per edge    (1 = mud, 2 = dirt, 3 = paved)
-//   u8 flags                per edge    (version 2; bit 0 = bridge)
+//   u8 flags                per edge    (version 2; bit 0 = bridge, bit 1 = town square)
 
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
@@ -26,6 +28,9 @@ import path from 'node:path'
 import sharp from 'sharp'
 import { DEFAULT_JOIN, DEFAULT_TRACE } from '../src/shared/planner/road-trace'
 import {
+  MASK_DIR,
+  MASK_JOIN,
+  MASK_TRACE,
   artRoads,
   fixtureBases,
   loadRegionImage,
@@ -36,31 +41,23 @@ import {
 import { EDGE_BRIDGE } from '../src/shared/planner/road-graph'
 import type { RawRoads } from '../src/shared/planner/road-graph'
 
-const maskArg = process.argv.indexOf('--masks')
-const outArg = process.argv.indexOf('--out')
-const OUT = outArg === -1 ? 'public/map/roads.bin' : process.argv[outArg + 1]
-const DEBUG_DIR =
-  maskArg === -1 ? '.data-cache/road-debug' : '.data-cache/road-debug-masks'
+const argv = process.argv
+const maskArg = argv.indexOf('--masks')
+const outArg = argv.indexOf('--out')
+const art = argv.includes('--art')
+const masks = art ? undefined : maskArg === -1 ? MASK_DIR : argv[maskArg + 1]
+const OUT = outArg === -1 ? 'public/map/roads.bin' : argv[outArg + 1]
+const DEBUG_DIR = art ? '.data-cache/road-debug-art' : '.data-cache/road-debug'
 const REFERENCE = '.data-cache/logiwaze-roads.bin'
-/** Road ends this close (px, ~210 m) to a town base are joined across its square. */
-const SQUARE_RADIUS = 100
 
 const t0 = performance.now()
-// Model masks: small specks are noise, not road pieces to join, so drop more of them.
-const trace =
-  maskArg === -1 ? DEFAULT_TRACE : { ...DEFAULT_TRACE, minArea: 120 }
 const traced = await traceRegions(
-  trace,
+  masks ? MASK_TRACE : DEFAULT_TRACE,
   undefined,
-  maskArg === -1 ? undefined : process.argv[maskArg + 1],
+  masks,
 )
 const { regions } = traced
-// Model masks hold few false roads, so small isolated networks (island roads) are kept,
-// and road ends at a town square are joined across it.
-const join =
-  maskArg === -1
-    ? DEFAULT_JOIN
-    : { ...DEFAULT_JOIN, minNetwork: 150, squareRadius: SQUARE_RADIUS }
+const join = masks ? MASK_JOIN : DEFAULT_JOIN
 const hubs = fixtureBases().map((b): [number, number] => [b.wx, b.wy])
 const { raw } = artRoads(traced, join, undefined, hubs)
 console.log(

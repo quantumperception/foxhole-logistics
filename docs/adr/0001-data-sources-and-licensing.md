@@ -45,6 +45,18 @@ recipes. Everything else must come from other sources.
   data is only a local reference for checking accuracy (`scripts/compare-roads.ts`) and is
   never loaded by the app, committed or deployed.
 
+## Amendment (2026-12-01): roads from a road segmenter
+
+- The road graph is now traced from road masks drawn by a small U-Net trained on our own
+  machine (`scripts/roadseg/`). Its labels come only from the region art, our own tracer
+  and our hand annotations. LogiWaze is never a training input, label, filter or model
+  input; it stays a local score in `scripts/compare-roads.ts`.
+- The masks (`scripts/roadseg/masks/`) are derived from the region art, so they are
+  CC BY-NC 4.0 like `roads.bin`, and committed so the graph rebuilds without a GPU. Model
+  weights and training inputs stay in the gitignored `.data-cache/roadseg/`.
+- Paved town squares draw no streets, so road ends near a town base are joined to it
+  across the square. These joins are routed over but not drawn on the map.
+
 ## Consequences
 
 Ten regions added in Update 63 have no road data; legs there are flagged approximate.

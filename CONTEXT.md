@@ -33,8 +33,10 @@ code, tests and UI. Decisions live in `docs/adr/`.
   **Leg**: the route between two consecutive steps.
 - **Phase**: a part of a run separated from the next by a production timer over 30 minutes.
   **Active time** excludes those waits; **elapsed time** includes them.
-- **Road graph**: the roads trucks can use, traced from the region art. Every edge has a
-  tier (mud, dirt or paved); traced edges are dirt.
+- **Road graph**: the roads trucks can use, traced from road masks our road segmenter drew
+  from the region art. Every edge has a tier (mud, dirt or paved); traced edges are dirt.
+- **Square join**: a road graph edge across a paved town square, from a road end to the town
+  base. Trucks drive it; the map does not draw it.
 - **Blocked point**: a user mark that removes nearby road edges and water (e.g. a cratered
   road).
 - **Bridge**: a stretch of road with water on both sides, longer than about 13 m. Named after

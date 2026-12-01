@@ -77,7 +77,7 @@ them.
 | `npx tsx scripts/build-assets.ts`             | Region images and the icon atlas (`public/map`)         |
 | `npx tsx scripts/build-recipes.ts`            | Recipes and vehicles (`src/shared/data`)                |
 | `npx tsx scripts/build-item-catalog.ts`       | Item names, descriptions and the item icon atlas        |
-| `npx tsx scripts/build-roads-from-art.ts`     | Road graph from the region art (`public/map/roads.bin`) |
+| `npx tsx scripts/build-roads-from-art.ts`     | Road graph from the road masks (`public/map/roads.bin`) |
 | `npx tsx scripts/build-sea.ts`                | Sea graph from the region art (`public/map/sea.bin`)    |
 | `npx tsx scripts/build-logiwaze-reference.ts` | LogiWaze roads in `.data-cache/`, **local only**        |
 | `npx tsx scripts/compare-roads.ts`            | Accuracy of the traced roads against LogiWaze           |
@@ -86,10 +86,12 @@ them.
 
 ## Roads
 
-The road graph is traced from the region art, so it is published under the art's
-CC BY-NC licence. The art does not show road tiers, so every road counts as dirt. LogiWaze,
-which publishes no licence, is used only locally to measure the traced roads' accuracy;
-its data stays in the gitignored `.data-cache/` and is never committed or deployed. See
+The road graph is traced from road masks that a small segmentation model, trained only on
+our own labels, drew from the region art ([scripts/roadseg](scripts/roadseg/README.md)). It
+is derived from the art, so it is published under the art's CC BY-NC licence. The art does
+not show road tiers, so every road counts as dirt. LogiWaze, which publishes no licence, is
+used only locally to measure the traced roads' accuracy; its data stays in the gitignored
+`.data-cache/` and is never committed or deployed. See
 [docs/adr/0001-data-sources-and-licensing.md](docs/adr/0001-data-sources-and-licensing.md).
 
 ## Known limits

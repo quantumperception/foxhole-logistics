@@ -21,3 +21,6 @@ src/routeTree.gen.ts
 # Improved Map Mod layers (no published licence: never commit or deploy without the
 # author's written permission; see src/shared/imm.ts)
 public/map/imm/
+
+# Python bytecode (scripts/roadseg)
+__pycache__/

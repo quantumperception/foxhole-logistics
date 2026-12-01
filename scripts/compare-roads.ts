@@ -3,7 +3,11 @@
 //
 //   npx tsx scripts/compare-roads.ts [--tiers] [--pairs 200] [--seed 1]
 //                                    [--set minContrast=26 --set maxGap=19 ...]
-//                                    [--masks <dir>]   (trace given road masks instead)
+//                                    [--masks <dir> | --art]
+//
+// The traced graph comes from the committed model masks (scripts/roadseg/masks), another
+// folder of masks (--masks) or the colour-contrast mask of the art (--art), with the same
+// settings as scripts/build-roads-from-art.ts; --set overrides them.
 //
 // Routes seeded pairs of town bases (from the captured War API fixtures) through
 // router.ts on both graphs. The bar, over pairs LogiWaze can route:
@@ -25,6 +29,9 @@ import {
 import { Router, travelSeconds } from '../src/shared/planner/router'
 import { DEFAULT_JOIN, DEFAULT_TRACE } from '../src/shared/planner/road-trace'
 import {
+  MASK_DIR,
+  MASK_JOIN,
+  MASK_TRACE,
   artRoads,
   fixtureBases,
   logiwazeRoads,
@@ -51,8 +58,14 @@ const value = (name: string, fallback: number) => {
   const i = argv.indexOf(name)
   return i === -1 ? fallback : Number(argv[i + 1])
 }
-const trace: TraceOptions = { ...DEFAULT_TRACE }
-const join: JoinOptions = { ...DEFAULT_JOIN }
+const maskArg = argv.indexOf('--masks')
+const masks = flag('--art')
+  ? undefined
+  : maskArg === -1
+    ? MASK_DIR
+    : argv[maskArg + 1]
+const trace: TraceOptions = { ...(masks ? MASK_TRACE : DEFAULT_TRACE) }
+const join: JoinOptions = { ...(masks ? MASK_JOIN : DEFAULT_JOIN) }
 argv.forEach((a, i) => {
   if (a !== '--set') return
   const [key, raw] = argv[i + 1].split('=')
@@ -95,12 +108,7 @@ const reference = existsSync(REFERENCE)
   ? await readRoads(REFERENCE)
   : await logiwazeRoads(console.log)
 let t = performance.now()
-const maskArg = argv.indexOf('--masks')
-const tracedRegions = await traceRegions(
-  trace,
-  undefined,
-  maskArg === -1 ? undefined : argv[maskArg + 1],
-)
+const tracedRegions = await traceRegions(trace, undefined, masks)
 const { regions } = tracedRegions
 const hubs = bases.map((b): [number, number] => [b.wx, b.wy])
 const traced = artRoads(tracedRegions, join, undefined, hubs)
