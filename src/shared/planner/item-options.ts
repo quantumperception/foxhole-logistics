@@ -160,42 +160,6 @@ export interface ItemGroup {
   options: Array<ItemOption>
 }
 
-/** Options matching the search text and category, grouped in display order. */
-export function groupItemOptions(
-  options: ReadonlyArray<ItemOption>,
-  query: string,
-  category: ItemCategoryId | null,
-): Array<ItemGroup> {
-  const words = query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((w) => w !== '')
-  const matches = (o: ItemOption) => {
-    if (category && o.category !== category) return false
-    if (words.length === 0) return true
-    // Search what a player might type: the name, what it is, or what it is made from.
-    const haystack = [
-      o.name,
-      o.description ?? '',
-      categoryLabel(o.category),
-      o.source,
-      o.sourceCategory ?? '',
-      ...o.cost.map((c) => c.item),
-    ]
-      .join(' ')
-      .toLowerCase()
-    return words.every((w) => haystack.includes(w))
-  }
-  const groups: Array<ItemGroup> = []
-  for (const c of ITEM_CATEGORIES) {
-    const list = options.filter((o) => o.category === c.id && matches(o))
-    if (list.length > 0) {
-      groups.push({ category: c.id, label: c.label, options: list })
-    }
-  }
-  return groups
-}
-
 export function categoryCounts(
   options: ReadonlyArray<ItemOption>,
 ): Map<ItemCategoryId, number> {

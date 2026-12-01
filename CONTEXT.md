@@ -61,6 +61,8 @@ code, tests and UI. Decisions live in `docs/adr/`.
   or rail are used at all.
 - **Recommendation**: the route option the planner suggests instead of the current one,
   and how much time it saves.
+- **Item shorthand**: a player nickname for an item, e.g. "bmats" for Basic Materials or
+  "hemats" for Heavy Explosive Powder. The item search accepts it like the item's name.
 - **Snapshot**: the aggregated view of all regions, built in the browser from War API
   responses and refreshed on a poll. Each visitor has their own.
 

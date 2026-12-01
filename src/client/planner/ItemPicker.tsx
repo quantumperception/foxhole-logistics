@@ -9,9 +9,9 @@ import {
   ITEM_CATEGORIES,
   categoryCounts,
   categoryLabel,
-  groupItemOptions,
   itemSummary,
 } from '#/shared/planner/item-options'
+import { buildSearchIndex, searchItems } from '#/shared/planner/item-search'
 import { formatDuration } from '#/shared/planner/timing'
 import type { ItemCategoryId, ItemOption } from '#/shared/planner/item-options'
 import type { ItemIconAtlas } from '#/shared/stockpile/types'
@@ -126,11 +126,50 @@ export function ItemPicker(props: {
   const [category, setCategory] = useState<ItemCategoryId | null>(null)
 
   const counts = useMemo(() => categoryCounts(props.options), [props.options])
-  const groups = useMemo(
-    () => groupItemOptions(props.options, query, category),
-    [props.options, query, category],
+  const index = useMemo(() => buildSearchIndex(props.options), [props.options])
+  const {
+    best,
+    groups,
+    count: shown,
+  } = useMemo(
+    () => searchItems(index, query, category),
+    [index, query, category],
   )
-  const shown = groups.reduce((n, g) => n + g.options.length, 0)
+  const first = best ?? groups.at(0)?.options[0] ?? null
+
+  const row = (option: ItemOption, highlight = false) => {
+    const active = option.name === props.selected
+    return (
+      <button
+        key={option.name}
+        type="button"
+        role="option"
+        aria-selected={active}
+        title={option.description ?? option.name}
+        onClick={() => props.onSelect(option.name)}
+        className={`flex w-full items-center gap-2 border-t border-ink-800/70 px-2 py-1 text-left ${
+          active
+            ? 'bg-khaki-600/25'
+            : highlight
+              ? 'bg-khaki-600/10 hover:bg-khaki-600/20'
+              : 'hover:bg-ink-800/70'
+        }`}
+      >
+        <ItemIcon icon={option.icon} name={option.name} size={32} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1">
+            <span className="truncate text-xs font-medium text-ink-100">
+              {option.name}
+            </span>
+            <Tags option={option} />
+          </span>
+          <span className="block truncate text-[11px] text-ink-400">
+            {itemSummary(option)}
+          </span>
+        </span>
+      </button>
+    )
+  }
 
   const chip = (id: ItemCategoryId | null, label: string, count: number) => (
     <button
@@ -153,15 +192,13 @@ export function ItemPicker(props: {
       <input
         className={inputClass}
         type="search"
-        placeholder="Search by name, use or ingredient"
+        placeholder="Search: bmats, 7.62, rifle, bandages…"
         aria-label="Search items"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
-          // Enter picks the first match, so a search can be finished from the keyboard.
-          if (e.key === 'Enter' && shown > 0) {
-            props.onSelect(groups[0].options[0].name)
-          }
+          // Enter picks the best match, so a search can be finished from the keyboard.
+          if (e.key === 'Enter' && first) props.onSelect(first.name)
         }}
       />
       <div className="flex flex-wrap gap-1" aria-label="Item categories">
@@ -175,40 +212,20 @@ export function ItemPicker(props: {
         aria-label="Items"
         className="max-h-64 overflow-y-auto rounded border border-ink-800 bg-ink-950/40"
       >
+        {best && (
+          <div role="group" aria-label="Best match">
+            <div className="sticky top-0 z-10 bg-khaki-600/30 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-khaki-100 backdrop-blur-sm">
+              Best match
+            </div>
+            {row(best, true)}
+          </div>
+        )}
         {groups.map((group) => (
           <div key={group.category} role="group" aria-label={group.label}>
             <div className="sticky top-0 z-10 bg-ink-800 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-ink-300">
               {group.label}
             </div>
-            {group.options.map((option) => {
-              const active = option.name === props.selected
-              return (
-                <button
-                  key={option.name}
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  title={option.description ?? option.name}
-                  onClick={() => props.onSelect(option.name)}
-                  className={`flex w-full items-center gap-2 border-t border-ink-800/70 px-2 py-1 text-left ${
-                    active ? 'bg-khaki-600/25' : 'hover:bg-ink-800/70'
-                  }`}
-                >
-                  <ItemIcon icon={option.icon} name={option.name} size={32} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1">
-                      <span className="truncate text-xs font-medium text-ink-100">
-                        {option.name}
-                      </span>
-                      <Tags option={option} />
-                    </span>
-                    <span className="block truncate text-[11px] text-ink-400">
-                      {itemSummary(option)}
-                    </span>
-                  </span>
-                </button>
-              )
-            })}
+            {group.options.map((option) => row(option))}
           </div>
         ))}
         {shown === 0 && (
