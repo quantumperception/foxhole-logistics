@@ -31,6 +31,7 @@ import { immLayerDef } from '#/shared/imm'
 import { REGIONS, regionsOutOfPlay } from '#/shared/regions'
 import { assetUrl } from '../asset-url'
 import { immImageUrl } from './map-assets'
+import { MAX_ZOOM, MIN_ZOOM, mapView, useMapView } from './map-view'
 import { labelScale, labelText } from './label-style'
 import {
   BLOCKED_LAYER_ID,
@@ -52,17 +53,14 @@ import type { StaticData } from '#/shared/snapshot-types'
 import type { Polygon } from '#/shared/territory'
 import type { TeamId } from '#/shared/warapi-types'
 
-export interface MapViewState {
-  target: [number, number, number]
-  zoom: number
-}
-
-export const INITIAL_VIEW: MapViewState = { target: [0, 0, 0], zoom: -3 }
-
 const VIEW = new OrthographicView({ id: 'world', flipY: true })
 
-const MIN_ZOOM = -4
-const MAX_ZOOM = 2.5
+/** Smooth wheel zoom and a little glide after a drag; double-click and keys animate. */
+const CONTROLLER = {
+  dragRotate: false,
+  scrollZoom: { smooth: true, speed: 0.01 },
+  inertia: 300,
+} as const
 
 /** Town labels only appear once the user is zoomed in this far. */
 const TOWN_LABEL_ZOOM = -1.6
@@ -180,8 +178,6 @@ interface Props {
   staticData: StaticData | undefined
   staleRegions: ReadonlySet<string>
   selectedId: string | null
-  viewState: MapViewState
-  onViewStateChange: (v: MapViewState) => void
   onHover: (info: HoverInfo | null) => void
   /** Structure key, pinned site id, or null for empty map. */
   onSelect: (id: string | null) => void
@@ -276,7 +272,9 @@ const NO_REGIONS: ReadonlySet<string> = new Set()
 const OUT_OF_PLAY_FILL: [number, number, number, number] = [10, 12, 16, 165]
 
 export default function WorldMap(props: Props) {
-  const { viewState, staticData } = props
+  const { staticData } = props
+  // The map reads its own view, so pan and zoom frames re-render only this component.
+  const viewState = useMapView()
   const FONT = props.font
   const [cursor, setCursor] = useState<'grab' | 'pointer'>('grab')
   const deckRef = useRef<DeckGLRef>(null)
@@ -619,12 +617,9 @@ export default function WorldMap(props: Props) {
         viewState={{ ...viewState, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM }}
         onViewStateChange={({ viewState: next }) => {
           const v = next as unknown as { target: Array<number>; zoom: number }
-          props.onViewStateChange({
-            target: [v.target[0], v.target[1], 0],
-            zoom: v.zoom,
-          })
+          mapView.set({ target: [v.target[0], v.target[1], 0], zoom: v.zoom })
         }}
-        controller={{ dragRotate: false }}
+        controller={CONTROLLER}
         layers={layers}
         onHover={(info) => {
           const hover = hoverFor(info)
