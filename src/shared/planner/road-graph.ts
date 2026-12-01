@@ -175,6 +175,72 @@ export function nearestVertex(
   return best
 }
 
+/** Connected components of a road graph: `id` per vertex, `size` per component. */
+export interface Components {
+  id: Int32Array
+  size: Array<number>
+}
+
+const componentCache = new WeakMap<RoadGraph, Components>()
+
+/** Connected components, ignoring closures. Computed once per graph. */
+export function components(g: RoadGraph): Components {
+  const cached = componentCache.get(g)
+  if (cached) return cached
+  const id = new Int32Array(g.vertexCount).fill(-1)
+  const size: Array<number> = []
+  const stack: Array<number> = []
+  for (let s = 0; s < g.vertexCount; s++) {
+    if (id[s] !== -1) continue
+    const c = size.length
+    let n = 0
+    id[s] = c
+    stack.push(s)
+    while (stack.length > 0) {
+      const v = stack.pop()!
+      n++
+      for (let i = g.adjStart[v]; i < g.adjStart[v + 1]; i++) {
+        const w = g.adj[i]
+        if (id[w] === -1) {
+          id[w] = c
+          stack.push(w)
+        }
+      }
+    }
+    size.push(n)
+  }
+  const out = { id, size }
+  componentCache.set(g, out)
+  return out
+}
+
+/** The largest component with a vertex within maxUnits of the point, or -1. */
+export function largestComponentNear(
+  g: RoadGraph,
+  comp: Components,
+  x: number,
+  y: number,
+  maxUnits: number,
+  allowed?: (v: number) => boolean,
+): number {
+  const cx = Math.floor(x / g.cellSize)
+  const cy = Math.floor(y / g.cellSize)
+  const reach = Math.ceil(maxUnits / g.cellSize)
+  const r2 = maxUnits * maxUnits
+  let best = -1
+  for (let dx = -reach; dx <= reach; dx++) {
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (const v of g.cells.get(cellKey(cx + dx, cy + dy)) ?? []) {
+        if ((g.xs[v] - x) ** 2 + (g.ys[v] - y) ** 2 > r2) continue
+        if (allowed && !allowed(v)) continue
+        const c = comp.id[v]
+        if (best === -1 || comp.size[c] > comp.size[best]) best = c
+      }
+    }
+  }
+  return best
+}
+
 export interface SpeedProfile {
   /** Road speed in m/s. */
   road: number

@@ -8,10 +8,11 @@ import { findBridges, resolveBlocks } from './bridges'
 import {
   blockedMask,
   blockedPointMask,
+  groundOwner,
   nearestControlPoints,
   seaDangerMask,
 } from './control'
-import { planRun, portKind } from './plan-run'
+import { isResourceType, planRun, portKind } from './plan-run'
 import { RAIL_APPROX, buildRailGraph } from './rail-graph'
 import { expandRequirements } from './requirements'
 import {
@@ -226,6 +227,13 @@ export function planRequest(
   const control: Array<ControlPoint> = req.sites
     .filter((s) => s.iconType !== null && isControlPoint(s.iconType))
     .map((s) => ({ x: s.wx, y: s.wy, team: s.team }))
+  // Resource fields are always reported neutral: who holds the ground decides if a run
+  // may gather there.
+  const sites: Array<PlanSite> = req.sites.map((s) =>
+    s.iconType !== null && s.team === 'NONE' && isResourceType(s.iconType)
+      ? { ...s, groundTeam: groundOwner(control, s.wx, s.wy) }
+      : s,
+  )
   // Control points never move within a war, so the expensive part is reused.
   const key = control
     .map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`)
@@ -338,7 +346,7 @@ export function planRequest(
       train: with_.train,
       blocked,
       router: with_.router,
-      sites: req.sites,
+      sites,
       destinationId: req.destinationId,
       start: req.start,
       faction: req.faction,

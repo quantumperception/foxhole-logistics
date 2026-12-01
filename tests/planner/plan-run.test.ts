@@ -319,7 +319,7 @@ describe('run planning', () => {
     expect(plan.steps.map((s) => s.siteId)).toContain('factory')
     expect(plan.steps.map((s) => s.siteId)).not.toContain('factory-enemy')
 
-    // The destination sits beyond enemy ground with no way round: no land route.
+    // The destination sits beyond enemy ground with no way round: it is cut off.
     const cut = planRun(
       run({
         blocked: (v) => mask[v] === 1 || v === 11 || v === 12,
@@ -327,7 +327,9 @@ describe('run planning', () => {
       }),
     )
     expect(cut.complete).toBe(false)
-    expect(cut.missing.join(' ')).toContain('No land route')
+    expect(cut.noLandRoute).toBe(true)
+    expect(cut.missingKinds).toContain('unreachable-destination')
+    expect(cut.missing.join(' ')).toContain('Nothing this run needs can reach')
   })
 
   it('starts from the given position and counts that first leg', () => {

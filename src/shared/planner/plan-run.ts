@@ -32,9 +32,29 @@ export interface PlanSite {
   /** War API iconType; null for pinned sites. */
   iconType: number | null
   team: TeamId
+  /**
+   * Who holds the ground the site stands on (nearest town base, relic base or keep).
+   * Set for resource fields, which the War API always reports as neutral.
+   */
+  groundTeam?: TeamId
   /** Pinned sites only: what the site can do. */
   capabilities: Array<string>
 }
+
+/**
+ * Why part of a plan is missing, so the UI can say what to do about it.
+ * - unreachable-destination: the destination is cut off from every site the run could use.
+ * - enemy-ground: every resource field of a kind is on enemy-held ground.
+ * - no-route: sites exist but none can reach the destination.
+ * - none-on-map: no friendly site of that kind exists.
+ * - needs-pin: a player-built facility is needed and no pinned site has it.
+ */
+export type MissingKind =
+  | 'unreachable-destination'
+  | 'enemy-ground'
+  | 'no-route'
+  | 'none-on-map'
+  | 'needs-pin'
 
 export interface Transport {
   name: string
@@ -207,34 +227,63 @@ export interface LogiPlan {
   sequentialActiveSec: number
   warnings: Array<string>
   missing: Array<string>
+  /** The kinds of problem behind `missing`, once each. Absent on older saved runs. */
+  missingKinds?: Array<MissingKind>
 }
 
 const START_ID = '__start'
 const MAX_EXACT_TASKS = 13
 
-const isResourceType = (t: number) =>
+export const isResourceType = (t: number) =>
   [20, 21, 22, 23, 32, 38, 40, 61, 62, 75].includes(t)
 
-function eligibleSites(task: Task, input: PlanRunInput): Array<PlanSite> {
+/** The usable sites for a task, and how many fields were left out for enemy ground. */
+function eligibleSites(
+  task: Task,
+  input: PlanRunInput,
+): { sites: Array<PlanSite>; enemyGround: number } {
   if (task.fixedSiteId) {
-    return input.sites.filter((s) => s.id === task.fixedSiteId)
+    return {
+      sites: input.sites.filter((s) => s.id === task.fixedSiteId),
+      enemyGround: 0,
+    }
   }
   const kind = task.site
   if (kind.type === 'world') {
-    return input.sites.filter(
-      (s) =>
-        s.iconType !== null &&
-        kind.iconTypes.includes(s.iconType) &&
-        // Production must be ours; resource fields are neutral ground.
-        (s.team === input.faction ||
-          (s.team === 'NONE' && isResourceType(s.iconType))),
-    )
+    const enemy = input.faction === 'WARDENS' ? 'COLONIALS' : 'WARDENS'
+    let enemyGround = 0
+    const sites = input.sites.filter((s) => {
+      if (s.iconType === null || !kind.iconTypes.includes(s.iconType)) {
+        return false
+      }
+      // Production must be ours.
+      if (s.team === input.faction) return true
+      // Resource fields are neutral, but never gather on ground the enemy holds, even
+      // when the roads there are open to the run.
+      if (s.team !== 'NONE' || !isResourceType(s.iconType)) return false
+      if (s.groundTeam === enemy) {
+        enemyGround++
+        return false
+      }
+      return true
+    })
+    return { sites, enemyGround }
   }
-  return input.sites.filter(
-    (s) =>
-      s.iconType === null && hasCapability(s.capabilities, kind.capability),
-  )
+  return {
+    sites: input.sites.filter(
+      (s) =>
+        s.iconType === null && hasCapability(s.capabilities, kind.capability),
+    ),
+    enemyGround: 0,
+  }
 }
+
+/** Candidate checks per task before giving up on finding reachable sites. */
+const MAX_REACH_CHECKS = 24
+/** Friendly sites tried to tell a cut-off destination from a missing route. */
+const DESTINATION_PROBES = 8
+/** Probes are at least this far from the destination (~1 km), off its own patch of road. */
+const PROBE_MIN_UNITS = 460
 
 const dist2 = (a: { wx: number; wy: number }, b: { wx: number; wy: number }) =>
   (a.wx - b.wx) ** 2 + (a.wy - b.wy) ** 2
@@ -322,12 +371,17 @@ export function planRun(input: PlanRunInput): LogiPlan {
   const router =
     input.router ?? new Router(input.graph, input.blocked, input.sea ?? null)
   const sea = router.hasSea && input.ship ? input.ship : null
-  router.add(destination.id, destination.wx, destination.wy)
+  router.add(destination.id, destination.wx, destination.wy, { anchor: true })
   // A shared router keeps points by id, and a re-plan moves the start: key it by place.
   const startId = input.start
     ? `${START_ID}@${input.start.wx.toFixed(1)},${input.start.wy.toFixed(1)}`
     : START_ID
-  if (input.start) router.add(startId, input.start.wx, input.start.wy, true)
+  if (input.start) {
+    router.add(startId, input.start.wx, input.start.wy, {
+      ignoreBlocked: true,
+      anchor: true,
+    })
+  }
   const kinds = new Map<string, PortKind>()
   if (router.hasSea && input.graph) {
     for (const s of input.sites) {
@@ -365,10 +419,24 @@ export function planRun(input: PlanRunInput): LogiPlan {
   const placed: Array<Task> = []
   const candidates: Array<Array<PlanSite>> = []
   const unplaced: Array<Task> = []
-  let noLandRoute = false
+  const problems = new Set<MissingKind>()
+  const reaches = (s: PlanSite) => {
+    router.add(s.id, s.wx, s.wy)
+    const j = router.journey(
+      s.id,
+      destination.id,
+      transport.speed,
+      sea,
+      reachTrain,
+    )
+    return Number.isFinite(j.landSec + j.seaSec + j.railSec)
+  }
   const candidateById = new Map<string, Array<PlanSite>>()
-  for (const task of work) {
-    const eligible = eligibleSites(task, input)
+  const failed = new Map<string, MissingKind>()
+  // Tasks are listed outermost first; inputs go first so a dependant can look for sites
+  // near where its inputs come from.
+  for (const task of [...work].reverse()) {
+    const { sites: eligible, enemyGround } = eligibleSites(task, input)
     // Near the destination, plus near wherever each input is likely to come from, so a
     // refinery next to the chosen field is considered even if it is far from the drop.
     const picked = new Map<string, PlanSite>()
@@ -384,52 +452,96 @@ export function planRun(input: PlanRunInput): LogiPlan {
         PlanSite | undefined
       if (near) picked.set(near.id, near)
     }
-    let list = [...picked.values()]
-    for (const s of list) router.add(s.id, s.wx, s.wy)
-    // Drop sites with no route to the destination, by road, ship or train.
-    list = list.filter((s) => {
-      const j = router.journey(
-        s.id,
-        destination.id,
-        transport.speed,
-        sea,
-        reachTrain,
-      )
-      return Number.isFinite(j.landSec + j.seaSec + j.railSec)
-    })
+    // Drop sites with no route to the destination, by road, ship or train. When the
+    // nearest are cut off, keep looking further out rather than giving up.
+    let list = [...picked.values()].filter(reaches)
+    let checks = picked.size
+    for (const s of nearestOf(eligible, destination, eligible.length)) {
+      if (list.length >= K || checks >= MAX_REACH_CHECKS) break
+      if (picked.has(s.id)) continue
+      checks++
+      if (reaches(s)) list.push(s)
+    }
     list = nearestOf(list, destination, Math.max(K, 8))
     if (list.length === 0) {
-      unplaced.push(task)
-      if (eligible.length === 0) {
-        if (task.site.type === 'world') {
-          missing.push(
-            `No friendly ${task.site.label} is on the map for ${task.item}.`,
-          )
-        } else if (!missing.some((m) => m.includes(task.item))) {
-          missing.push(`${task.item} needs a ${task.site.label}: pin a site.`)
-        }
-      } else {
-        noLandRoute = true
-        const ways = ['land', sea ? 'sea' : null, train ? 'rail' : null]
-          .filter(Boolean)
-          .join(', ')
-          .replace(/, ([^,]*)$/, ' or $1')
-        missing.push(
-          `No ${ways} route from any ${task.site.label} to the destination.`,
-        )
-      }
+      failed.set(
+        task.id,
+        eligible.length > 0
+          ? 'no-route'
+          : enemyGround > 0
+            ? 'enemy-ground'
+            : task.site.type === 'world'
+              ? 'none-on-map'
+              : 'needs-pin',
+      )
       continue
     }
-    placed.push(task)
-    candidates.push(list)
     candidateById.set(task.id, list)
   }
-  if (noLandRoute && sea && !router.reachesPort(destination.id)) {
+  for (const task of work) {
+    const list = candidateById.get(task.id)
+    if (list) {
+      placed.push(task)
+      candidates.push(list)
+    } else {
+      unplaced.push(task)
+    }
+  }
+
+  // A destination cut off from the map fails every task: say that once, not per site.
+  const noLandRoute = [...failed.values()].includes('no-route')
+  const ways = ['land', sea ? 'sea' : null, train ? 'rail' : null]
+    .filter(Boolean)
+    .join(', ')
+    .replace(/, ([^,]*)$/, ' or $1')
+  // Friendly sites well away from the destination: if none of them can reach it, the
+  // destination is cut off, whatever the run needs.
+  const destinationConnected = () =>
+    nearestOf(
+      input.sites.filter(
+        (s) =>
+          s.team === input.faction &&
+          dist2(s, destination) >= PROBE_MIN_UNITS ** 2,
+      ),
+      destination,
+      DESTINATION_PROBES,
+    ).some(reaches)
+  const cutOff = noLandRoute && !destinationConnected()
+  if (cutOff) {
+    problems.add('unreachable-destination')
+    missing.push(
+      `Nothing this run needs can reach ${destination.label} by ${ways}. It is off the road network or on a stretch of road that joins nothing else. Deliver to a nearby base instead${sea ? ', or pin a dock on its shore if ships can land there' : ''}.`,
+    )
+  }
+  for (const task of unplaced) {
+    const why = failed.get(task.id)!
+    if (why === 'no-route' && cutOff) continue
+    problems.add(why)
+    const label = task.site.label
+    if (why === 'no-route') {
+      missing.push(
+        `No friendly ${label} can reach ${destination.label} by ${ways}, so ${task.item} cannot be made on this run.`,
+      )
+    } else if (why === 'enemy-ground') {
+      missing.push(
+        `Every ${label} for ${task.item} is on enemy-held ground. Pick up ${task.item} from a stockpile instead.`,
+      )
+    } else if (why === 'none-on-map') {
+      missing.push(`No friendly ${label} is on the map for ${task.item}.`)
+    } else if (!missing.some((m) => m.includes(task.item))) {
+      missing.push(`${task.item} needs a ${label}: pin a site.`)
+    }
+  }
+  if (noLandRoute && !cutOff && sea && !router.reachesPort(destination.id)) {
     // Ships cannot help: nothing joins the destination to a port. Islets without a
     // Seaport are reached by landing on a beach, which is what a dock pin is for.
     missing.push(
       `No friendly port can be reached from ${destination.label} by land. If ships can land on its shore, pin a dock there.`,
     )
+  }
+  // Requirements already reported facilities nobody has pinned.
+  if (requirements.missing.some((m) => m.includes('pin'))) {
+    problems.add('needs-pin')
   }
 
   const n = placed.length
@@ -603,7 +715,13 @@ export function planRun(input: PlanRunInput): LogiPlan {
           ? 'No land or sea route connects the sites this run needs.'
           : 'No land route connects the sites this run needs.',
       )
-      return { ...empty, missing, noLandRoute: true }
+      problems.add('no-route')
+      return {
+        ...empty,
+        missing,
+        noLandRoute: true,
+        missingKinds: [...problems],
+      }
     }
     for (let k = end; k !== -1; k = parent[k]) {
       const c = k % maxK
@@ -989,7 +1107,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       taskId: task.id,
       action: task.kind === 'produce' ? 'produce' : task.kind,
       title: text.title,
-      detail: `Not on the route: no ${task.site.label} available.`,
+      detail: unplacedDetail(failed.get(task.id), task.site.label),
       siteId: null,
       siteLabel: task.site.label,
       wx: null,
@@ -1117,6 +1235,21 @@ export function planRun(input: PlanRunInput): LogiPlan {
     sequentialActiveSec: sequential.activeSec,
     warnings,
     missing,
+    missingKinds: [...problems],
+  }
+}
+
+/** Step text for a task the run could not place, by why it failed. */
+function unplacedDetail(why: MissingKind | undefined, label: string): string {
+  switch (why) {
+    case 'enemy-ground':
+      return `Not on the route: every ${label} is on enemy-held ground.`
+    case 'none-on-map':
+      return `Not on the route: no friendly ${label} on the map.`
+    case 'needs-pin':
+      return `Not on the route: needs a pinned site with ${label}.`
+    default:
+      return `Not on the route: no ${label} can reach the destination.`
   }
 }
 

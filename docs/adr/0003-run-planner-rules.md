@@ -28,6 +28,13 @@ Date: 2026-11-27. Status: accepted.
   Blocked points remove road edges.
 - Enemy-controlled road vertices are excluded in safe mode; neutral ones are allowed.
   Control is the owner of the nearest town base or relic base.
+- Resource fields on enemy-held ground (same nearest-base rule) are never gathered from,
+  in safe mode or not: the War API reports every field as neutral, so ownership of the
+  ground is the only signal. A site whose nearby roads are all closed has no route rather
+  than a straight-line estimate.
+- The destination and start snap to the largest road network in reach, so a stray
+  fragment of traced road next to a base does not cut it off. When nothing can reach the
+  destination, the plan says so once instead of blaming each refinery or factory.
 - Tech: everything is assumed unlocked; per-item toggles exclude what is not.
 - Steps that need a player facility use pinned sites. When none has the needed capability
   the plan is returned incomplete with a prompt to pin one.

@@ -5,7 +5,13 @@
 
 import { METRES_PER_UNIT } from '../hex-layout'
 import { bridgesOnPath } from './bridges'
-import { nearestVertex, pathTo, shortestPaths } from './road-graph'
+import {
+  components,
+  largestComponentNear,
+  nearestVertex,
+  pathTo,
+  shortestPaths,
+} from './road-graph'
 import { polylineLength, seaCells, smoothPath, waterAlong } from './sea-path'
 import type { Bridge, BridgeIndex } from './bridges'
 import type { RailNetwork } from './rail-graph'
@@ -46,6 +52,11 @@ interface Node {
   y: number
   vertex: number
   connectorMetres: number
+  /**
+   * Roads run near the point but all of them are closed (enemy ground, road blocks), so
+   * there is no route rather than a straight-line guess.
+   */
+  closedIn: boolean
   /** Ports only: nearest sea-graph vertex, or -1. */
   seaVertex: number
   seaConnectorMetres: number
@@ -199,24 +210,64 @@ export class Router {
     return this.sea !== null
   }
 
-  /** Register a point. `ignoreBlocked` lets a start point sit on blocked ground. */
-  add(id: string, x: number, y: number, ignoreBlocked = false): void {
+  /**
+   * Register a point. A boolean `opts` is `ignoreBlocked`, for older callers.
+   *
+   * - `ignoreBlocked`: the point may sit on blocked ground (a start point).
+   * - `anchor`: the point is the run's destination or start. It snaps to the main road
+   *   network rather than a stray road fragment when both are in range, and it keeps a
+   *   straight-line estimate even when every road around it is closed.
+   */
+  add(
+    id: string,
+    x: number,
+    y: number,
+    opts: boolean | { ignoreBlocked?: boolean; anchor?: boolean } = {},
+  ): void {
     if (this.nodes.has(id)) return
+    const { ignoreBlocked = false, anchor = false } =
+      typeof opts === 'boolean' ? { ignoreBlocked: opts } : opts
     let vertex = -1
     let connectorMetres = 0
-    if (this.graph) {
-      const blocked = this.blocked
-      vertex = nearestVertex(
-        this.graph,
-        x,
-        y,
-        SNAP_MAX_UNITS,
-        blocked && !ignoreBlocked ? (v) => !blocked(v) : undefined,
-      )
+    let closedIn = false
+    const graph = this.graph
+    if (graph) {
+      const blocked = ignoreBlocked ? undefined : this.blocked
+      const open = blocked ? (v: number) => !blocked(v) : undefined
+      vertex = nearestVertex(graph, x, y, SNAP_MAX_UNITS, open)
+      if (anchor && vertex !== -1) {
+        // A stray fragment of traced road near the point would cut it off from everything.
+        const comp = components(graph)
+        const best = largestComponentNear(
+          graph,
+          comp,
+          x,
+          y,
+          SNAP_MAX_UNITS,
+          open,
+        )
+        if (best !== -1 && comp.id[vertex] !== best) {
+          const main = nearestVertex(
+            graph,
+            x,
+            y,
+            SNAP_MAX_UNITS,
+            (v) => comp.id[v] === best && (!open || open(v)),
+          )
+          // Never hop across water to a bigger network: an island keeps its own roads.
+          const wet =
+            main !== -1 && this.cells
+              ? waterAlong(this.cells, [x, y], [graph.xs[main], graph.ys[main]])
+              : 0
+          if (main !== -1 && wet <= MAX_WATER_CROSSING_UNITS) vertex = main
+        }
+      }
       if (vertex !== -1) {
         connectorMetres =
-          Math.hypot(this.graph.xs[vertex] - x, this.graph.ys[vertex] - y) *
+          Math.hypot(graph.xs[vertex] - x, graph.ys[vertex] - y) *
           METRES_PER_UNIT
+      } else if (blocked && !anchor) {
+        closedIn = nearestVertex(graph, x, y, SNAP_MAX_UNITS) !== -1
       }
     }
     this.nodes.set(id, {
@@ -224,6 +275,7 @@ export class Router {
       y,
       vertex,
       connectorMetres,
+      closedIn,
       seaVertex: -1,
       seaConnectorMetres: 0,
       transferSec: 0,
@@ -344,7 +396,9 @@ export class Router {
     const b = this.node(toId)
     const straight = Math.hypot(a.x - b.x, a.y - b.y) * METRES_PER_UNIT
     let cost: TravelCost
-    if (!this.graph || a.vertex === -1 || b.vertex === -1) {
+    if (a.closedIn || b.closedIn) {
+      cost = { roadCost: Infinity, offRoadMetres: 0, approximate: false }
+    } else if (!this.graph || a.vertex === -1 || b.vertex === -1) {
       // With the water grid known, a guess across the sea is no route rather than a drive.
       const wet = this.cells
         ? waterAlong(this.cells, [a.x, a.y], [b.x, b.y])
