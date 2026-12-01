@@ -42,12 +42,23 @@ import {
 import type { BlockedPointRecord } from '../data/user-data'
 import type { MapBridge } from './map-bridges'
 import { RAIL_LAYER_ID } from './map-rail'
+import {
+  ROUTE_LAYER_ID,
+  ROUTE_LINE_LAYER_ID,
+  ROUTE_VIAS_LAYER_ID,
+  dragNeighbours,
+  draggableLeg,
+  droppedVias,
+  viaInsertIndex,
+} from './route-drag'
+import type { RouteDrag, ViaHandle } from './route-drag'
 import type { MapRailLink } from './map-rail'
 import type { RouteStop } from './overlays'
 import type { MapLayerSettings } from './layer-settings'
 import type { RoadSegments } from './map-assets'
 import type { ImmManifest } from '#/shared/imm'
 import type { MapStructure } from '#/shared/map-model'
+import type { PlanLeg } from '#/shared/planner/plan-run'
 import type { PinnedSite } from '#/shared/pinned-site'
 import type { StaticData } from '#/shared/snapshot-types'
 import type { Polygon } from '#/shared/territory'
@@ -136,6 +147,8 @@ export type HoverInfo = { x: number; y: number } & (
   | { kind: 'bridge'; bridge: MapBridge }
   | { kind: 'rail'; link: MapRailLink }
   | { kind: 'start' }
+  | { kind: 'leg'; leg: PlanLeg }
+  | { kind: 'via'; handle: ViaHandle }
 )
 
 function hoverFor(info: PickingInfo): HoverInfo | null {
@@ -157,6 +170,13 @@ function hoverFor(info: PickingInfo): HoverInfo | null {
       return { kind: 'rail', link: object as MapRailLink, x, y }
     case 'bridges':
       return { kind: 'bridge', bridge: (object as BridgeSegment).bridge, x, y }
+    case ROUTE_LAYER_ID:
+    case ROUTE_LINE_LAYER_ID:
+      return draggableLeg(object as PlanLeg)
+        ? { kind: 'leg', leg: object as PlanLeg, x, y }
+        : null
+    case ROUTE_VIAS_LAYER_ID:
+      return { kind: 'via', handle: object as ViaHandle, x, y }
     default:
       return null
   }
@@ -171,6 +191,10 @@ export interface MapPoint {
   wy: number
   /** Right-click only: the structure key or pinned site id under the cursor. */
   siteId?: string | null
+  /** Right-click only: the via point under the cursor. */
+  via?: ViaHandle | null
+  /** Right-click only: the draggable leg under the cursor. */
+  leg?: PlanLeg | null
 }
 
 interface Props {
@@ -184,6 +208,8 @@ interface Props {
   onContextMenu: (point: MapPoint) => void
   /** A left click on the map; return true to handle it instead of selecting. */
   onMapClick?: (point: MapPoint) => boolean
+  /** A leg was dragged onto other roads; `vias` are all its via points, in order. */
+  onRouteDrop?: (leg: PlanLeg, vias: Array<[number, number]>) => void
   /** Town cells and the team holding each (null: no control point found). */
   territory: ReadonlyArray<TerritoryShape>
   /** Every victory base, filtered or not: the circles mark towns, not icons. */
@@ -271,6 +297,44 @@ const NO_REGIONS: ReadonlySet<string> = new Set()
 /** Dark wash over a hex the current war does not use, on top of its greyed-out art. */
 const OUT_OF_PLAY_FILL: [number, number, number, number] = [10, 12, 16, 165]
 
+/** The leg being dragged, drawn from its neighbouring points to the cursor. */
+function routeDragLayers(
+  drag: RouteDrag | null,
+  hover: [number, number] | null,
+): Array<Layer> {
+  const dot = (id: string, at: [number, number]) =>
+    new ScatterplotLayer<[number, number]>({
+      id,
+      data: [at],
+      getPosition: (p) => p,
+      getRadius: 6,
+      radiusUnits: 'pixels',
+      stroked: true,
+      getFillColor: [255, 255, 255, 255],
+      getLineColor: [10, 12, 16, 255],
+      getLineWidth: 2,
+      lineWidthUnits: 'pixels',
+    })
+  if (drag) {
+    const [before, after] = dragNeighbours(drag)
+    return [
+      new PathLayer<Array<[number, number]>>({
+        id: 'route-drag',
+        data: [[before, drag.position, after]],
+        getPath: (p) => p,
+        getColor: [255, 255, 255, 200],
+        getWidth: 3,
+        widthUnits: 'pixels',
+        capRounded: true,
+        jointRounded: true,
+      }),
+      dot('route-drag-point', drag.position),
+    ]
+  }
+  // Where a grab would add a via point.
+  return hover ? [dot('route-grab-point', hover)] : []
+}
+
 export default function WorldMap(props: Props) {
   const { staticData } = props
   // The map reads its own view, so pan and zoom frames re-render only this component.
@@ -278,6 +342,10 @@ export default function WorldMap(props: Props) {
   const FONT = props.font
   const [cursor, setCursor] = useState<'grab' | 'pointer'>('grab')
   const deckRef = useRef<DeckGLRef>(null)
+  // The route under the cursor can be dragged, so the map must not pan from there.
+  const [grabbable, setGrabbable] = useState(false)
+  const [routeHover, setRouteHover] = useState<[number, number] | null>(null)
+  const [drag, setDrag] = useState<RouteDrag | null>(null)
 
   const { layers: settings, immManifest } = props
 
@@ -580,6 +648,7 @@ export default function WorldMap(props: Props) {
       ...GRID_TEXT,
     }),
     ...(props.overlayLayers ?? []),
+    ...routeDragLayers(drag, routeHover),
   ]
 
   return (
@@ -608,7 +677,29 @@ export default function WorldMap(props: Props) {
             : picked?.layer?.id === PINNED_LAYER_ID
               ? (object?.id ?? null)
               : null
-        props.onContextMenu({ x, y, wx, wy, siteId })
+        const onRoute = siteId
+          ? null
+          : deckRef.current?.pickObject({
+              x,
+              y,
+              layerIds: [
+                ROUTE_VIAS_LAYER_ID,
+                ROUTE_LINE_LAYER_ID,
+                ROUTE_LAYER_ID,
+              ],
+            })
+        const via =
+          onRoute?.layer?.id === ROUTE_VIAS_LAYER_ID
+            ? (onRoute.object as ViaHandle)
+            : null
+        const routeLeg =
+          via?.leg ??
+          (onRoute?.layer?.id === ROUTE_LAYER_ID ||
+          onRoute?.layer?.id === ROUTE_LINE_LAYER_ID
+            ? (onRoute.object as PlanLeg)
+            : null)
+        const leg = routeLeg && draggableLeg(routeLeg) ? routeLeg : null
+        props.onContextMenu({ x, y, wx, wy, siteId, via, leg })
       }}
     >
       <DeckGL
@@ -619,14 +710,59 @@ export default function WorldMap(props: Props) {
           const v = next as unknown as { target: Array<number>; zoom: number }
           mapView.set({ target: [v.target[0], v.target[1], 0], zoom: v.zoom })
         }}
-        controller={CONTROLLER}
+        controller={{
+          ...CONTROLLER,
+          dragPan: !(grabbable && props.onRouteDrop) && !drag,
+        }}
         layers={layers}
         onHover={(info) => {
+          if (drag) return
           const hover = hoverFor(info)
           setCursor(hover ? 'pointer' : 'grab')
+          setGrabbable(hover?.kind === 'leg' || hover?.kind === 'via')
+          setRouteHover(
+            hover?.kind === 'leg' && info.coordinate
+              ? [info.coordinate[0], info.coordinate[1]]
+              : null,
+          )
           props.onHover(hover)
         }}
-        getCursor={({ isDragging }) => (isDragging ? 'grabbing' : cursor)}
+        onDragStart={(info) => {
+          if (!props.onRouteDrop || !info.coordinate) return
+          const hover = hoverFor(info)
+          const at: [number, number] = [info.coordinate[0], info.coordinate[1]]
+          if (hover?.kind === 'via') {
+            const { leg, index } = hover.handle
+            setDrag({ leg, moving: index, insertAt: index, position: at })
+          } else if (hover?.kind === 'leg') {
+            const { leg } = hover
+            const insertAt = viaInsertIndex(leg.path, leg.vias ?? [], at)
+            setDrag({ leg, moving: null, insertAt, position: at })
+          } else {
+            return
+          }
+          setRouteHover(null)
+          props.onHover(null)
+        }}
+        onDrag={(info) => {
+          if (!drag || !info.coordinate) return
+          setDrag({
+            ...drag,
+            position: [info.coordinate[0], info.coordinate[1]],
+          })
+        }}
+        onDragEnd={(info) => {
+          if (!drag) return
+          const at: [number, number] = info.coordinate
+            ? [info.coordinate[0], info.coordinate[1]]
+            : drag.position
+          setDrag(null)
+          setGrabbable(false)
+          props.onRouteDrop?.(drag.leg, droppedVias({ ...drag, position: at }))
+        }}
+        getCursor={({ isDragging }) =>
+          isDragging || drag ? 'grabbing' : cursor
+        }
         onClick={(info, event) => {
           if ((event as { rightButton?: boolean }).rightButton) return
           const [wx, wy] = info.coordinate ?? [NaN, NaN]

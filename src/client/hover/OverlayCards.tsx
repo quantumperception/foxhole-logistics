@@ -8,7 +8,7 @@ import type { MapBridge } from '../map/map-bridges'
 import type { MapRailLink } from '../map/map-rail'
 import type { RouteStop } from '../map/overlays'
 import type { PinnedSite } from '#/shared/pinned-site'
-import type { LogiPlan } from '#/shared/planner/plan-run'
+import type { LogiPlan, PlanLeg, PlanStep } from '#/shared/planner/plan-run'
 import type { Reconciled } from '#/shared/stockpile/lifecycle'
 
 function CardTitle(props: { title: string; kicker: string; dot: string }) {
@@ -212,6 +212,42 @@ export function RailCard(props: { link: MapRailLink; trainSpeed: number }) {
           : link.state === 'straight'
             ? 'Timed as a straight line plus 30%. Draw the track for an exact time.'
             : 'Timed along the drawn track.'}
+      </div>
+    </>
+  )
+}
+
+/** A leg of the open run, under the cursor where it can be dragged onto other roads. */
+export function LegCard(props: { leg: PlanLeg; plan: LogiPlan }) {
+  const { leg } = props
+  const to = props.plan.steps[leg.toStep] as PlanStep | undefined
+  const vias = leg.vias?.length ?? 0
+  return (
+    <>
+      <CardTitle
+        title={`Drive to ${to?.siteLabel ?? 'the next stop'}`}
+        kicker={`${formatDistance(leg.metres)} · ${formatDuration(leg.travelSec)}`}
+        dot="bg-sky-400"
+      />
+      <div className="text-xs text-ink-300">
+        {vias > 0
+          ? `Goes through ${vias} point${vias === 1 ? '' : 's'} you chose.`
+          : 'The quickest roads.'}
+      </div>
+    </>
+  )
+}
+
+export function ViaCard() {
+  return (
+    <>
+      <CardTitle
+        title="Route point"
+        kicker="Your choice of road"
+        dot="bg-white"
+      />
+      <div className="text-xs text-ink-300">
+        This leg is planned through this point.
       </div>
     </>
   )

@@ -290,6 +290,24 @@ describe('run planning', () => {
     ])
   })
 
+  it('keeps the sites it is told to keep, even when others are quicker', () => {
+    const sites = [
+      site('field', 0, 20, 'NONE'),
+      site('refinery-far', 900, 17),
+      site('refinery-near', 100, 17),
+      site('factory-near', 100, 34),
+      site('dest', 200, 56),
+    ]
+    const first = planRun(run({ sites }))
+    const refine = first.steps.find((s) => s.siteId === 'refinery-near')!
+    expect(first.legs[0]).toMatchObject({ from: 'field', to: 'refinery-near' })
+    const kept = planRun(
+      run({ sites, keepSites: { [refine.taskId]: 'refinery-far' } }),
+    )
+    expect(kept.steps.map((s) => s.siteId)).toContain('refinery-far')
+    expect(kept.steps.map((s) => s.siteId)).not.toContain('refinery-near')
+  })
+
   it('never uses enemy production or enemy-held roads', () => {
     const points = [
       { x: 0, y: 0, team: 'COLONIALS' as const },

@@ -89,6 +89,8 @@ interface Props {
   hasRail: boolean
   /** Why the open run's route no longer works (destroyed bridge, broken rail link). */
   routeIssues: ReadonlyArray<string>
+  /** Send a leg dragged onto other roads back to the quickest ones. */
+  onResetRoads: (leg: PlanLeg) => void
 }
 
 const factionOk = (f: string, faction: Faction) => f === 'BOTH' || f === faction
@@ -223,7 +225,11 @@ function LegBridges(props: {
 }
 
 /** How the route reaches a step: a truck, or truck, ship and truck between two ports. */
-function LegLine(props: { leg: PlanLeg }) {
+function LegLine(props: {
+  leg: PlanLeg
+  /** Present while the leg's dragged roads can be reset. */
+  onResetRoads?: (leg: PlanLeg) => void
+}) {
   const { leg } = props
   if (leg.rail && (leg.railSec ?? 0) > 0) return <RailLegLine leg={leg} />
   const sea = leg.sea
@@ -236,6 +242,20 @@ function LegLine(props: { leg: PlanLeg }) {
         {formatDistance(leg.metres)} · {formatDuration(leg.travelSec)}
         {loads}
         {leg.approximate ? ' · estimate, no road data' : ''}
+        {leg.vias && (
+          <>
+            <span>· your roads</span>
+            {props.onResetRoads && (
+              <button
+                type="button"
+                className="text-sky-300 hover:text-sky-200 hover:underline"
+                onClick={() => props.onResetRoads?.(leg)}
+              >
+                Reset
+              </button>
+            )}
+          </>
+        )}
       </div>
     )
   }
@@ -321,6 +341,7 @@ function StepList(props: {
   onToggle: (taskId: string) => void
   onHighlight: (stepIndex: number | null) => void
   bridgeName: (point: [number, number]) => string
+  onResetRoads?: (leg: PlanLeg) => void
 }) {
   const { plan } = props.run
   const done = new Set(props.run.done)
@@ -340,7 +361,7 @@ function StepList(props: {
           .join(' · ')
         return (
           <li key={`${step.taskId}-${step.action}`}>
-            {leg && <LegLine leg={leg} />}
+            {leg && <LegLine leg={leg} onResetRoads={props.onResetRoads} />}
             {leg && <LegBridges leg={leg} bridgeName={props.bridgeName} />}
             <label
               onMouseEnter={() => props.onHighlight(i)}
@@ -605,6 +626,7 @@ export function PlannerPanel(props: Props) {
           onToggle={props.onToggleStep}
           onHighlight={props.onHighlight}
           bridgeName={props.bridgeName}
+          onResetRoads={props.busy ? undefined : props.onResetRoads}
         />
         <RouteOptions
           plan={plan}

@@ -108,6 +108,8 @@ export interface PlanRunInput {
    */
   drivenVehicle?: Pick<VehicleRow, 'name' | 'shippableSize'> | null
   candidatesPerTask?: number
+  /** Task id to the site that task must use when it still can, e.g. after a reroute. */
+  keepSites?: Readonly<Record<string, string>>
 }
 
 export type StepAction =
@@ -140,6 +142,11 @@ export interface PlanStep {
 export interface PlanLeg {
   /** Index of the step this leg arrives at. */
   toStep: number
+  /** Router ids of the leg's two ends, the keys of its via points. Absent on older runs. */
+  from?: string
+  to?: string
+  /** Where the user's via points sit on the road, in order; absent when there are none. */
+  vias?: Array<[number, number]>
   path: Array<[number, number]>
   metres: number
   travelSec: number
@@ -231,7 +238,7 @@ export interface LogiPlan {
   missingKinds?: Array<MissingKind>
 }
 
-const START_ID = '__start'
+export const START_ID = '__start'
 const MAX_EXACT_TASKS = 13
 
 export const isResourceType = (t: number) =>
@@ -463,6 +470,10 @@ export function planRun(input: PlanRunInput): LogiPlan {
       if (reaches(s)) list.push(s)
     }
     list = nearestOf(list, destination, Math.max(K, 8))
+    // A site the run already uses stays when it still can (only the roads changed).
+    const keepId = input.keepSites?.[task.id]
+    const kept = keepId ? eligible.find((s) => s.id === keepId) : undefined
+    if (kept && reaches(kept)) list = [kept]
     if (list.length === 0) {
       failed.set(
         task.id,
@@ -976,8 +987,12 @@ export function planRun(input: PlanRunInput): LogiPlan {
     railTotal += railSec
     const landOnly =
       travelSeconds(router.cost(from, to), speed) * (2 * loads - 1)
+    const vias = path.via ? [] : router.viaPoints(from, to)
     legs.push({
       toStep: steps.length,
+      from,
+      to,
+      ...(vias.length > 0 ? { vias } : {}),
       path: path.points,
       metres: path.metres,
       travelSec,

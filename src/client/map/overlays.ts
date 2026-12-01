@@ -4,6 +4,13 @@
 import { PathLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import type { Layer } from '@deck.gl/core'
 import { labelText } from './label-style'
+import {
+  ROUTE_LAYER_ID,
+  ROUTE_LINE_LAYER_ID,
+  ROUTE_VIAS_LAYER_ID,
+  draggableLeg,
+} from './route-drag'
+import type { ViaHandle } from './route-drag'
 import type { BlockedPointRecord } from '../data/user-data'
 import type { PinnedSite } from '#/shared/pinned-site'
 import type { LogiPlan, PlanLeg } from '#/shared/planner/plan-run'
@@ -67,6 +74,8 @@ export function overlays(args: {
   start: { wx: number; wy: number } | null
   selectedId: string | null
   font: string
+  /** Legs can be dragged onto other roads: the route is pickable and via points show. */
+  editable?: boolean
 }): Array<Layer> {
   const FONT = args.font
   const layers: Array<Layer> = []
@@ -93,9 +102,11 @@ export function overlays(args: {
   if (args.plan && args.plan.legs.length > 0) {
     const { plan } = args
     layers.push(
+      // Both the casing and the line are grabbed: the line would hide the casing.
       new PathLayer<PlanLeg>({
-        id: 'route-casing',
+        id: ROUTE_LAYER_ID,
         data: plan.legs,
+        pickable: args.editable === true,
         getPath: (l) => l.path,
         getColor: [10, 12, 16, 230],
         getWidth: 9,
@@ -104,8 +115,9 @@ export function overlays(args: {
         jointRounded: true,
       }),
       new PathLayer<PlanLeg>({
-        id: 'route',
+        id: ROUTE_LINE_LAYER_ID,
         data: plan.legs,
+        pickable: args.editable === true,
         getPath: (l) => l.path,
         // Straight-line guesses are drawn orange so they are not mistaken for roads.
         getColor: (l) =>
@@ -234,6 +246,33 @@ export function overlays(args: {
           capRounded: true,
           jointRounded: true,
           updateTriggers: { getColor: [args.highlightStep] },
+        }),
+      )
+    }
+    // Points the user dragged legs through: drag one to move it, right-click to remove it.
+    const handles: Array<ViaHandle> = args.editable
+      ? plan.legs.filter(draggableLeg).flatMap((leg) =>
+          (leg.vias ?? []).map((position, index) => ({
+            leg,
+            index,
+            position,
+          })),
+        )
+      : []
+    if (handles.length > 0) {
+      layers.push(
+        new ScatterplotLayer<ViaHandle>({
+          id: ROUTE_VIAS_LAYER_ID,
+          data: handles,
+          pickable: true,
+          getPosition: (h) => h.position,
+          getRadius: 6,
+          radiusUnits: 'pixels',
+          stroked: true,
+          getFillColor: [255, 255, 255, 255],
+          getLineColor: [10, 12, 16, 255],
+          getLineWidth: 2,
+          lineWidthUnits: 'pixels',
         }),
       )
     }

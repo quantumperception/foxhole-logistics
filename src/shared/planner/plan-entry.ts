@@ -40,7 +40,7 @@ import type {
   UnsafeInfo,
 } from './route-options'
 import type { RailLink } from '../rail'
-import type { RailRoutes, SeaNetwork } from './router'
+import type { RailRoutes, RouteVia, SeaNetwork } from './router'
 import type { Train } from './trains'
 import type { GatherMethod } from './timing'
 import type { Vessel } from './vessels'
@@ -103,6 +103,10 @@ export interface PlanRequest {
   onHand: Array<PickupSource>
   /** Labels of stockpiles that are getting old, to warn about when used. */
   agingStockpiles: Array<string>
+  /** Legs the user dragged onto other roads. */
+  vias?: Array<RouteVia>
+  /** Task id to site id: keep the sites the run already uses (a reroute). */
+  keepSites?: Record<string, string>
 }
 
 export interface PlanResponse extends LogiPlan {
@@ -303,6 +307,7 @@ export function planRequest(
   // One router for every option: road searches are the expensive part and are shared.
   const router = new Router(graph, blocked, sea, roads)
   router.setRail(railRoutes(safe))
+  router.setVias(req.vias ?? [])
 
   const pinnedCapabilities = new Set(
     req.sites.flatMap((s) => (s.iconType === null ? s.capabilities : [])),
@@ -353,6 +358,7 @@ export function planRequest(
       transport: with_.transport,
       drivenSpeed,
       drivenVehicle,
+      keepSites: req.keepSites,
       requirements: expandRequirements(data, req.goal, {
         faction: req.faction,
         gatherMethod: req.options.gatherMethod,
@@ -547,6 +553,7 @@ export function planRequest(
       roads,
     )
     open.setRail(railRoutes(false))
+    open.setVias(req.vias ?? [])
     const p = run(pickupsUsed, { transport, ship, train, router: open })
     if (p.ok && (p.complete || !plan.ok)) {
       unsafeInfo = {

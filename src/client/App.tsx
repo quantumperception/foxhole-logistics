@@ -42,6 +42,8 @@ import {
   RailCard,
   StartCard,
   StopCard,
+  LegCard,
+  ViaCard,
 } from './hover/OverlayCards'
 import { StructureInfo } from './hover/StructureInfo'
 import {
@@ -66,6 +68,7 @@ import {
 import type { RailDraft } from './map/map-rail'
 import { overlays, underlays } from './map/overlays'
 import WorldMap from './map/WorldMap'
+import { replaceVias } from './map/route-drag'
 import { FeedbackDialog, ISSUES_URL } from './onboarding/FeedbackDialog'
 import {
   TOUR_VERSION,
@@ -134,7 +137,9 @@ import type { MapStructure } from '#/shared/map-model'
 import type { PinnedSite } from '#/shared/pinned-site'
 import type { RegionSnapshot } from '#/shared/snapshot-types'
 import type { PlanRequest } from '#/shared/planner/plan-entry'
-import type { PlanSite } from '#/shared/planner/plan-run'
+import { START_ID } from '#/shared/planner/plan-run'
+import type { PlanLeg, PlanSite } from '#/shared/planner/plan-run'
+import type { RouteVia } from '#/shared/planner/router'
 import type { RecipeData } from '#/shared/planner/recipe-types'
 import type { PickupSource } from '#/shared/planner/requirements'
 import type { Reconciled } from '#/shared/stockpile/lifecycle'
@@ -646,6 +651,7 @@ export default function App() {
     destinationId: string,
     startAt: { wx: number; wy: number } | null,
     onHand: Array<PickupSource>,
+    vias: Array<RouteVia> = [],
   ): PlanRequest | null => {
     if (!faction || !recipeData) return null
     const sites: Array<PlanSite> = [
@@ -721,6 +727,7 @@ export default function App() {
       pickups: stock.sources,
       onHand,
       agingStockpiles: stock.aging,
+      ...(vias.length > 0 ? { vias } : {}),
     }
   }
 
@@ -768,7 +775,8 @@ export default function App() {
 
   /**
    * Plans the steps not ticked off again, from where the last ticked one ended. `change`
-   * switches the route option (truck, ship, ships on or off) or forces a comparison.
+   * switches the route option (truck, ship, ships on or off), forces a comparison, or
+   * replaces the legs dragged onto other roads.
    */
   const replan = async (
     change: Partial<
@@ -776,7 +784,7 @@ export default function App() {
         RunCore,
         'transportName' | 'useSea' | 'shipName' | 'useRail' | 'compare'
       >
-    > = {},
+    > & { vias?: Array<RouteVia> } = {},
   ) => {
     if (!run) return
     const done = new Set(run.done)
@@ -807,6 +815,10 @@ export default function App() {
       lastDone && lastDone.wx !== null && lastDone.wy !== null
         ? { wx: lastDone.wx, wy: lastDone.wy }
         : run.start
+    // A leg dragged from the start point means nothing once the run starts elsewhere.
+    const vias = (change.vias ?? run.vias ?? []).filter(
+      (v) => v.from !== START_ID || startAt === run.start,
+    )
     const request = buildRequest(
       {
         goal: run.goal,
@@ -826,8 +838,19 @@ export default function App() {
       run.destinationId,
       startAt,
       startAt ? onHand : [],
+      vias,
     )
     if (!request) return
+    if (change.vias) {
+      // Only the roads change: the run keeps the sites it already uses.
+      request.keepSites = Object.fromEntries(
+        steps
+          .filter(
+            (s) => !done.has(s.taskId) && s.siteId && s.siteId !== ON_HAND,
+          )
+          .map((s) => [s.taskId, s.siteId!]),
+      )
+    }
     setBusy(true)
     setPlanError(null)
     try {
@@ -842,6 +865,7 @@ export default function App() {
         options: request.options,
         plan,
         start: startAt,
+        vias: vias.length > 0 ? vias : undefined,
         // What was on hand shows up as already-done pick-ups in the new plan.
         done: plan.steps
           .filter((s) => s.siteId === ON_HAND)
@@ -854,6 +878,15 @@ export default function App() {
     } finally {
       setBusy(false)
     }
+  }
+
+  /** Sends one leg through other via points (none: back to the quickest roads). */
+  const rerouteLeg = (leg: PlanLeg, points: Array<[number, number]>) => {
+    if (!run || !leg.from || !leg.to || busy) return
+    void replan({
+      vias: replaceVias(run.vias ?? [], leg.from, leg.to, points),
+    })
+    track({ name: 'leg-rerouted', data: { cleared: points.length === 0 } })
   }
 
   const runSaved = run !== null && allRuns.some((r) => r.id === run.id)
@@ -917,6 +950,8 @@ export default function App() {
     () => underlays({ stockpileSites: stockpileMarkers }),
     [stockpileMarkers],
   )
+  // Legs can be dragged onto other roads, except mid-replan or while drawing track.
+  const routeEditable = run !== null && !busy && railDraft === null
   const overlayLayers = useMemo(
     () =>
       overlays({
@@ -929,6 +964,7 @@ export default function App() {
         start: run ? run.start : start,
         selectedId,
         font: mapFont,
+        editable: routeEditable,
       }),
     [
       run,
@@ -937,6 +973,7 @@ export default function App() {
       pinned,
       blockCircles,
       start,
+      routeEditable,
       selectedId,
       mapFont,
     ],
@@ -1511,6 +1548,7 @@ export default function App() {
                   bridgeName={bridgeNameAt}
                   hasRail={railLinks.length > 0}
                   routeIssues={routeIssues}
+                  onResetRoads={(leg) => rerouteLeg(leg, [])}
                 />
               ) : (
                 <Notice tone="info">
@@ -1677,6 +1715,7 @@ export default function App() {
               if (!railDraft) setMenu(p)
             }}
             onMapClick={onMapClick}
+            onRouteDrop={routeEditable ? rerouteLeg : undefined}
             territory={territory}
             victoryBases={victoryBases}
             layers={mapLayers}
@@ -1843,6 +1882,20 @@ export default function App() {
               <HoverHint>Right-click elsewhere to move it</HoverHint>
             </MapTooltip>
           )}
+          {hover && !menu && hover.kind === 'leg' && run && (
+            <MapTooltip x={hover.x} y={hover.y} width="narrow">
+              <LegCard leg={hover.leg} plan={run.plan} />
+              <HoverHint>Drag the line to choose other roads</HoverHint>
+            </MapTooltip>
+          )}
+          {hover && !menu && hover.kind === 'via' && (
+            <MapTooltip x={hover.x} y={hover.y} width="narrow">
+              <ViaCard />
+              <HoverHint>
+                Drag it to move it. Right-click to remove it
+              </HoverHint>
+            </MapTooltip>
+          )}
 
           {menu && (
             <MapMenu x={menu.x} y={menu.y}>
@@ -1856,6 +1909,30 @@ export default function App() {
                 </div>
               )}
               {[
+                ...(menu.via && routeEditable
+                  ? [
+                      {
+                        label: 'Remove this route point',
+                        icon: Undo2,
+                        run: () => {
+                          const { leg, index } = menu.via!
+                          rerouteLeg(
+                            leg,
+                            (leg.vias ?? []).filter((_, i) => i !== index),
+                          )
+                        },
+                      },
+                    ]
+                  : []),
+                ...(menu.leg?.vias && routeEditable
+                  ? [
+                      {
+                        label: 'Use the quickest roads for this leg',
+                        icon: Undo2,
+                        run: () => rerouteLeg(menu.leg!, []),
+                      },
+                    ]
+                  : []),
                 ...(menuSiteId
                   ? [
                       {

@@ -28,6 +28,7 @@ type AnalyticsEvent =
   | { name: 'site-pinned'; data?: undefined }
   | { name: 'shard-changed'; data: { shard: string } }
   | { name: 'tour'; data: { completed: boolean } }
+  | { name: 'leg-rerouted'; data: { cleared: boolean } }
 
 declare global {
   interface Window {

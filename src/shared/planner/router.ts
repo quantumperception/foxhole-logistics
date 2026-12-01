@@ -89,6 +89,16 @@ export interface RoadPath {
   bridges: Array<Bridge>
 }
 
+/**
+ * Points the user dragged one leg's road through, in order. The leg is the drive from
+ * site `from` to site `to` (router point ids); the way back is not affected.
+ */
+export interface RouteVia {
+  from: string
+  to: string
+  points: Array<[number, number]>
+}
+
 /** A ship as the router needs it. */
 export interface ShipSpeed {
   /** Speed on water in m/s. */
@@ -196,6 +206,8 @@ export class Router {
   private stationVertex = new Map<string, number>()
   private railSearches = new Map<number, ShortestPaths>()
   private railRoutes = new Map<string, CarrierRoute | null>()
+  /** Router point ids of each leg's via points, keyed `from|to`. */
+  private vias = new Map<string, Array<string>>()
 
   constructor(
     private graph: RoadGraph | null,
@@ -217,16 +229,22 @@ export class Router {
    * - `anchor`: the point is the run's destination or start. It snaps to the main road
    *   network rather than a stray road fragment when both are in range, and it keeps a
    *   straight-line estimate even when every road around it is closed.
+   * - `snap`: the point moves onto the road it snaps to (a via point).
    */
   add(
     id: string,
     x: number,
     y: number,
-    opts: boolean | { ignoreBlocked?: boolean; anchor?: boolean } = {},
+    opts:
+      | boolean
+      | { ignoreBlocked?: boolean; anchor?: boolean; snap?: boolean } = {},
   ): void {
     if (this.nodes.has(id)) return
-    const { ignoreBlocked = false, anchor = false } =
-      typeof opts === 'boolean' ? { ignoreBlocked: opts } : opts
+    const {
+      ignoreBlocked = false,
+      anchor = false,
+      snap = false,
+    } = typeof opts === 'boolean' ? { ignoreBlocked: opts } : opts
     let vertex = -1
     let connectorMetres = 0
     let closedIn = false
@@ -262,7 +280,10 @@ export class Router {
           if (main !== -1 && wet <= MAX_WATER_CROSSING_UNITS) vertex = main
         }
       }
-      if (vertex !== -1) {
+      if (vertex !== -1 && snap) {
+        x = graph.xs[vertex]
+        y = graph.ys[vertex]
+      } else if (vertex !== -1) {
         connectorMetres =
           Math.hypot(graph.xs[vertex] - x, graph.ys[vertex] - y) *
           METRES_PER_UNIT
@@ -280,6 +301,40 @@ export class Router {
       seaConnectorMetres: 0,
       transferSec: 0,
     })
+  }
+
+  /**
+   * Sends the drive between two points through the user's via points. Replaces earlier
+   * vias. Each via snaps to the nearest open road, like a destination does.
+   */
+  setVias(vias: ReadonlyArray<RouteVia>): void {
+    this.vias.clear()
+    for (const via of vias) {
+      if (via.points.length === 0 || via.from === via.to) continue
+      const key = `${via.from}|${via.to}`
+      const ids = via.points.map(([x, y], i) => {
+        const id = `~via:${key}:${i}:${x},${y}`
+        this.add(id, x, y, { anchor: true, snap: true })
+        return id
+      })
+      this.vias.set(key, ids)
+    }
+    this.costs.clear()
+    this.journeys.clear()
+  }
+
+  /** Where the via points of a leg ended up on the road; empty when it has none. */
+  viaPoints(fromId: string, toId: string): Array<[number, number]> {
+    return (this.vias.get(`${fromId}|${toId}`) ?? []).map((id) => {
+      const n = this.node(id)
+      return [n.x, n.y]
+    })
+  }
+
+  /** The points a drive passes through: its ends, and any via points between. */
+  private stops(fromId: string, toId: string): Array<string> {
+    const vias = this.vias.get(`${fromId}|${toId}`)
+    return vias ? [fromId, ...vias, toId] : [fromId, toId]
   }
 
   /** Marks a point added with `add` as a port. Ignored without a sea graph. */
@@ -386,10 +441,31 @@ export class Router {
   }
 
   cost(fromId: string, toId: string): TravelCost {
+    const stops = this.stops(fromId, toId)
+    if (stops.length === 2) return this.directCost(fromId, toId)
+    const key = `${fromId}|${toId}`
+    const cached = this.costs.get(key)
+    if (cached) return cached
+    const cost: TravelCost = {
+      roadCost: 0,
+      offRoadMetres: 0,
+      approximate: false,
+    }
+    for (let i = 1; i < stops.length; i++) {
+      const part = this.directCost(stops[i - 1], stops[i])
+      cost.roadCost += part.roadCost
+      cost.offRoadMetres += part.offRoadMetres
+      cost.approximate ||= part.approximate
+    }
+    this.costs.set(key, cost)
+    return cost
+  }
+
+  private directCost(fromId: string, toId: string): TravelCost {
     if (fromId === toId) {
       return { roadCost: 0, offRoadMetres: 0, approximate: false }
     }
-    const key = `${fromId}|${toId}`
+    const key = `${fromId}>${toId}`
     const cached = this.costs.get(key)
     if (cached) return cached
     const a = this.node(fromId)
@@ -425,6 +501,22 @@ export class Router {
 
   /** Polyline in world coordinates and its real length in metres. */
   path(fromId: string, toId: string): RoadPath {
+    const stops = this.stops(fromId, toId)
+    if (stops.length === 2) return this.directPath(fromId, toId)
+    const out: RoadPath = { points: [], metres: 0, bridges: [] }
+    for (let i = 1; i < stops.length; i++) {
+      const part = this.directPath(stops[i - 1], stops[i])
+      const last = out.points.at(-1)
+      const first = part.points[0] as [number, number] | undefined
+      const same = last && first && last[0] === first[0] && last[1] === first[1]
+      out.points.push(...(same ? part.points.slice(1) : part.points))
+      out.metres += part.metres
+      out.bridges.push(...part.bridges)
+    }
+    return out
+  }
+
+  private directPath(fromId: string, toId: string): RoadPath {
     const a = this.node(fromId)
     const b = this.node(toId)
     const straight = {
@@ -584,7 +676,9 @@ export class Router {
       enemyGround: false,
       railApproximate: false,
     }
-    if (ship && this.sea && fromId !== toId) {
+    // A leg the user dragged onto other roads stays on those roads.
+    const chosen = this.vias.has(`${fromId}|${toId}`)
+    if (ship && this.sea && fromId !== toId && !chosen) {
       const found = this.viaTerminals(fromId, toId, speed, best.landSec, {
         terminals: this.ports,
         speed: ship.speed,
@@ -602,7 +696,7 @@ export class Router {
         }
       }
     }
-    if (train && this.rail && fromId !== toId) {
+    if (train && this.rail && fromId !== toId && !chosen) {
       const total = best.landSec + best.seaSec
       const found = this.viaTerminals(fromId, toId, speed, total, {
         terminals: this.stations,

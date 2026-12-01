@@ -7,6 +7,7 @@ import { createLocalStore } from '../store/local-store'
 import type { PinnedSite } from '#/shared/pinned-site'
 import type { PlanOptions, PlanResponse } from '#/shared/planner/plan-entry'
 import type { RunGoal } from '#/shared/planner/requirements'
+import type { RouteVia } from '#/shared/planner/router'
 import type { Stockpile } from '#/shared/stockpile/types'
 
 export interface Repository<T extends { id: string }> {
@@ -81,6 +82,8 @@ export interface SavedRun {
   plan: PlanResponse
   /** Task ids of steps ticked off. */
   done: Array<string>
+  /** Legs dragged onto other roads; absent when none were. */
+  vias?: Array<RouteVia>
 }
 
 export const stockpileRepo = createLocalRepository<Stockpile>(
