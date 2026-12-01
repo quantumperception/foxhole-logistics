@@ -9,6 +9,11 @@ export const ROADS_VERSION = 2
 
 /** Edge flag: the edge is (part of) a bridge. */
 export const EDGE_BRIDGE = 1
+/**
+ * Edge flag: a drive across a paved town square to a road that ends at it. The art draws
+ * no street there, so the map does not draw the edge; the planner uses it.
+ */
+export const EDGE_SQUARE = 2
 
 export interface RoadGraph {
   vertexCount: number

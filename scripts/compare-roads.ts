@@ -3,6 +3,7 @@
 //
 //   npx tsx scripts/compare-roads.ts [--tiers] [--pairs 200] [--seed 1]
 //                                    [--set minContrast=26 --set maxGap=19 ...]
+//                                    [--masks <dir>]   (trace given road masks instead)
 //
 // Routes seeded pairs of town bases (from the captured War API fixtures) through
 // router.ts on both graphs. The bar, over pairs LogiWaze can route:
@@ -14,15 +15,18 @@
 // --tiers also benchmarks a width-based tier guess (wide traced roads paved, narrow ones
 // mud) against all-dirt.
 
-import { existsSync, readFileSync } from 'node:fs'
-import { buildSnapshot, toLabels } from '../src/shared/build-snapshot'
+import { existsSync } from 'node:fs'
 import { METRES_PER_UNIT, insideHex, toRegion } from '../src/shared/hex-layout'
-import { flattenSnapshot } from '../src/shared/map-model'
-import { buildGraph, nearestVertex } from '../src/shared/planner/road-graph'
+import {
+  EDGE_SQUARE,
+  buildGraph,
+  nearestVertex,
+} from '../src/shared/planner/road-graph'
 import { Router, travelSeconds } from '../src/shared/planner/router'
 import { DEFAULT_JOIN, DEFAULT_TRACE } from '../src/shared/planner/road-trace'
 import {
   artRoads,
+  fixtureBases,
   logiwazeRoads,
   readRoads,
   traceRegions,
@@ -33,7 +37,6 @@ import type {
   JoinOptions,
   TraceOptions,
 } from '../src/shared/planner/road-trace'
-import type { WarApiMapData, WarApiWar } from '../src/shared/warapi-types'
 
 const BAR = { connectivity: 0.95, medianError: 0.2, within40: 0.9 }
 /** A loaded truck; only the ratio of road to off-road speed matters for the error. */
@@ -62,27 +65,7 @@ argv.forEach((a, i) => {
 
 // --- Sites ------------------------------------------------------------------------------
 
-const json = <T>(file: string) => JSON.parse(readFileSync(file, 'utf8')) as T
-const maps = json<Array<string>>('tests/fixtures/warapi/maps.json')
-const dynamic = json<Record<string, WarApiMapData>>(
-  'tests/fixtures/warapi/dynamic.json',
-)
-const statics = json<Record<string, WarApiMapData>>(
-  'tests/fixtures/warapi/static.json',
-)
-const snapshot = buildSnapshot({
-  shard: 'able',
-  now: 0,
-  war: json<WarApiWar>('tests/fixtures/warapi/war.json'),
-  regions: maps.map((name) => ({
-    name,
-    dynamic: dynamic[name],
-    labels: toLabels(statics[name]),
-    fetchedAt: 0,
-    stale: false,
-  })),
-})
-const bases = flattenSnapshot(snapshot).filter((s) => s.def.category === 'base')
+const bases = fixtureBases()
 
 function mulberry32(seed: number) {
   return () => {
@@ -112,9 +95,15 @@ const reference = existsSync(REFERENCE)
   ? await readRoads(REFERENCE)
   : await logiwazeRoads(console.log)
 let t = performance.now()
-const tracedRegions = await traceRegions(trace)
+const maskArg = argv.indexOf('--masks')
+const tracedRegions = await traceRegions(
+  trace,
+  undefined,
+  maskArg === -1 ? undefined : argv[maskArg + 1],
+)
 const { regions } = tracedRegions
-const traced = artRoads(tracedRegions, join)
+const hubs = bases.map((b): [number, number] => [b.wx, b.wy])
+const traced = artRoads(tracedRegions, join, undefined, hubs)
 console.log(
   `traced graph: ${traced.raw.xs.length} vertices, ${traced.raw.edgesA.length} edges (${Math.round(performance.now() - t)} ms)`,
 )
@@ -362,6 +351,7 @@ const STALE = 0.4
 function rasterise(raw: RawRoads): Set<number> {
   const cells = new Set<number>()
   for (let e = 0; e < raw.edgesA.length; e++) {
+    if ((raw.flags?.[e] ?? 0) & EDGE_SQUARE) continue
     const a = raw.edgesA[e]
     const b = raw.edgesB[e]
     const n = Math.ceil(
@@ -396,6 +386,8 @@ function agreement(
 ): Map<string, [number, number]> {
   const out = new Map<string, [number, number]>()
   for (let e = 0; e < from.edgesA.length; e++) {
+    // Town square joins are drivable but not drawn: they are not lines to compare.
+    if ((from.flags?.[e] ?? 0) & EDGE_SQUARE) continue
     const a = from.edgesA[e]
     const b = from.edgesB[e]
     const mx = (from.xs[a] + from.xs[b]) / 2

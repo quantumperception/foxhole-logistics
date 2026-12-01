@@ -9,7 +9,7 @@
 // gaps are guessed, and streets painted into town blocks are not visible in the art.
 
 import { isWaterPixel } from './sea-grid'
-import { EDGE_BRIDGE } from './road-graph'
+import { EDGE_BRIDGE, EDGE_SQUARE } from './road-graph'
 import type { RawRoads } from './road-graph'
 
 export interface RgbaImage {
@@ -83,6 +83,11 @@ export interface JoinOptions {
   bridgeAngle: number
   /** Connected networks shorter than this (px) are dropped. */
   minNetwork: number
+  /**
+   * Road ends this close (px) to a town hub are joined to it across the town square
+   * (0 = off). Needs hubs, and a `WaterLookup` so no join crosses water.
+   */
+  squareRadius: number
   /** Douglas-Peucker tolerance (px) for the output polylines. */
   simplify: number
 }
@@ -112,6 +117,7 @@ export const DEFAULT_JOIN: JoinOptions = {
   maxSideBridge: 60,
   bridgeAngle: 25,
   minNetwork: 500,
+  squareRadius: 0,
   simplify: 1,
 }
 
@@ -539,6 +545,8 @@ export interface PolyEdge {
   width: number
   /** Set by markBridges: the whole edge spans water. */
   bridge?: boolean
+  /** Set by joinSquares: a drive across a town square, not a road drawn in the art. */
+  square?: boolean
 }
 
 /** Nodes joined by polylines; pixel or world coordinates depending on the stage. */
@@ -818,12 +826,20 @@ export function pruneSpurs(g: PolyGraph, minLength: number): PolyGraph {
 }
 
 /** Mask -> pruned graph in pixel coordinates (pixel centres at +0.5). */
-export function traceRegion(img: RgbaImage, opts: TraceOptions): PolyGraph {
+export function traceRegion(
+  img: RgbaImage,
+  opts: TraceOptions,
+  /**
+   * A road mask computed elsewhere (1 = road, e.g. from a segmentation model), used
+   * instead of `roadMask`. It has no road directions, so it is not lengthened.
+   */
+  given?: Uint8Array,
+): PolyGraph {
   const { width: w, height: h } = img
   const dirs = new Uint8Array(w * h)
-  const raw = roadMask(img, opts, dirs)
-  const extended =
-    opts.extend > 0 ? extendAlong(raw, dirs, w, h, opts.extend) : raw
+  const raw = given ?? roadMask(img, opts, dirs)
+  const extend = given ? 0 : opts.extend
+  const extended = extend > 0 ? extendAlong(raw, dirs, w, h, extend) : raw
   const mask = closeMask(extended, w, h, opts.closeRadius)
   removeSmallComponents(mask, w, h, opts.minArea)
   const widths = distanceToEdge(mask, w, h)
@@ -831,7 +847,7 @@ export function traceRegion(img: RgbaImage, opts: TraceOptions): PolyGraph {
   const g = pruneSpurs(extractGraph(skel, w, h, widths), opts.spurLength)
   // Undo the lengthening at dead ends, so gaps are measured between the real road ends.
   // Thinning and the line window already take ~2 px off each end, so trim that much less.
-  return trimEnds(g, Math.max(0, opts.extend - END_LOSS))
+  return extend > 0 ? trimEnds(g, Math.max(0, extend - END_LOSS)) : g
 }
 
 /** Pixels a road end loses to thinning and the line window, measured on straight roads. */
@@ -1572,7 +1588,7 @@ export function toRawRoads(
         a.push(prev)
         b.push(v)
         tiers.push(tier)
-        flags.push(e.bridge ? EDGE_BRIDGE : 0)
+        flags.push((e.bridge ? EDGE_BRIDGE : 0) | (e.square ? EDGE_SQUARE : 0))
         widths.push(e.width)
       }
       prev = v
@@ -1592,14 +1608,80 @@ export function toRawRoads(
 }
 
 /** Region graphs -> one world road graph: border joins, bridges, clean-up, flattening. */
+/**
+ * Joins road ends that stop near a town hub (a town base) to the hub. Town squares are
+ * paved and drivable, but the art draws no streets across them, so roads stop at their
+ * edge and a route through town would otherwise detour. A join never crosses water.
+ * Hubs are world points; the graph is in world units.
+ */
+export function joinSquares(
+  g: PolyGraph,
+  hubs: Array<[number, number]>,
+  radius: number,
+  water: WaterLookup,
+): PolyGraph {
+  if (radius <= 0 || hubs.length === 0) return g
+  const xs = g.xs.slice()
+  const ys = g.ys.slice()
+  const edges = g.edges.slice()
+  const d = degrees(g)
+  const dry = (ax: number, ay: number, bx: number, by: number) => {
+    const steps = Math.ceil(Math.hypot(bx - ax, by - ay))
+    for (let s = 0; s <= steps; s++) {
+      const t = steps === 0 ? 0 : s / steps
+      if (water(ax + (bx - ax) * t, ay + (by - ay) * t) !== 1) return false
+    }
+    return true
+  }
+  // Connected networks, so a hub also joins the nearest point of every network in reach:
+  // otherwise a site at the hub could end up on a stray fragment instead of the main roads.
+  const parent = Array.from(g.xs, (_, i) => i)
+  const find = (v: number): number => {
+    while (parent[v] !== v) v = parent[v] = parent[parent[v]]
+    return v
+  }
+  for (const e of g.edges) parent[find(e.a)] = find(e.b)
+  for (const [hx, hy] of hubs) {
+    const targets = new Set<number>()
+    const nearest = new Map<number, [number, number]>()
+    for (let v = 0; v < g.xs.length; v++) {
+      if (d[v] === 0) continue
+      const dist = Math.hypot(g.xs[v] - hx, g.ys[v] - hy)
+      if (dist > radius || !dry(g.xs[v], g.ys[v], hx, hy)) continue
+      if (d[v] === 1) targets.add(v)
+      const root = find(v)
+      const best = nearest.get(root)
+      if (!best || dist < best[1]) nearest.set(root, [v, dist])
+    }
+    for (const [v] of nearest.values()) targets.add(v)
+    if (targets.size === 0) continue
+    const hub = xs.length
+    xs.push(hx)
+    ys.push(hy)
+    for (const v of targets) {
+      edges.push({
+        a: v,
+        b: hub,
+        pts: [g.xs[v], g.ys[v], hx, hy],
+        width: 0,
+        square: true,
+      })
+    }
+  }
+  return { xs, ys, edges }
+}
+
 export function assembleRoads(
   placed: Array<PlacedGraph>,
   opts: JoinOptions,
   water?: WaterLookup,
   tierOf?: (e: PolyEdge) => number,
+  /** Town hubs (world points) for joinSquares. */
+  hubs: Array<[number, number]> = [],
 ): TracedRoads {
   let g = joinRegions(placed, opts.borderSnap)
   g = bridgeGaps(g, opts, water)
+  if (water) g = joinSquares(g, hubs, opts.squareRadius, water)
   g = dropSmallNetworks(g, opts.minNetwork)
   if (water) g = markBridges(g, water)
   return toRawRoads(g, opts.simplify, tierOf)

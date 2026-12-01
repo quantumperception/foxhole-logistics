@@ -6,7 +6,7 @@
 //   licence. LOCAL REFERENCE ONLY: it is downloaded into .data-cache/ (gitignored) and used
 //   to measure the traced graph. Never write it to public/ or load it in the app.
 
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
@@ -29,6 +29,10 @@ import {
   traceRegion,
 } from '../src/shared/planner/road-trace'
 import { isWaterPixel } from '../src/shared/planner/sea-grid'
+import { buildSnapshot, toLabels } from '../src/shared/build-snapshot'
+import { flattenSnapshot } from '../src/shared/map-model'
+import type { MapStructure } from '../src/shared/map-model'
+import type { WarApiMapData, WarApiWar } from '../src/shared/warapi-types'
 import type { RegionDef } from '../src/shared/regions'
 import type { RawRoads } from '../src/shared/planner/road-graph'
 import type {
@@ -54,6 +58,21 @@ export async function loadRegionImage(region: RegionDef): Promise<RgbaImage> {
   return { width: info.width, height: info.height, data }
 }
 
+/** A grayscale road mask the size of the region art, as 0/1. */
+async function loadMask(dir: string, region: RegionDef): Promise<Uint8Array> {
+  const { data, info } = await sharp(path.join(dir, `${region.apiName}.png`))
+    .greyscale()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  if (info.width !== REGION_W || info.height !== REGION_H) {
+    throw new Error(`${region.apiName}: unexpected mask size`)
+  }
+  const mask = new Uint8Array(info.width * info.height)
+  for (let i = 0; i < mask.length; i++)
+    mask[i] = data[i * info.channels] >= 128 ? 1 : 0
+  return mask
+}
+
 export interface PlacedRegion extends PlacedGraph {
   region: RegionDef
 }
@@ -68,6 +87,8 @@ export interface TracedRegions {
 export async function traceRegions(
   opts: TraceOptions,
   log: (msg: string) => void = () => {},
+  /** Folder of per-region road masks (`<ApiName>.png`, road >= 128) to trace instead. */
+  maskDir?: string,
 ): Promise<TracedRegions> {
   const bounds = REGIONS.map((r) => regionBounds(r))
   const originX = Math.floor(Math.min(...bounds.map((b) => b[0])))
@@ -79,7 +100,11 @@ export async function traceRegions(
   for (const region of REGIONS) {
     const t = performance.now()
     const img = await loadRegionImage(region)
-    const graph = traceRegion(img, opts)
+    const graph = traceRegion(
+      img,
+      opts,
+      maskDir ? await loadMask(maskDir, region) : undefined,
+    )
     const [left, top] = regionBounds(region)
     regions.push({ region, graph, left, top })
     const ox = Math.round(left) - originX
@@ -110,8 +135,38 @@ export function artRoads(
   traced: TracedRegions,
   join: JoinOptions,
   tierOf?: (e: PolyEdge) => number,
+  /** Town hubs (world points) whose squares road ends are joined across. */
+  hubs: Array<[number, number]> = [],
 ): TracedRoads {
-  return assembleRoads(traced.regions, join, traced.water, tierOf)
+  return assembleRoads(traced.regions, join, traced.water, tierOf, hubs)
+}
+
+/**
+ * Bases (town bases, relic bases, keeps) from the captured War API fixtures. Their positions
+ * are fixed map data, so a capture is enough to find the town squares.
+ */
+export function fixtureBases(): Array<MapStructure> {
+  const json = <T>(file: string) => JSON.parse(readFileSync(file, 'utf8')) as T
+  const maps = json<Array<string>>('tests/fixtures/warapi/maps.json')
+  const dynamic = json<Record<string, WarApiMapData>>(
+    'tests/fixtures/warapi/dynamic.json',
+  )
+  const statics = json<Record<string, WarApiMapData>>(
+    'tests/fixtures/warapi/static.json',
+  )
+  const snapshot = buildSnapshot({
+    shard: 'able',
+    now: 0,
+    war: json<WarApiWar>('tests/fixtures/warapi/war.json'),
+    regions: maps.map((name) => ({
+      name,
+      dynamic: dynamic[name],
+      labels: toLabels(statics[name]),
+      fetchedAt: 0,
+      stale: false,
+    })),
+  })
+  return flattenSnapshot(snapshot).filter((s) => s.def.category === 'base')
 }
 
 export async function writeRoads(file: string, raw: RawRoads): Promise<void> {

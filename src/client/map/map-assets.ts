@@ -5,7 +5,11 @@
 import { queryOptions } from '@tanstack/react-query'
 import { assetUrl } from '../asset-url'
 import { findBridges } from '#/shared/planner/bridges'
-import { buildGraph, parseRoads } from '#/shared/planner/road-graph'
+import {
+  EDGE_SQUARE,
+  buildGraph,
+  parseRoads,
+} from '#/shared/planner/road-graph'
 import type { ImmManifest } from '#/shared/imm'
 import type { BridgeIndex } from '#/shared/planner/bridges'
 
@@ -59,20 +63,27 @@ export const tracedRoadsQuery = queryOptions({
     if (!res) return null
     try {
       const raw = parseRoads(await res.arrayBuffer())
-      const n = raw.edgesA.length
+      // Joins across town squares are drivable but not drawn in the art: skip them.
+      const drawn: Array<number> = []
+      for (let i = 0; i < raw.edgesA.length; i++) {
+        if (!((raw.flags?.[i] ?? 0) & EDGE_SQUARE)) drawn.push(i)
+      }
+      const n = drawn.length
       const positions = new Float32Array(n * 6)
-      for (let i = 0; i < n; i++) {
-        const a = raw.edgesA[i]
-        const b = raw.edgesB[i]
+      const tiers = new Uint8Array(n)
+      drawn.forEach((e, i) => {
+        const a = raw.edgesA[e]
+        const b = raw.edgesB[e]
         positions[i * 6] = raw.xs[a]
         positions[i * 6 + 1] = raw.ys[a]
         positions[i * 6 + 3] = raw.xs[b]
         positions[i * 6 + 4] = raw.ys[b]
-      }
+        tiers[i] = raw.tiers[e]
+      })
       return {
         length: n,
         positions,
-        tiers: raw.tiers,
+        tiers,
         bridges: findBridges(buildGraph(raw)),
       }
     } catch {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   EDGE_BRIDGE,
+  EDGE_SQUARE,
   ROADS_MAGIC,
   ROADS_VERSION,
   parseRoads,
@@ -11,10 +12,12 @@ import {
   DEFAULT_TRACE,
   assembleRoads,
   encodeRoads,
+  joinSquares,
   looksLikeBridge,
   markBridges,
   polylineLength,
   simplifyPolyline,
+  toRawRoads,
   traceRegion,
 } from '#/shared/planner/road-trace'
 import type { RawRoads } from '#/shared/planner/road-graph'
@@ -131,6 +134,76 @@ function bridgeLength(raw: RawRoads): number {
   }
   return sum
 }
+
+describe('town squares', () => {
+  /** Dry land 0..200 x 0..100, with a canal at 120 <= x < 130 when `canal` is set. */
+  const land =
+    (canal = false): WaterLookup =>
+    (x, y) =>
+      x < 0 || y < 0 || x >= 200 || y >= 100
+        ? 0
+        : canal && x >= 120 && x < 130
+          ? 2
+          : 1
+  /** Two roads stopping either side of a square centred on (100, 50). */
+  const twoEnds: PolyGraph = {
+    xs: [0, 70, 200, 140],
+    ys: [50, 50, 50, 50],
+    edges: [
+      { a: 0, b: 1, pts: [0, 50, 70, 50], width: 4 },
+      { a: 2, b: 3, pts: [200, 50, 140, 50], width: 4 },
+    ],
+  }
+
+  it('joins road ends at a square to its hub, flagged as not drawn', () => {
+    const g = joinSquares(twoEnds, [[100, 50]], 50, land())
+    const squares = g.edges.filter((e) => e.square)
+    expect(squares).toHaveLength(2)
+    const hub = g.xs.length - 1
+    expect([g.xs[hub], g.ys[hub]]).toEqual([100, 50])
+    expect(squares.every((e) => e.b === hub)).toBe(true)
+    const raw = toRawRoads(g, 1).raw
+    const flagged = Array.from(raw.flags ?? []).filter((f) => f & EDGE_SQUARE)
+    expect(flagged).toHaveLength(2)
+    expect(connected(raw, [0, 50], [200, 50])).toBe(true)
+  })
+
+  it('never joins across water or beyond the radius', () => {
+    const wet = joinSquares(twoEnds, [[100, 50]], 50, land(true))
+    expect(wet.edges.filter((e) => e.square)).toHaveLength(1)
+    const far = joinSquares(twoEnds, [[100, 50]], 20, land())
+    expect(far.edges).toHaveLength(2)
+    expect(joinSquares(twoEnds, [[100, 50]], 0, land())).toBe(twoEnds)
+  })
+
+  it('also joins the nearest point of a road passing the square', () => {
+    const passing: PolyGraph = {
+      xs: [0, 100, 200],
+      ys: [80, 80, 80],
+      edges: [
+        { a: 0, b: 1, pts: [0, 80, 100, 80], width: 4 },
+        { a: 1, b: 2, pts: [100, 80, 200, 80], width: 4 },
+      ],
+    }
+    const g = joinSquares(passing, [[100, 50]], 50, land())
+    const squares = g.edges.filter((e) => e.square)
+    expect(squares).toHaveLength(1)
+    expect(squares[0].a).toBe(1)
+  })
+})
+
+describe('given road masks', () => {
+  it('traces a mask from elsewhere instead of the colour test', () => {
+    // The art is plain ground: the colour test alone finds nothing.
+    const img = image(120, 40, TAN)
+    expect(traceRegion(img, DEFAULT_TRACE).edges).toHaveLength(0)
+    const mask = new Uint8Array(120 * 40)
+    for (let y = 18; y < 23; y++) mask.fill(1, y * 120 + 10, y * 120 + 110)
+    const g = traceRegion(img, DEFAULT_TRACE, mask)
+    expect(totalLength(g)).toBeGreaterThan(85)
+    expect(g.ys.every((y) => Math.abs(y - 20.5) < 2)).toBe(true)
+  })
+})
 
 describe('bridges', () => {
   /** A river at 48 <= x < 60, with water everywhere in it (no deck drawn). */
