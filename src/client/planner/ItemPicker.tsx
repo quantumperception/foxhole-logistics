@@ -92,7 +92,10 @@ export function ItemDetails(props: { option: ItemOption }) {
     ? `${option.source} › ${option.sourceCategory}`
     : option.source
   return (
-    <div className="flex gap-2 rounded border border-ink-700 bg-ink-950/60 p-2 text-xs">
+    <div
+      className="flex gap-2 rounded border border-ink-700 bg-ink-950/60 p-2 text-xs"
+      title={option.description ?? undefined}
+    >
       <ItemIcon icon={option.icon} name={option.name} size={48} />
       <div className="min-w-0 space-y-0.5">
         <div className="flex flex-wrap items-center gap-1">
@@ -102,9 +105,6 @@ export function ItemDetails(props: { option: ItemOption }) {
         <div className="text-ink-400">
           {categoryLabel(option.category)} · made at {madeAt}
         </div>
-        {option.description && (
-          <div className="text-ink-300">{option.description}</div>
-        )}
         <div className="text-ink-400">
           {itemSummary(option)}
           {option.crateSeconds !== null && option.crateSeconds > 0
