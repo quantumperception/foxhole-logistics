@@ -5,10 +5,10 @@ import {
   ITEM_CATEGORIES,
   buildItemOptions,
   categoryCounts,
-  groupItemOptions,
   itemSummary,
   looseKey,
 } from '#/shared/planner/item-options'
+import { buildSearchIndex, searchItems } from '#/shared/planner/item-search'
 import type { RecipeData } from '#/shared/planner/recipe-types'
 import type { ItemIconAtlas, ItemNameRow } from '#/shared/stockpile/types'
 
@@ -99,8 +99,10 @@ describe('item options', () => {
 })
 
 describe('grouping and search', () => {
+  const index = buildSearchIndex(colonial)
+
   it('groups every option in the game category order', () => {
-    const groups = groupItemOptions(colonial, '', null)
+    const { groups } = searchItems(index, '', null)
     const order = ITEM_CATEGORIES.map((c) => c.id)
     const seen = groups.map((g) => g.category)
     expect(seen).toEqual(order.filter((id) => seen.includes(id)))
@@ -114,26 +116,29 @@ describe('grouping and search', () => {
   })
 
   it('filters by category', () => {
-    const groups = groupItemOptions(colonial, '', 'Medical')
+    const { groups } = searchItems(index, '', 'Medical')
     expect(groups).toHaveLength(1)
     expect(groups[0].options.map((o) => o.name)).toContain('Bandages')
     expect(groups[0].options.every((o) => o.category === 'Medical')).toBe(true)
   })
 
   it('searches name, description, category and ingredients, all words required', () => {
-    const names = (q: string) =>
-      groupItemOptions(colonial, q, null).flatMap((g) =>
-        g.options.map((o) => o.name),
-      )
+    const names = (q: string) => {
+      const r = searchItems(index, q, null)
+      return [
+        ...(r.best ? [r.best.name] : []),
+        ...r.groups.flatMap((g) => g.options.map((o) => o.name)),
+      ]
+    }
     expect(names('7.62')).toContain('7.62mm')
-    expect(names('  BANDAGES ')).toEqual(['Bandages'])
+    expect(names('  BANDAGES ')[0]).toBe('Bandages')
     // By what it is for, from the description.
     expect(names('ammunition rifles')).toContain('7.62mm')
     // By ingredient.
     expect(names('sulfur').length).toBeGreaterThan(0)
     expect(names('zzzz-no-such-item')).toEqual([])
     // Search and category combine.
-    expect(groupItemOptions(colonial, 'bandages', 'SmallArms')).toEqual([])
+    expect(searchItems(index, 'bandages', 'SmallArms').count).toBe(0)
   })
 
   it('counts options per category for the filter chips', () => {
