@@ -47,6 +47,7 @@ import {
 import { StructureInfo, TEAM_BG, TEAM_TEXT } from './hover/StructureInfo'
 import { LayerPanel } from './map/LayerPanel'
 import { useMapLayers } from './map/layer-settings'
+import { mapView, useZoomAtLeast } from './map/map-view'
 import { immManifestQuery, tracedRoadsQuery } from './map/map-assets'
 import { mapBridges, worldLabels } from './map/map-bridges'
 import {
@@ -57,7 +58,7 @@ import {
 } from './map/map-rail'
 import type { RailDraft } from './map/map-rail'
 import { overlays, underlays } from './map/overlays'
-import WorldMap, { INITIAL_VIEW } from './map/WorldMap'
+import WorldMap from './map/WorldMap'
 import { FeedbackDialog, ISSUES_URL } from './onboarding/FeedbackDialog'
 import {
   TOUR_VERSION,
@@ -75,7 +76,7 @@ import { Button, GithubIcon, Notice, SectionTitle, inputClass } from './ui'
 import { WarStatus } from './WarStatus'
 import type { SavedRun } from './data/user-data'
 import type { FilterState } from './filters/FilterPanel'
-import type { HoverInfo, MapPoint, MapViewState } from './map/WorldMap'
+import type { HoverInfo, MapPoint } from './map/WorldMap'
 import type { RunCore } from './planner/PlannerPanel'
 import type { Faction } from './settings'
 import { FLAG_VICTORY_BASE } from '#/shared/flags'
@@ -313,14 +314,13 @@ export default function App() {
 
   const [tab, setTab] = useState<Tab>('site')
   const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER)
-  const [viewState, setViewState] = useState<MapViewState>(INITIAL_VIEW)
+  // Only crossing the bridges threshold re-renders the app, not every zoom frame.
+  const zoomedForBridges = useZoomAtLeast(BRIDGES_ZOOM)
   // The road graph is ~0.7 MB: only fetch it once someone shows the roads, or zooms in
   // far enough to see bridges. Once loaded it stays cached.
   const tracedRoads = useQuery({
     ...tracedRoadsQuery,
-    enabled:
-      mapLayers.tracedRoads ||
-      (mapLayers.bridges && viewState.zoom >= BRIDGES_ZOOM),
+    enabled: mapLayers.tracedRoads || (mapLayers.bridges && zoomedForBridges),
   })
   const [hover, setHover] = useState<HoverInfo | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -544,11 +544,18 @@ export default function App() {
     : []
 
   const selectedPosition = selectedId ? sitePosition(selectedId) : null
-  const centerOn = (pos: { wx: number; wy: number }) =>
-    setViewState((v) => ({
-      target: [pos.wx, pos.wy, 0],
-      zoom: Math.max(v.zoom, -1),
-    }))
+  const centerOn = (pos: { wx: number; wy: number }) => mapView.flyTo(pos)
+
+  // The menu belongs to a spot on screen: moving the map closes it.
+  const menuOpen = useRef(false)
+  menuOpen.current = menu !== null
+  useEffect(
+    () =>
+      mapView.subscribe(() => {
+        if (menuOpen.current) setMenu(null)
+      }),
+    [],
+  )
 
   // Esc closes the context menu first, then clears the selection.
   useEffect(() => {
@@ -1630,11 +1637,6 @@ export default function App() {
           staticData={statics.data}
           staleRegions={staleRegions}
           selectedId={selectedId}
-          viewState={viewState}
-          onViewStateChange={(v) => {
-            setViewState(v)
-            setMenu(null)
-          }}
           onHover={setHover}
           onSelect={(id) => {
             setSelectedId(id)
@@ -2027,12 +2029,7 @@ export default function App() {
             const pos = newPin
               ? { wx: newPin.wx, wy: newPin.wy }
               : sitePosition(stockpile.siteId)
-            if (pos) {
-              setViewState((v) => ({
-                target: [pos.wx, pos.wy, 0],
-                zoom: Math.max(v.zoom, -1),
-              }))
-            }
+            if (pos) mapView.flyTo(pos)
             setTab('site')
             setImportFor(null)
           }}
