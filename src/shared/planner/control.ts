@@ -58,6 +58,27 @@ export function nearestControlPoints(
   return out
 }
 
+/**
+ * Who holds the ground at a point: the team of the nearest control point, the same rule
+ * roads use. 'NONE' when there are no control points or the nearest one is unclaimed.
+ */
+export function groundOwner(
+  points: ReadonlyArray<ControlPoint>,
+  x: number,
+  y: number,
+): TeamId {
+  let team: TeamId = 'NONE'
+  let bestD = Infinity
+  for (const p of points) {
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2
+    if (d < bestD) {
+      bestD = d
+      team = p.team
+    }
+  }
+  return team
+}
+
 export interface BlockedPoint {
   x: number
   y: number
