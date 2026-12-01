@@ -1,0 +1,7 @@
+# Road segmenter (see README.md). torch-directml pins torch 2.4.1; on an NVIDIA GPU,
+# replace it with a CUDA build of torch.
+torch-directml==0.2.5.dev240914
+numpy==2.5.5
+scipy==1.18.1
+pillow==13.0.0
+psutil==7.2.2

@@ -1,7 +1,8 @@
 // Shared loaders for the road build and comparison scripts. No side effects on import.
 //
 // - artRoads: the published road graph, traced from the committed region art
-//   (public/map/regions, CC BY-NC 4.0 via clapfoot/warapi).
+//   (public/map/regions, CC BY-NC 4.0 via clapfoot/warapi), or from the road masks our
+//   segmentation model drew from it (MASK_DIR, see scripts/roadseg/README.md).
 // - logiwazeRoads: LogiWaze's road data (github.com/NoUDerp/LogiWaze), which has NO
 //   licence. LOCAL REFERENCE ONLY: it is downloaded into .data-cache/ (gitignored) and used
 //   to measure the traced graph. Never write it to public/ or load it in the app.
@@ -24,6 +25,8 @@ import {
   parseRoads,
 } from '../src/shared/planner/road-graph'
 import {
+  DEFAULT_JOIN,
+  DEFAULT_TRACE,
   assembleRoads,
   encodeRoads,
   traceRegion,
@@ -44,6 +47,21 @@ import type {
   TracedRoads,
   WaterLookup,
 } from '../src/shared/planner/road-trace'
+
+/** The road masks the published graph is traced from: one 1-bit PNG per region. */
+export const MASK_DIR = 'scripts/roadseg/masks'
+/** Tracing model masks: small specks are noise, not road pieces to join. */
+export const MASK_TRACE: TraceOptions = { ...DEFAULT_TRACE, minArea: 120 }
+/**
+ * Joining model masks: they hold few false roads, so small isolated networks (island
+ * roads) are kept, and road ends within ~210 m of a town base are joined across its
+ * square.
+ */
+export const MASK_JOIN: JoinOptions = {
+  ...DEFAULT_JOIN,
+  minNetwork: 150,
+  squareRadius: 100,
+}
 
 export async function loadRegionImage(region: RegionDef): Promise<RgbaImage> {
   const { data, info } = await sharp(
