@@ -1607,7 +1607,6 @@ export function toRawRoads(
   }
 }
 
-/** Region graphs -> one world road graph: border joins, bridges, clean-up, flattening. */
 /**
  * Joins road ends that stop near a town hub (a town base) to the hub. Town squares are
  * paved and drivable, but the art draws no streets across them, so roads stop at their
@@ -1671,6 +1670,10 @@ export function joinSquares(
   return { xs, ys, edges }
 }
 
+/**
+ * Region graphs -> one world road graph: border joins, bridges, town squares, clean-up,
+ * flattening.
+ */
 export function assembleRoads(
   placed: Array<PlacedGraph>,
   opts: JoinOptions,
