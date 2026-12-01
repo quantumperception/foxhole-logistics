@@ -78,9 +78,18 @@ export const TOUR_STEPS: Array<TourStep> = [
     title: 'Plan a run',
     body: (
       <>
-        Select a destination, press {em('Deliver here')}, then pick supplies or
-        a vehicle. The planner picks truck, ship or train, whichever is
-        quickest, names the bridges each leg crosses and draws the route.
+        <ol className="list-decimal space-y-1 pl-4">
+          <li>Click a base or pinned site and press {em('Deliver here')}.</li>
+          <li>Add supplies or choose a vehicle, and pick your truck.</li>
+          <li>
+            Press {em('Plan run')}: you get each step (gather, refine, make,
+            deliver) drawn on the map. Tick steps off as you go.
+          </li>
+        </ol>
+        <p className="mt-1.5">
+          Refineries, factories and fields come from the live map; you never add
+          them. Fields on enemy-held ground are skipped.
+        </p>
       </>
     ),
   },
