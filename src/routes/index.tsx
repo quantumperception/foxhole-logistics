@@ -1,10 +1,16 @@
 import { Suspense, lazy } from 'react'
 import { ClientOnly, createFileRoute } from '@tanstack/react-router'
+import { validatePageSearch } from '#/client/url-state'
 
 // The map needs WebGL, so the whole app shell loads on the client only.
 const App = lazy(() => import('#/client/App'))
 
-export const Route = createFileRoute('/')({ component: Home })
+export const Route = createFileRoute('/')({
+  component: Home,
+  // Page state lives in query params (ADR 0008). The validator drops unknown, malformed
+  // and default values, so plain visits keep a clean URL.
+  validateSearch: validatePageSearch,
+})
 
 function Loading() {
   return (

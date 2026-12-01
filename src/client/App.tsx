@@ -8,6 +8,7 @@ import {
   Crosshair,
   Flag,
   GitBranch,
+  Info,
   MapPin,
   MessageSquare,
   OctagonX,
@@ -19,7 +20,6 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
-import { assetUrl } from './asset-url'
 import { snapshotQuery, staticQuery } from './data/queries'
 import { useWorkingShard } from './data/working-shard'
 import {
@@ -33,7 +33,6 @@ import {
   stockpileRepo,
   useRepository,
 } from './data/user-data'
-import { DEFAULT_FILTER, FilterPanel } from './filters/FilterPanel'
 import { HoverHint, MapMenu, MapTooltip } from './hover/MapTooltip'
 import { track } from './analytics'
 import {
@@ -44,8 +43,16 @@ import {
   StartCard,
   StopCard,
 } from './hover/OverlayCards'
-import { StructureInfo, TEAM_BG, TEAM_TEXT } from './hover/StructureInfo'
-import { LayerPanel } from './map/LayerPanel'
+import { StructureInfo } from './hover/StructureInfo'
+import {
+  ActionSlotProvider,
+  SidebarActions,
+  actionBarClass,
+} from './layout/ActionBar'
+import { CreditsDialog, MapAttribution } from './layout/Credits'
+import { SidebarResizer } from './layout/SidebarResizer'
+import { WarStrip } from './layout/WarStrip'
+import { MapControls } from './map/MapControls'
 import { useMapLayers } from './map/layer-settings'
 import { mapView, useZoomAtLeast } from './map/map-view'
 import { immManifestQuery, tracedRoadsQuery } from './map/map-assets'
@@ -69,21 +76,32 @@ import { TOUR_STEPS, Tour } from './onboarding/Tour'
 import { PinSiteDialog } from './pinned/PinSiteDialog'
 import { RailImportDialog } from './rail/RailImportDialog'
 import { PlannerPanel } from './planner/PlannerPanel'
+import { unsavedRunStore } from './planner/planner-draft'
 import { requestPlan } from './planner/planner-client'
 import { factionFor, settingsStore, useSettings } from './settings'
 import { ImportDialog } from './stockpile/ImportDialog'
-import { Button, GithubIcon, Notice, SectionTitle, inputClass } from './ui'
-import { WarStatus } from './WarStatus'
+import { Button, GithubIcon, Notice, SectionTitle } from './ui'
+import { clampSidebarWidth, useUiPref } from './ui-prefs'
+import {
+  parseHidden,
+  serializeHidden,
+  useHiddenParam,
+  useRunParam,
+  useSelectedParam,
+  useSetPageSearch,
+  useShardParam,
+  useTab,
+} from './url-state'
 import type { SavedRun } from './data/user-data'
 import type { FilterState } from './filters/FilterPanel'
 import type { HoverInfo, MapPoint } from './map/WorldMap'
 import type { RunCore } from './planner/PlannerPanel'
-import type { Faction } from './settings'
+import type { Tab } from './url-state'
 import { FLAG_VICTORY_BASE } from '#/shared/flags'
 import { gridRef, regionAt, toRegion } from '#/shared/hex-layout'
-import { TEAM_LABELS, applyFilter, flattenSnapshot } from '#/shared/map-model'
+import { applyFilter, flattenSnapshot } from '#/shared/map-model'
 import { REGIONS } from '#/shared/regions'
-import { SHARDS, shardById } from '#/shared/live/shards'
+import { DEFAULT_SHARD, shardById } from '#/shared/live/shards'
 import type { ShardId } from '#/shared/live/shards'
 import {
   buildTerritory,
@@ -137,8 +155,6 @@ const MAP_FONT_FALLBACK = 'system-ui, Segoe UI, sans-serif'
 const MAP_FONT = `'Barlow Condensed', ${MAP_FONT_FALLBACK}`
 const ON_HAND = '__onhand'
 
-type Tab = 'site' | 'plan' | 'data'
-
 function useLazy<T>(loader: () => Promise<T>): T | null {
   const [value, setValue] = useState<T | null>(null)
   const loaderRef = useRef(loader)
@@ -156,57 +172,6 @@ function useLazy<T>(loader: () => Promise<T>): T | null {
 
 const structureLabel = (s: MapStructure) =>
   `${s.def.name}, ${s.locality ?? s.town ?? s.regionDisplayName}`
-
-function FactionPicker(props: { warId: string; faction: Faction | null }) {
-  return (
-    <div
-      className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-ink-700 bg-ink-700"
-      aria-label="Your side"
-    >
-      {(['WARDENS', 'COLONIALS'] as const).map((f) => {
-        const active = props.faction === f
-        return (
-          <button
-            key={f}
-            type="button"
-            aria-pressed={active}
-            onClick={() => settingsStore.setFaction(props.warId, f)}
-            className={`flex items-center justify-center gap-1.5 py-1 font-display text-xs font-semibold uppercase tracking-wider ${
-              active
-                ? `${TEAM_BG[f]} text-ink-50`
-                : `bg-ink-900 opacity-70 hover:bg-ink-800 hover:opacity-100 ${TEAM_TEXT[f]}`
-            }`}
-          >
-            {active && <span aria-hidden="true">✓</span>}
-            {TEAM_LABELS[f]}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-function ShardPicker(props: {
-  shard: ShardId
-  onChange: (shard: ShardId) => void
-}) {
-  return (
-    <label className="flex items-center gap-2 text-xs text-ink-400">
-      <span className="shrink-0">Shard</span>
-      <select
-        className={`${inputClass} !py-0.5`}
-        value={props.shard}
-        onChange={(e) => props.onChange(e.target.value as ShardId)}
-      >
-        {SHARDS.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.label} ({s.detail})
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
 
 function StockpileCard(props: {
   entry: Reconciled
@@ -282,7 +247,33 @@ function StockpileCard(props: {
   )
 }
 
+/** A shard in the link becomes the remembered shard (ADR 0008). */
+function useShardFromLink() {
+  const shardParam = useShardParam()
+  // Before the first render reads settings, so the working-shard probe never starts.
+  useState(() => {
+    const current = settingsStore.get()
+    if (shardParam && (shardParam !== current.shard || !current.shardPicked)) {
+      settingsStore.patch({ shard: shardParam, shardPicked: true })
+    }
+    return null
+  })
+  return shardParam
+}
+
+/** The run to open on load: the linked saved run, else this tab's unsaved one. */
+function initialRun(runParam: string | null): SavedRun | null {
+  const shard = settingsStore.get().shard
+  if (runParam) {
+    const saved = runRepo.snapshot().find((r) => r.id === runParam)
+    return saved && saved.shard === shard ? saved : null
+  }
+  const held = unsavedRunStore.get()
+  return held && held.shard === shard ? held : null
+}
+
 export default function App() {
+  const shardParam = useShardFromLink()
   const settings = useSettings()
   const shardReady = useWorkingShard(settings)
   const snapshot = useQuery({
@@ -312,8 +303,40 @@ export default function App() {
   const allRuns = useRepository(runRepo)
   const allRail = useRepository(railLinkRepo)
 
-  const [tab, setTab] = useState<Tab>('site')
-  const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER)
+  // Page state in the URL (ADR 0008); each value is read on its own.
+  const setSearch = useSetPageSearch()
+  const tab = useTab()
+  const selectedId = useSelectedParam()
+  const runParam = useRunParam()
+  const hiddenParam = useHiddenParam()
+  const setTab = (next: Tab) => {
+    if (next !== tab)
+      setSearch({ tab: next === 'site' ? null : next }, { push: true })
+  }
+  /** Selects a site (or clears the selection), optionally switching tab in one step. */
+  const select = (id: string | null, nextTab?: Tab) => {
+    setSelNotice(false)
+    const push = nextTab !== undefined && nextTab !== tab
+    setSearch(
+      {
+        sel: id,
+        ...(nextTab ? { tab: nextTab === 'site' ? null : nextTab } : {}),
+      },
+      { push },
+    )
+  }
+  const setSelectedId = (id: string | null) => select(id)
+  const filter = useMemo(
+    () => parseHidden(hiddenParam ?? undefined),
+    [hiddenParam],
+  )
+  const setFilter = (next: FilterState) =>
+    setSearch({ hide: serializeHidden(next) ?? null })
+  const [selNotice, setSelNotice] = useState(false)
+  const [creditsOpen, setCreditsOpen] = useState(false)
+  const sidebarWidth = useUiPref('sidebarWidth')
+  const asideRef = useRef<HTMLElement>(null)
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null)
   // Only crossing the bridges threshold re-renders the app, not every zoom frame.
   const zoomedForBridges = useZoomAtLeast(BRIDGES_ZOOM)
   // The road graph is ~0.7 MB: only fetch it once someone shows the roads, or zooms in
@@ -323,7 +346,6 @@ export default function App() {
     enabled: mapLayers.tracedRoads || (mapLayers.bridges && zoomedForBridges),
   })
   const [hover, setHover] = useState<HoverInfo | null>(null)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [start, setStart] = useState<{ wx: number; wy: number } | null>(null)
   const [menu, setMenu] = useState<MapPoint | null>(null)
   const [railDraft, setRailDraftState] = useState<RailDraft | null>(null)
@@ -344,7 +366,7 @@ export default function App() {
     site: PinnedSite
     isNew: boolean
   } | null>(null)
-  const [run, setRun] = useState<SavedRun | null>(null)
+  const [run, setRun] = useState<SavedRun | null>(() => initialRun(runParam))
   const [busy, setBusy] = useState(false)
   const [planError, setPlanError] = useState<string | null>(null)
   const [highlightStep, setHighlightStep] = useState<number | null>(null)
@@ -545,6 +567,23 @@ export default function App() {
 
   const selectedPosition = selectedId ? sitePosition(selectedId) : null
   const centerOn = (pos: { wx: number; wy: number }) => mapView.flyTo(pos)
+
+  // A linked selection: centre on it once, without animating, when it first resolves.
+  // One that never resolves (another browser's pin, another war) is dropped.
+  const linkedSel = useRef(selectedId)
+  const pinsLoaded = snapshot.data !== undefined && war !== null
+  useEffect(() => {
+    const id = linkedSel.current
+    if (!id || !pinsLoaded) return
+    linkedSel.current = null
+    if (selectedId !== id) return
+    const pos = sitePosition(id)
+    if (pos) mapView.jumpTo(pos)
+    else {
+      setSearch({ sel: null })
+      setSelNotice(true)
+    }
+  })
 
   // The menu belongs to a spot on screen: moving the map closes it.
   const menuOpen = useRef(false)
@@ -818,6 +857,22 @@ export default function App() {
   }
 
   const runSaved = run !== null && allRuns.some((r) => r.id === run.id)
+  // A saved run goes in the link; an unsaved one is held for this browser tab only.
+  useEffect(() => {
+    const wanted = run && runSaved ? run.id : null
+    if (wanted !== runParam) setSearch({ run: wanted })
+    if (run && !runSaved) unsavedRunStore.set(run)
+    else if (run && unsavedRunStore.get()?.id === run.id)
+      unsavedRunStore.set(null)
+  }, [run, runSaved])
+  // Links with a selection or run name the shard they belong to.
+  useEffect(() => {
+    const wanted =
+      selectedId || runParam || settings.shard !== DEFAULT_SHARD
+        ? settings.shard
+        : null
+    if (wanted !== shardParam) setSearch({ shard: wanted })
+  }, [settings.shard, selectedId, runParam, shardParam])
   const toggleStep = (taskId: string) => {
     if (!run) return
     const done = run.done.includes(taskId)
@@ -1099,11 +1154,12 @@ export default function App() {
   // Selections and the open run belong to the old shard's war.
   const changeShard = (next: ShardId) => {
     if (next === settings.shard) return
-    setSelectedId(null)
+    setSearch({ sel: null, run: null })
     setHover(null)
     setMenu(null)
     setStart(null)
     setRun(null)
+    unsavedRunStore.set(null)
     setPlanError(null)
     setHighlightStep(null)
     settingsStore.patch({ shard: next, shardPicked: true })
@@ -1222,862 +1278,850 @@ export default function App() {
   )
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-ink-950 text-ink-100">
-      <aside className="flex w-80 shrink-0 flex-col border-r border-ink-800 bg-ink-900">
-        <header className="space-y-3 border-b border-ink-800 p-4 pb-3">
-          <div className="flex items-center justify-between gap-2">
-            <h1 className="font-display text-xl font-bold uppercase leading-none tracking-[0.16em] text-ink-50">
-              Foxhole <span className="text-khaki-400">Logistics</span>
-            </h1>
-            <span data-tour="help" className="flex items-center gap-0.5">
-              <button
-                type="button"
-                title="Show the tour"
-                aria-label="Show the tour"
-                className="rounded-sm p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
-                onClick={() => openTour(false)}
+    <ActionSlotProvider value={actionSlot}>
+      <div className="flex h-screen w-screen overflow-hidden bg-ink-950 text-ink-100">
+        <aside
+          ref={asideRef}
+          style={{
+            width: clampSidebarWidth(sidebarWidth, window.innerWidth),
+          }}
+          className="relative flex shrink-0 flex-col border-r border-ink-800 bg-ink-900"
+        >
+          <SidebarResizer target={asideRef} />
+          <header className="space-y-2.5 border-b border-ink-800 px-4 pb-3 pt-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="truncate font-display text-lg font-bold uppercase leading-none tracking-[0.16em] text-ink-50">
+                Foxhole <span className="text-khaki-400">Logistics</span>
+              </h1>
+              <span
+                data-tour="help"
+                className="flex shrink-0 items-center gap-0.5"
               >
-                <CircleHelp className="size-4" />
-              </button>
-              <button
-                type="button"
-                title="Feedback and contact"
-                aria-label="Feedback and contact"
-                className="rounded-sm p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
-                onClick={() => setFeedbackOpen(true)}
-              >
-                <MessageSquare className="size-4" />
-              </button>
-              <a
-                href={ISSUES_URL}
-                target="_blank"
-                rel="noreferrer"
-                title="Open an issue on GitHub"
-                aria-label="Open an issue on GitHub"
-                className="rounded-sm p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
-              >
-                <GithubIcon className="size-4" />
-              </a>
-            </span>
-          </div>
-          <ShardPicker shard={settings.shard} onChange={changeShard} />
-          {war && snapshot.data ? (
-            <WarStatus
-              war={war}
-              regions={snapshot.data.regions}
-              victoryTowns={warVictoryTowns}
-              generatedAt={snapshot.data.generatedAt}
-              now={now}
-            />
-          ) : (
-            <div className="text-xs text-ink-400">Waiting for war data…</div>
-          )}
-          {war && (
-            <div className="space-y-1" data-tour="faction">
-              <FactionPicker warId={war.warId} faction={faction} />
-              {!faction && (
-                <div className="text-xs text-amber-300">
-                  Pick your side to plan runs and avoid enemy ground.
-                </div>
-              )}
+                <button
+                  type="button"
+                  title="Show the tour"
+                  aria-label="Show the tour"
+                  className="rounded-sm p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+                  onClick={() => openTour(false)}
+                >
+                  <CircleHelp className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  title="Feedback and contact"
+                  aria-label="Feedback and contact"
+                  className="rounded-sm p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+                  onClick={() => setFeedbackOpen(true)}
+                >
+                  <MessageSquare className="size-4" />
+                </button>
+                <a
+                  href={ISSUES_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Open an issue on GitHub"
+                  aria-label="Open an issue on GitHub"
+                  className="rounded-sm p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+                >
+                  <GithubIcon className="size-4" />
+                </a>
+                <button
+                  type="button"
+                  title="Credits and licences"
+                  aria-label="Credits and licences"
+                  className="rounded-sm p-1 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+                  onClick={() => setCreditsOpen(true)}
+                >
+                  <Info className="size-4" />
+                </button>
+              </span>
             </div>
-          )}
-        </header>
-        <div role="tablist" className="flex border-b border-ink-700 px-2">
-          {tabButton('site', 'Map')}
-          {tabButton('plan', run ? 'Run ●' : 'Plan a run', 'plan-tab')}
-          {tabButton('data', 'My data', 'data-tab')}
-        </div>
+            <WarStrip
+              shard={settings.shard}
+              onShardChange={changeShard}
+              war={war}
+              regions={snapshot.data?.regions ?? []}
+              victoryTowns={warVictoryTowns}
+              generatedAt={snapshot.data?.generatedAt ?? 0}
+              now={now}
+              faction={faction}
+            />
+          </header>
+          <div role="tablist" className="flex border-b border-ink-700 px-2">
+            {tabButton('site', 'Map')}
+            {tabButton('plan', run ? 'Run ●' : 'Plan a run', 'plan-tab')}
+            {tabButton('data', 'My data', 'data-tab')}
+          </div>
 
-        <div className="scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
-          {tab === 'site' && (
-            <>
-              <div data-tour="filters" className="space-y-5">
-                <section className="space-y-1">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 [scrollbar-gutter:stable]">
+            {tab === 'site' && (
+              <>
+                <section className="space-y-2">
                   <SectionTitle
                     aside={
-                      <span className="text-[11px] tabular-nums text-ink-500">
-                        {visible.length.toLocaleString('en-US')} /{' '}
-                        {all.length.toLocaleString('en-US')}
-                      </span>
-                    }
-                  >
-                    Show
-                  </SectionTitle>
-                  <FilterPanel
-                    filter={filter}
-                    onChange={setFilter}
-                    structures={all}
-                  />
-                </section>
-                <section className="space-y-1">
-                  <SectionTitle>Layers</SectionTitle>
-                  <LayerPanel
-                    layers={mapLayers}
-                    immManifest={immManifest}
-                    roadsMissing={tracedRoads.isSuccess && !tracedRoads.data}
-                  />
-                </section>
-              </div>
-              <section className="space-y-2">
-                <SectionTitle
-                  aside={
-                    selectedId && (
-                      <span className="flex items-center gap-1">
-                        {selectedPosition && (
+                      selectedId && (
+                        <span className="flex items-center gap-1">
+                          {selectedPosition && (
+                            <button
+                              type="button"
+                              title="Center the map on it"
+                              aria-label="Center the map on the selection"
+                              className="rounded-sm p-0.5 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
+                              onClick={() => centerOn(selectedPosition)}
+                            >
+                              <Crosshair className="size-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
-                            title="Center the map on it"
-                            aria-label="Center the map on the selection"
+                            title="Clear selection (Esc)"
+                            aria-label="Clear selection"
                             className="rounded-sm p-0.5 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
-                            onClick={() => centerOn(selectedPosition)}
+                            onClick={() => setSelectedId(null)}
                           >
-                            <Crosshair className="size-3.5" />
+                            <X className="size-3.5" />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          title="Clear selection (Esc)"
-                          aria-label="Clear selection"
-                          className="rounded-sm p-0.5 text-ink-400 hover:bg-ink-800 hover:text-ink-100"
-                          onClick={() => setSelectedId(null)}
-                        >
-                          <X className="size-3.5" />
-                        </button>
-                      </span>
-                    )
-                  }
-                >
-                  Selected
-                </SectionTitle>
-                {selectedStructure && (
-                  <StructureInfo
-                    structure={selectedStructure}
-                    regionStructures={
-                      byRegion.get(selectedStructure.region) ?? []
+                        </span>
+                      )
                     }
-                    region={regionMeta.get(selectedStructure.region)}
-                    now={now}
-                    variant="panel"
-                  />
-                )}
-                {selectedPin && (
-                  <div className="space-y-2.5">
-                    <PinCard
-                      site={selectedPin}
-                      stockpiles={selectedStockpiles}
+                  >
+                    Selected
+                  </SectionTitle>
+                  {selectedStructure && (
+                    <StructureInfo
+                      structure={selectedStructure}
+                      regionStructures={
+                        byRegion.get(selectedStructure.region) ?? []
+                      }
+                      region={regionMeta.get(selectedStructure.region)}
                       now={now}
+                      variant="panel"
                     />
+                  )}
+                  {selectedPin && (
+                    <div className="space-y-2.5">
+                      <PinCard
+                        site={selectedPin}
+                        stockpiles={selectedStockpiles}
+                        now={now}
+                      />
+                    </div>
+                  )}
+                  {selNotice && !selectedId && (
+                    <Notice tone="warn">
+                      That site isn&apos;t on this map: it may be a pinned site
+                      from another browser, or from another war.
+                    </Notice>
+                  )}
+                  {!selectedId && (
+                    <div className="space-y-1.5 rounded-sm border border-dashed border-ink-700 p-3 text-xs leading-relaxed text-ink-400">
+                      <div>
+                        <span className="text-ink-200">Hover</span> an icon for
+                        its details, <span className="text-ink-200">click</span>{' '}
+                        to select it.
+                      </div>
+                      <div>
+                        <span className="text-ink-200">Right-click</span> the
+                        map to set a start point, pin a site or block a road.
+                      </div>
+                      <div>
+                        <span className="text-ink-200">Paste</span> a stockpile
+                        export anywhere to import it.
+                      </div>
+                      <div>
+                        The <span className="text-ink-200">layers</span> button
+                        on the map chooses what is shown.
+                      </div>
+                    </div>
+                  )}
+                  {selectedStockpiles.map((entry) => (
+                    <StockpileCard
+                      key={entry.stockpile.id}
+                      entry={entry}
+                      now={now}
+                      freshHours={settings.stockpileFreshHours}
+                      maxHours={settings.stockpileMaxHours}
+                      onDelete={() =>
+                        void stockpileRepo.remove(entry.stockpile.id)
+                      }
+                    />
+                  ))}
+                  {selectedId && selectedLabel && (
+                    <SidebarActions>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="primary"
+                          onClick={() => setTab('plan')}
+                        >
+                          Deliver here
+                        </Button>
+                        {(selectedPin ||
+                          selectedStructure?.def.stockpileCapable) && (
+                          <Button
+                            onClick={() =>
+                              setImportFor({
+                                site: { id: selectedId, label: selectedLabel },
+                                text: '',
+                              })
+                            }
+                          >
+                            Import stockpile
+                          </Button>
+                        )}
+                        {selectedPin && (
+                          <Button
+                            onClick={() =>
+                              setPinEdit({ site: selectedPin, isNew: false })
+                            }
+                          >
+                            Edit site
+                          </Button>
+                        )}
+                      </div>
+                    </SidebarActions>
+                  )}
+                </section>
+              </>
+            )}
+
+            {tab === 'plan' &&
+              (faction && recipeData && itemNames ? (
+                <PlannerPanel
+                  data={recipeData}
+                  catalog={itemNames}
+                  faction={faction}
+                  destinationLabel={selectedLabel}
+                  hasStart={start !== null}
+                  onClearStart={() => setStart(null)}
+                  busy={busy}
+                  error={planError}
+                  onPlan={(core) => void planNew(core)}
+                  run={run}
+                  runSaved={runSaved}
+                  onToggleStep={toggleStep}
+                  onSaveRun={() => run && void runRepo.upsert(run)}
+                  onReplan={(change) => void replan(change)}
+                  onCloseRun={() => {
+                    if (!runSaved) unsavedRunStore.set(null)
+                    setRun(null)
+                    setPlanError(null)
+                    setHighlightStep(null)
+                  }}
+                  onHighlight={setHighlightStep}
+                  bridgeName={bridgeNameAt}
+                  hasRail={railLinks.length > 0}
+                  routeIssues={routeIssues}
+                />
+              ) : (
+                <Notice tone="info">
+                  {faction
+                    ? 'Loading recipe data…'
+                    : 'Pick your faction above to plan a run.'}
+                </Notice>
+              ))}
+
+            {tab === 'data' && (
+              <>
+                <section className="space-y-2">
+                  <SectionTitle>Stockpiles</SectionTitle>
+                  <div className="text-xs text-ink-400">
+                    {live.length} imported this war. Paste an export anywhere on
+                    the page, or use the button.
                   </div>
-                )}
-                {!selectedId && (
-                  <div className="space-y-1.5 rounded-sm border border-dashed border-ink-700 p-3 text-xs leading-relaxed text-ink-400">
-                    <div>
-                      <span className="text-ink-200">Hover</span> an icon for
-                      its details, <span className="text-ink-200">click</span>{' '}
-                      to select it.
-                    </div>
-                    <div>
-                      <span className="text-ink-200">Right-click</span> the map
-                      to set a start point, pin a site or block a road.
-                    </div>
-                    <div>
-                      <span className="text-ink-200">Paste</span> a stockpile
-                      export anywhere to import it.
-                    </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="primary"
+                      disabled={!war || !itemIndex}
+                      onClick={() => setImportFor({ site: null, text: '' })}
+                    >
+                      Import stockpile
+                    </Button>
+                    {archivedCount > 0 && (
+                      <Button
+                        variant="danger"
+                        onClick={() =>
+                          void stockpileRepo.replaceAll(
+                            live.map((r) => r.stockpile),
+                          )
+                        }
+                      >
+                        Delete {archivedCount} from past wars
+                      </Button>
+                    )}
                   </div>
-                )}
-                {selectedStockpiles.map((entry) => (
+                </section>
+                <section className="space-y-2">
+                  <SectionTitle>Saved runs</SectionTitle>
+                  {runs.length === 0 && (
+                    <div className="text-xs text-ink-500">
+                      No saved runs this war.
+                    </div>
+                  )}
+                  {runs.map((r) => (
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between gap-2 rounded border border-ink-800 bg-ink-950/60 px-2 py-1.5 text-xs"
+                    >
+                      <button
+                        type="button"
+                        className="min-w-0 text-left hover:text-khaki-300"
+                        onClick={() => {
+                          setRun(r)
+                          setTab('plan')
+                        }}
+                      >
+                        <div className="truncate font-medium">{r.name}</div>
+                        <div className="truncate text-ink-500">
+                          To {r.destinationLabel} · {r.done.length}/
+                          {r.plan.steps.length} steps done
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete run ${r.name}`}
+                        className="text-ink-500 hover:text-red-300"
+                        onClick={() => {
+                          void runRepo.remove(r.id)
+                          if (run?.id === r.id) setRun(null)
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </section>
+                <section className="space-y-2">
+                  <SectionTitle>Rail network</SectionTitle>
+                  <div className="text-xs text-ink-400">
+                    {railLinks.length} rail link
+                    {railLinks.length === 1 ? '' : 's'} and {stations.length}{' '}
+                    station{stations.length === 1 ? '' : 's'} this war. Share
+                    them, with destroyed bridges, as text: paste it anywhere on
+                    the page to import.
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      disabled={
+                        !war ||
+                        (stations.length === 0 && railLinks.length === 0)
+                      }
+                      onClick={copyRailNetwork}
+                    >
+                      Copy rail network
+                    </Button>
+                    <Button disabled={!war} onClick={() => setRailImport('')}>
+                      Paste rail network
+                    </Button>
+                  </div>
+                </section>
+                <section className="space-y-2">
+                  <SectionTitle>Backup</SectionTitle>
+                  <div className="text-xs text-ink-400">
+                    Your stockpiles, pinned sites, blocked roads, rail links and
+                    runs are stored only in this browser.
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button onClick={downloadBackup}>Download backup</Button>
+                    <label className="cursor-pointer rounded border border-ink-600 bg-ink-800 px-2.5 py-1 text-xs font-medium hover:bg-ink-700">
+                      Restore backup
+                      <input
+                        type="file"
+                        accept="application/json,.json"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0]
+                          e.target.value = ''
+                          if (!file) return
+                          void file
+                            .text()
+                            .then(importBackup)
+                            .then(
+                              (n) => setDataMessage(`Restored ${n} records.`),
+                              (err: unknown) =>
+                                setDataMessage(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'That file could not be read.',
+                                ),
+                            )
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {dataMessage && <Notice tone="info">{dataMessage}</Notice>}
+                </section>
+              </>
+            )}
+          </div>
+
+          <div ref={setActionSlot} className={actionBarClass} />
+        </aside>
+
+        <main
+          data-tour="map"
+          className="relative min-w-0 flex-1"
+          onClick={() => setMenu(null)}
+        >
+          <WorldMap
+            structures={visible}
+            staticData={statics.data}
+            staleRegions={staleRegions}
+            selectedId={selectedId}
+            onHover={setHover}
+            onSelect={(id) => {
+              if (id === selectedId) return
+              select(id, id && tab === 'data' ? 'site' : undefined)
+            }}
+            onContextMenu={(p) => {
+              // Right-click ends nothing while drawing; Esc or the banner does.
+              if (!railDraft) setMenu(p)
+            }}
+            onMapClick={onMapClick}
+            territory={territory}
+            victoryBases={victoryBases}
+            layers={mapLayers}
+            immManifest={immManifest}
+            tracedRoads={tracedRoads.data ?? null}
+            bridges={bridgeView?.bridges ?? null}
+            underlayLayers={underlayLayers}
+            overlayLayers={allOverlayLayers}
+            font={mapFont}
+          />
+          <MapControls
+            filter={filter}
+            onFilterChange={setFilter}
+            structures={all}
+            visibleCount={visible.length}
+            layers={mapLayers}
+            immManifest={immManifest}
+            roadsMissing={tracedRoads.isSuccess && !tracedRoads.data}
+          />
+          <MapAttribution onOpen={() => setCreditsOpen(true)} />
+
+          {(() => {
+            const banner =
+              snapshot.isError && !snapshot.data
+                ? {
+                    tone: 'border-l-red-500',
+                    text: `Live data for ${shardById(settings.shard).label} is unavailable right now. The map will fill in when the War API responds, or pick another shard.`,
+                  }
+                : snapshot.data?.status === 'degraded'
+                  ? {
+                      tone: 'border-l-orange-400',
+                      text: `${staleRegions.size} region${staleRegions.size === 1 ? '' : 's'} could not be refreshed and show older data (tinted on the map).`,
+                    }
+                  : snapshot.isPending
+                    ? {
+                        tone: 'border-l-khaki-400',
+                        text: 'Loading live map data…',
+                      }
+                    : null
+            return (
+              banner && (
+                <div
+                  role="status"
+                  className={`panel absolute left-1/2 top-4 z-10 max-w-md -translate-x-1/2 rounded-sm border-l-2 px-3 py-2 text-xs text-ink-100 ${banner.tone}`}
+                >
+                  {banner.text}
+                </div>
+              )
+            )
+          })()}
+
+          {hover && !menu && hover.kind === 'structure' && (
+            <MapTooltip x={hover.x} y={hover.y}>
+              <StructureInfo
+                structure={hover.structure}
+                regionStructures={byRegion.get(hover.structure.region) ?? []}
+                region={regionMeta.get(hover.structure.region)}
+                now={now}
+                variant="hover"
+              />
+              {(stockpilesBySite.get(hover.structure.key) ?? []).map(
+                (entry) => (
                   <StockpileCard
                     key={entry.stockpile.id}
                     entry={entry}
                     now={now}
                     freshHours={settings.stockpileFreshHours}
                     maxHours={settings.stockpileMaxHours}
-                    onDelete={() =>
-                      void stockpileRepo.remove(entry.stockpile.id)
-                    }
+                    compact
                   />
-                ))}
-                {selectedId && selectedLabel && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="primary" onClick={() => setTab('plan')}>
-                      Deliver here
-                    </Button>
-                    {(selectedPin ||
-                      selectedStructure?.def.stockpileCapable) && (
-                      <Button
-                        onClick={() =>
-                          setImportFor({
-                            site: { id: selectedId, label: selectedLabel },
-                            text: '',
-                          })
-                        }
-                      >
-                        Import stockpile
-                      </Button>
-                    )}
-                    {selectedPin && (
-                      <Button
-                        onClick={() =>
-                          setPinEdit({ site: selectedPin, isNew: false })
-                        }
-                      >
-                        Edit site
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </section>
-            </>
-          )}
-
-          {tab === 'plan' &&
-            (faction && recipeData && itemNames ? (
-              <PlannerPanel
-                data={recipeData}
-                catalog={itemNames}
-                faction={faction}
-                destinationLabel={selectedLabel}
-                hasStart={start !== null}
-                onClearStart={() => setStart(null)}
-                busy={busy}
-                error={planError}
-                onPlan={(core) => void planNew(core)}
-                run={run}
-                runSaved={runSaved}
-                onToggleStep={toggleStep}
-                onSaveRun={() => run && void runRepo.upsert(run)}
-                onReplan={(change) => void replan(change)}
-                onCloseRun={() => {
-                  setRun(null)
-                  setPlanError(null)
-                  setHighlightStep(null)
-                }}
-                onHighlight={setHighlightStep}
-                bridgeName={bridgeNameAt}
-                hasRail={railLinks.length > 0}
-                routeIssues={routeIssues}
-              />
-            ) : (
-              <Notice tone="info">
-                {faction
-                  ? 'Loading recipe data…'
-                  : 'Pick your faction above to plan a run.'}
-              </Notice>
-            ))}
-
-          {tab === 'data' && (
-            <>
-              <section className="space-y-2">
-                <SectionTitle>Stockpiles</SectionTitle>
-                <div className="text-xs text-ink-400">
-                  {live.length} imported this war. Paste an export anywhere on
-                  the page, or use the button.
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="primary"
-                    disabled={!war || !itemIndex}
-                    onClick={() => setImportFor({ site: null, text: '' })}
-                  >
-                    Import stockpile
-                  </Button>
-                  {archivedCount > 0 && (
-                    <Button
-                      variant="danger"
-                      onClick={() =>
-                        void stockpileRepo.replaceAll(
-                          live.map((r) => r.stockpile),
-                        )
-                      }
-                    >
-                      Delete {archivedCount} from past wars
-                    </Button>
-                  )}
-                </div>
-              </section>
-              <section className="space-y-2">
-                <SectionTitle>Saved runs</SectionTitle>
-                {runs.length === 0 && (
-                  <div className="text-xs text-ink-500">
-                    No saved runs this war.
-                  </div>
-                )}
-                {runs.map((r) => (
-                  <div
-                    key={r.id}
-                    className="flex items-center justify-between gap-2 rounded border border-ink-800 bg-ink-950/60 px-2 py-1.5 text-xs"
-                  >
-                    <button
-                      type="button"
-                      className="min-w-0 text-left hover:text-khaki-300"
-                      onClick={() => {
-                        setRun(r)
-                        setTab('plan')
-                      }}
-                    >
-                      <div className="truncate font-medium">{r.name}</div>
-                      <div className="truncate text-ink-500">
-                        To {r.destinationLabel} · {r.done.length}/
-                        {r.plan.steps.length} steps done
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete run ${r.name}`}
-                      className="text-ink-500 hover:text-red-300"
-                      onClick={() => {
-                        void runRepo.remove(r.id)
-                        if (run?.id === r.id) setRun(null)
-                      }}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                ))}
-              </section>
-              <section className="space-y-2">
-                <SectionTitle>Rail network</SectionTitle>
-                <div className="text-xs text-ink-400">
-                  {railLinks.length} rail link
-                  {railLinks.length === 1 ? '' : 's'} and {stations.length}{' '}
-                  station{stations.length === 1 ? '' : 's'} this war. Share
-                  them, with destroyed bridges, as text: paste it anywhere on
-                  the page to import.
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    disabled={
-                      !war || (stations.length === 0 && railLinks.length === 0)
-                    }
-                    onClick={copyRailNetwork}
-                  >
-                    Copy rail network
-                  </Button>
-                  <Button disabled={!war} onClick={() => setRailImport('')}>
-                    Paste rail network
-                  </Button>
-                </div>
-              </section>
-              <section className="space-y-2">
-                <SectionTitle>Backup</SectionTitle>
-                <div className="text-xs text-ink-400">
-                  Your stockpiles, pinned sites, blocked roads, rail links and
-                  runs are stored only in this browser.
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button onClick={downloadBackup}>Download backup</Button>
-                  <label className="cursor-pointer rounded border border-ink-600 bg-ink-800 px-2.5 py-1 text-xs font-medium hover:bg-ink-700">
-                    Restore backup
-                    <input
-                      type="file"
-                      accept="application/json,.json"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0]
-                        e.target.value = ''
-                        if (!file) return
-                        void file
-                          .text()
-                          .then(importBackup)
-                          .then(
-                            (n) => setDataMessage(`Restored ${n} records.`),
-                            (err: unknown) =>
-                              setDataMessage(
-                                err instanceof Error
-                                  ? err.message
-                                  : 'That file could not be read.',
-                              ),
-                          )
-                      }}
-                    />
-                  </label>
-                </div>
-                {dataMessage && <Notice tone="info">{dataMessage}</Notice>}
-              </section>
-            </>
-          )}
-        </div>
-
-        <footer className="border-t border-ink-800 px-4 py-2.5 text-[10px] leading-snug text-ink-500 [&_a]:text-ink-400 [&_a:hover]:text-ink-200">
-          Map data and art © Siege Camp, from the Foxhole War API (
-          <a
-            className="underline"
-            href="https://creativecommons.org/licenses/by-nc/4.0/"
-          >
-            CC BY-NC 4.0
-          </a>
-          ). Recipes from foxhole.wiki.gg (
-          <a
-            className="underline"
-            href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
-          >
-            CC BY-NC-SA 4.0
-          </a>
-          ). Item icons © Siege Camp, used as fair use. Unofficial,
-          non-commercial fan tool.{' '}
-          <a className="underline" href={assetUrl('ATTRIBUTION.txt')}>
-            Attribution
-          </a>
-          {' · '}
-          <a className="underline" href={assetUrl('THIRD_PARTY_NOTICES.txt')}>
-            Notices
-          </a>
-        </footer>
-      </aside>
-
-      <main
-        data-tour="map"
-        className="relative min-w-0 flex-1"
-        onClick={() => setMenu(null)}
-      >
-        <WorldMap
-          structures={visible}
-          staticData={statics.data}
-          staleRegions={staleRegions}
-          selectedId={selectedId}
-          onHover={setHover}
-          onSelect={(id) => {
-            setSelectedId(id)
-            if (id) setTab((t) => (t === 'data' ? 'site' : t))
-          }}
-          onContextMenu={(p) => {
-            // Right-click ends nothing while drawing; Esc or the banner does.
-            if (!railDraft) setMenu(p)
-          }}
-          onMapClick={onMapClick}
-          territory={territory}
-          victoryBases={victoryBases}
-          layers={mapLayers}
-          immManifest={immManifest}
-          tracedRoads={tracedRoads.data ?? null}
-          bridges={bridgeView?.bridges ?? null}
-          underlayLayers={underlayLayers}
-          overlayLayers={allOverlayLayers}
-          font={mapFont}
-        />
-
-        {(() => {
-          const banner =
-            snapshot.isError && !snapshot.data
-              ? {
-                  tone: 'border-l-red-500',
-                  text: `Live data for ${shardById(settings.shard).label} is unavailable right now. The map will fill in when the War API responds, or pick another shard.`,
-                }
-              : snapshot.data?.status === 'degraded'
-                ? {
-                    tone: 'border-l-orange-400',
-                    text: `${staleRegions.size} region${staleRegions.size === 1 ? '' : 's'} could not be refreshed and show older data (tinted on the map).`,
-                  }
-                : snapshot.isPending
-                  ? {
-                      tone: 'border-l-khaki-400',
-                      text: 'Loading live map data…',
-                    }
-                  : null
-          return (
-            banner && (
-              <div
-                role="status"
-                className={`panel absolute left-1/2 top-4 z-10 max-w-md -translate-x-1/2 rounded-sm border-l-2 px-3 py-2 text-xs text-ink-100 ${banner.tone}`}
-              >
-                {banner.text}
-              </div>
-            )
-          )
-        })()}
-
-        {hover && !menu && hover.kind === 'structure' && (
-          <MapTooltip x={hover.x} y={hover.y}>
-            <StructureInfo
-              structure={hover.structure}
-              regionStructures={byRegion.get(hover.structure.region) ?? []}
-              region={regionMeta.get(hover.structure.region)}
-              now={now}
-              variant="hover"
-            />
-            {(stockpilesBySite.get(hover.structure.key) ?? []).map((entry) => (
-              <StockpileCard
-                key={entry.stockpile.id}
-                entry={entry}
-                now={now}
-                freshHours={settings.stockpileFreshHours}
-                maxHours={settings.stockpileMaxHours}
-                compact
-              />
-            ))}
-            <HoverHint>
-              {hover.structure.key === selectedId
-                ? 'Selected · details in the side panel'
-                : 'Click to select · right-click for actions'}
-            </HoverHint>
-          </MapTooltip>
-        )}
-        {hover && !menu && hover.kind === 'pin' && (
-          <MapTooltip x={hover.x} y={hover.y} width="narrow">
-            <PinCard
-              site={hover.site}
-              stockpiles={stockpilesBySite.get(hover.site.id) ?? []}
-              now={now}
-            />
-            <HoverHint>Click to select and edit</HoverHint>
-          </MapTooltip>
-        )}
-        {hover && !menu && hover.kind === 'stop' && run && (
-          <MapTooltip x={hover.x} y={hover.y}>
-            <StopCard
-              stop={hover.stop}
-              plan={run.plan}
-              done={doneSet}
-              bridgeName={bridgeNameAt}
-            />
-            <HoverHint>Tick steps off in the Run tab</HoverHint>
-          </MapTooltip>
-        )}
-        {hover && !menu && hover.kind === 'block' && (
-          <MapTooltip x={hover.x} y={hover.y} width="narrow">
-            <BlockCard radiusMetres={BLOCK_RADIUS_METRES} />
-            <HoverHint>Right-click it to remove</HoverHint>
-          </MapTooltip>
-        )}
-        {hover && !menu && hover.kind === 'bridge' && (
-          <MapTooltip x={hover.x} y={hover.y} width="narrow">
-            <BridgeCard bridge={hover.bridge} />
-            <HoverHint>
-              Right-click it to mark it{' '}
-              {hover.bridge.destroyed ? 'repaired' : 'destroyed'}
-            </HoverHint>
-          </MapTooltip>
-        )}
-        {hover && !menu && hover.kind === 'rail' && (
-          <MapTooltip x={hover.x} y={hover.y} width="narrow">
-            <RailCard link={hover.link} trainSpeed={trainSpeed} />
-            <HoverHint>Right-click it to draw its track or delete it</HoverHint>
-          </MapTooltip>
-        )}
-        {railDraft && (
-          <div
-            role="status"
-            className="panel absolute bottom-4 left-1/2 z-10 flex max-w-lg -translate-x-1/2 flex-wrap items-center gap-2 rounded-sm border-l-2 border-l-khaki-400 px-3 py-2 text-xs text-ink-100"
-          >
-            <span className="min-w-0 flex-1">
-              {railDraft.kind === 'pick'
-                ? 'Click the rail station to link to.'
-                : railDraft.linkId
-                  ? 'Click along the track between the two stations. Enter saves, Backspace undoes a point.'
-                  : 'Click along the track and end it on a rail station or on other drawn track. Backspace undoes a point.'}
-              {railError && (
-                <span className="block text-amber-300">{railError}</span>
+                ),
               )}
-            </span>
-            {railDraft.kind === 'draw' && (
+              <HoverHint>
+                {hover.structure.key === selectedId
+                  ? 'Selected · details in the side panel'
+                  : 'Click to select · right-click for actions'}
+              </HoverHint>
+            </MapTooltip>
+          )}
+          {hover && !menu && hover.kind === 'pin' && (
+            <MapTooltip x={hover.x} y={hover.y} width="narrow">
+              <PinCard
+                site={hover.site}
+                stockpiles={stockpilesBySite.get(hover.site.id) ?? []}
+                now={now}
+              />
+              <HoverHint>Click to select and edit</HoverHint>
+            </MapTooltip>
+          )}
+          {hover && !menu && hover.kind === 'stop' && run && (
+            <MapTooltip x={hover.x} y={hover.y}>
+              <StopCard
+                stop={hover.stop}
+                plan={run.plan}
+                done={doneSet}
+                bridgeName={bridgeNameAt}
+              />
+              <HoverHint>Tick steps off in the Run tab</HoverHint>
+            </MapTooltip>
+          )}
+          {hover && !menu && hover.kind === 'block' && (
+            <MapTooltip x={hover.x} y={hover.y} width="narrow">
+              <BlockCard radiusMetres={BLOCK_RADIUS_METRES} />
+              <HoverHint>Right-click it to remove</HoverHint>
+            </MapTooltip>
+          )}
+          {hover && !menu && hover.kind === 'bridge' && (
+            <MapTooltip x={hover.x} y={hover.y} width="narrow">
+              <BridgeCard bridge={hover.bridge} />
+              <HoverHint>
+                Right-click it to mark it{' '}
+                {hover.bridge.destroyed ? 'repaired' : 'destroyed'}
+              </HoverHint>
+            </MapTooltip>
+          )}
+          {hover && !menu && hover.kind === 'rail' && (
+            <MapTooltip x={hover.x} y={hover.y} width="narrow">
+              <RailCard link={hover.link} trainSpeed={trainSpeed} />
+              <HoverHint>
+                Right-click it to draw its track or delete it
+              </HoverHint>
+            </MapTooltip>
+          )}
+          {railDraft && (
+            <div
+              role="status"
+              className="panel absolute bottom-4 left-1/2 z-10 flex max-w-lg -translate-x-1/2 flex-wrap items-center gap-2 rounded-sm border-l-2 border-l-khaki-400 px-3 py-2 text-xs text-ink-100"
+            >
+              <span className="min-w-0 flex-1">
+                {railDraft.kind === 'pick'
+                  ? 'Click the rail station to link to.'
+                  : railDraft.linkId
+                    ? 'Click along the track between the two stations. Enter saves, Backspace undoes a point.'
+                    : 'Click along the track and end it on a rail station or on other drawn track. Backspace undoes a point.'}
+                {railError && (
+                  <span className="block text-amber-300">{railError}</span>
+                )}
+              </span>
+              {railDraft.kind === 'draw' && (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    const error = finishDraft(railDraft)
+                    if (error) setRailError(error)
+                    else setRailDraft(null)
+                  }}
+                >
+                  Save track
+                </Button>
+              )}
               <Button
-                variant="primary"
                 onClick={() => {
-                  const error = finishDraft(railDraft)
-                  if (error) setRailError(error)
-                  else setRailDraft(null)
+                  setRailDraft(null)
+                  setRailError(null)
                 }}
               >
-                Save track
+                Cancel
               </Button>
-            )}
-            <Button
-              onClick={() => {
-                setRailDraft(null)
-                setRailError(null)
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-        )}
-        {hover && !menu && hover.kind === 'start' && (
-          <MapTooltip x={hover.x} y={hover.y} width="narrow">
-            <StartCard inRun={run !== null} />
-            <HoverHint>Right-click elsewhere to move it</HoverHint>
-          </MapTooltip>
-        )}
+            </div>
+          )}
+          {hover && !menu && hover.kind === 'start' && (
+            <MapTooltip x={hover.x} y={hover.y} width="narrow">
+              <StartCard inRun={run !== null} />
+              <HoverHint>Right-click elsewhere to move it</HoverHint>
+            </MapTooltip>
+          )}
 
-        {menu && (
-          <MapMenu x={menu.x} y={menu.y}>
-            {menuRegion && (
-              <div className="border-b border-ink-700 px-3 py-1.5 font-display text-xs font-semibold uppercase tracking-wider text-ink-400">
-                {menuRegion.displayName} ·{' '}
-                {(() => {
-                  const n = toRegion(menuRegion, { x: menu.wx, y: menu.wy })
-                  return gridRef(n.x, n.y)
-                })()}
-              </div>
-            )}
-            {[
-              ...(menuSiteId
-                ? [
-                    {
-                      label: 'Deliver here',
-                      icon: PackageCheck,
-                      run: () => {
-                        setSelectedId(menuSiteId)
-                        setTab('plan')
+          {menu && (
+            <MapMenu x={menu.x} y={menu.y}>
+              {menuRegion && (
+                <div className="border-b border-ink-700 px-3 py-1.5 font-display text-xs font-semibold uppercase tracking-wider text-ink-400">
+                  {menuRegion.displayName} ·{' '}
+                  {(() => {
+                    const n = toRegion(menuRegion, { x: menu.wx, y: menu.wy })
+                    return gridRef(n.x, n.y)
+                  })()}
+                </div>
+              )}
+              {[
+                ...(menuSiteId
+                  ? [
+                      {
+                        label: 'Deliver here',
+                        icon: PackageCheck,
+                        run: () => select(menuSiteId, 'plan'),
                       },
-                    },
-                  ]
-                : []),
-              {
-                label: 'Start my run here',
-                icon: Flag,
-                run: () => setStart({ wx: menu.wx, wy: menu.wy }),
-              },
-              {
-                label: 'Pin a site here',
-                icon: MapPin,
-                disabled: !war,
-                run: () =>
-                  war &&
-                  setPinEdit({
-                    isNew: true,
-                    site: {
-                      id: newId('pin'),
-                      shard,
-                      warId: war.warId,
-                      kind: 'facility',
-                      name: '',
-                      wx: menu.wx,
-                      wy: menu.wy,
-                      capabilities: [],
-                      createdAt: Date.now(),
-                    },
-                  }),
-              },
-              ...(menuStation
-                ? [
-                    {
-                      label: `Link rail from ${menuStation.name || 'this station'} to…`,
-                      icon: TrainFront,
-                      disabled: !war || stations.length < 2,
-                      run: () => {
-                        setRailError(null)
-                        setRailDraft({
-                          kind: 'pick',
-                          fromSiteId: menuStation.id,
-                        })
-                      },
-                    },
-                    {
-                      label: 'Draw new track from this station',
-                      icon: Spline,
-                      disabled: !war,
-                      run: () => {
-                        setRailError(null)
-                        setRailDraft({
-                          kind: 'draw',
-                          linkId: null,
-                          from: { station: menuStation.id },
-                          to: null,
-                          points: [],
-                        })
-                      },
-                    },
-                  ]
-                : []),
-              ...(menuLink
-                ? [
-                    {
-                      label:
-                        menuLink.state === 'straight'
-                          ? 'Draw the track for this rail link'
-                          : 'Redraw the track of this rail link',
-                      icon: Spline,
-                      disabled: !war,
-                      run: () => {
-                        setRailError(null)
-                        setRailDraft({
-                          kind: 'draw',
-                          linkId: menuLink.link.id,
-                          from: menuLink.link.from,
-                          to: menuLink.link.to,
-                          points: [],
-                        })
-                      },
-                    },
-                    {
-                      label: 'Delete this rail link',
-                      icon: Trash2,
-                      run: () => void railLinkRepo.remove(menuLink.link.id),
-                    },
-                  ]
-                : []),
-              ...(menuTrackPoint
-                ? [
-                    {
-                      label: 'Draw a branch from this track',
-                      icon: GitBranch,
-                      disabled: !war,
-                      run: () => {
-                        setRailError(null)
-                        setRailDraft({
-                          kind: 'draw',
-                          linkId: null,
-                          from: { junction: menuTrackPoint },
-                          to: null,
-                          points: [],
-                        })
-                      },
-                    },
-                  ]
-                : []),
-              ...(bridgeNear
-                ? [
-                    bridgeNear.destroyed
-                      ? {
-                          label: `Mark ${bridgeNear.name} repaired`,
-                          icon: Wrench,
-                          run: () => {
-                            for (const m of bridgeMarks) {
-                              void blockedPointRepo.remove(m.id)
-                            }
-                          },
-                        }
-                      : {
-                          label: `Mark ${bridgeNear.name} destroyed`,
-                          icon: Construction,
-                          disabled: !war,
-                          run: () =>
-                            war &&
-                            void blockedPointRepo.upsert({
-                              id: newId('bridge'),
-                              shard,
-                              warId: war.warId,
-                              wx: bridgeNear.bridge.x,
-                              wy: bridgeNear.bridge.y,
-                              kind: 'destroyed-bridge',
-                            }),
-                        },
-                  ]
-                : []),
-              blockNear
-                ? {
-                    label: 'Remove road block',
-                    icon: Undo2,
-                    run: () => void blockedPointRepo.remove(blockNear.id),
-                  }
-                : {
-                    label: 'Block the road here',
-                    icon: OctagonX,
-                    disabled: !war,
-                    run: () =>
-                      war &&
-                      void blockedPointRepo.upsert({
-                        id: newId('block'),
+                    ]
+                  : []),
+                {
+                  label: 'Start my run here',
+                  icon: Flag,
+                  run: () => setStart({ wx: menu.wx, wy: menu.wy }),
+                },
+                {
+                  label: 'Pin a site here',
+                  icon: MapPin,
+                  disabled: !war,
+                  run: () =>
+                    war &&
+                    setPinEdit({
+                      isNew: true,
+                      site: {
+                        id: newId('pin'),
                         shard,
                         warId: war.warId,
+                        kind: 'facility',
+                        name: '',
                         wx: menu.wx,
                         wy: menu.wy,
-                      }),
-                  },
-            ].map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                disabled={item.disabled}
-                className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-ink-100 hover:bg-ink-800 disabled:text-ink-600"
-                onClick={() => {
-                  item.run()
-                  setMenu(null)
-                }}
-              >
-                <item.icon className="size-4 text-ink-400" aria-hidden="true" />
-                {item.label}
-              </button>
-            ))}
-          </MapMenu>
+                        capabilities: [],
+                        createdAt: Date.now(),
+                      },
+                    }),
+                },
+                ...(menuStation
+                  ? [
+                      {
+                        label: `Link rail from ${menuStation.name || 'this station'} to…`,
+                        icon: TrainFront,
+                        disabled: !war || stations.length < 2,
+                        run: () => {
+                          setRailError(null)
+                          setRailDraft({
+                            kind: 'pick',
+                            fromSiteId: menuStation.id,
+                          })
+                        },
+                      },
+                      {
+                        label: 'Draw new track from this station',
+                        icon: Spline,
+                        disabled: !war,
+                        run: () => {
+                          setRailError(null)
+                          setRailDraft({
+                            kind: 'draw',
+                            linkId: null,
+                            from: { station: menuStation.id },
+                            to: null,
+                            points: [],
+                          })
+                        },
+                      },
+                    ]
+                  : []),
+                ...(menuLink
+                  ? [
+                      {
+                        label:
+                          menuLink.state === 'straight'
+                            ? 'Draw the track for this rail link'
+                            : 'Redraw the track of this rail link',
+                        icon: Spline,
+                        disabled: !war,
+                        run: () => {
+                          setRailError(null)
+                          setRailDraft({
+                            kind: 'draw',
+                            linkId: menuLink.link.id,
+                            from: menuLink.link.from,
+                            to: menuLink.link.to,
+                            points: [],
+                          })
+                        },
+                      },
+                      {
+                        label: 'Delete this rail link',
+                        icon: Trash2,
+                        run: () => void railLinkRepo.remove(menuLink.link.id),
+                      },
+                    ]
+                  : []),
+                ...(menuTrackPoint
+                  ? [
+                      {
+                        label: 'Draw a branch from this track',
+                        icon: GitBranch,
+                        disabled: !war,
+                        run: () => {
+                          setRailError(null)
+                          setRailDraft({
+                            kind: 'draw',
+                            linkId: null,
+                            from: { junction: menuTrackPoint },
+                            to: null,
+                            points: [],
+                          })
+                        },
+                      },
+                    ]
+                  : []),
+                ...(bridgeNear
+                  ? [
+                      bridgeNear.destroyed
+                        ? {
+                            label: `Mark ${bridgeNear.name} repaired`,
+                            icon: Wrench,
+                            run: () => {
+                              for (const m of bridgeMarks) {
+                                void blockedPointRepo.remove(m.id)
+                              }
+                            },
+                          }
+                        : {
+                            label: `Mark ${bridgeNear.name} destroyed`,
+                            icon: Construction,
+                            disabled: !war,
+                            run: () =>
+                              war &&
+                              void blockedPointRepo.upsert({
+                                id: newId('bridge'),
+                                shard,
+                                warId: war.warId,
+                                wx: bridgeNear.bridge.x,
+                                wy: bridgeNear.bridge.y,
+                                kind: 'destroyed-bridge',
+                              }),
+                          },
+                    ]
+                  : []),
+                blockNear
+                  ? {
+                      label: 'Remove road block',
+                      icon: Undo2,
+                      run: () => void blockedPointRepo.remove(blockNear.id),
+                    }
+                  : {
+                      label: 'Block the road here',
+                      icon: OctagonX,
+                      disabled: !war,
+                      run: () =>
+                        war &&
+                        void blockedPointRepo.upsert({
+                          id: newId('block'),
+                          shard,
+                          warId: war.warId,
+                          wx: menu.wx,
+                          wy: menu.wy,
+                        }),
+                    },
+              ].map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  role="menuitem"
+                  disabled={item.disabled}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-ink-100 hover:bg-ink-800 disabled:text-ink-600"
+                  onClick={() => {
+                    item.run()
+                    setMenu(null)
+                  }}
+                >
+                  <item.icon
+                    className="size-4 text-ink-400"
+                    aria-hidden="true"
+                  />
+                  {item.label}
+                </button>
+              ))}
+            </MapMenu>
+          )}
+        </main>
+
+        {importFor && war && itemIndex && (
+          <ImportDialog
+            key={importFor.text}
+            shard={shard}
+            warId={war.warId}
+            faction={faction}
+            structures={all}
+            pinnedSites={pinned}
+            itemIndex={itemIndex}
+            openedFor={importFor.site}
+            initialText={importFor.text}
+            onClose={() => setImportFor(null)}
+            onSave={(stockpile, newPin) => {
+              if (newPin) void pinnedSiteRepo.upsert(newPin)
+              // Re-importing the same named stockpile at a site replaces the old one.
+              const kept = allStockpiles.filter(
+                (s) =>
+                  !(
+                    s.shard === stockpile.shard &&
+                    s.warId === stockpile.warId &&
+                    s.siteId === stockpile.siteId &&
+                    s.name === stockpile.name
+                  ),
+              )
+              void stockpileRepo.replaceAll([...kept, stockpile])
+              track({
+                name: 'stockpile-imported',
+                data: { newSite: newPin !== null },
+              })
+              select(stockpile.siteId, 'site')
+              const pos = newPin
+                ? { wx: newPin.wx, wy: newPin.wy }
+                : sitePosition(stockpile.siteId)
+              if (pos) mapView.flyTo(pos)
+              setImportFor(null)
+            }}
+          />
         )}
-      </main>
 
-      {importFor && war && itemIndex && (
-        <ImportDialog
-          key={importFor.text}
-          shard={shard}
-          warId={war.warId}
-          faction={faction}
-          structures={all}
-          pinnedSites={pinned}
-          itemIndex={itemIndex}
-          openedFor={importFor.site}
-          initialText={importFor.text}
-          onClose={() => setImportFor(null)}
-          onSave={(stockpile, newPin) => {
-            if (newPin) void pinnedSiteRepo.upsert(newPin)
-            // Re-importing the same named stockpile at a site replaces the old one.
-            const kept = allStockpiles.filter(
-              (s) =>
-                !(
-                  s.shard === stockpile.shard &&
-                  s.warId === stockpile.warId &&
-                  s.siteId === stockpile.siteId &&
-                  s.name === stockpile.name
-                ),
-            )
-            void stockpileRepo.replaceAll([...kept, stockpile])
-            track({
-              name: 'stockpile-imported',
-              data: { newSite: newPin !== null },
-            })
-            setSelectedId(stockpile.siteId)
-            const pos = newPin
-              ? { wx: newPin.wx, wy: newPin.wy }
-              : sitePosition(stockpile.siteId)
-            if (pos) mapView.flyTo(pos)
-            setTab('site')
-            setImportFor(null)
-          }}
-        />
-      )}
+        {railImport !== null && war && (
+          <RailImportDialog
+            initialText={railImport}
+            shard={shard}
+            warId={war.warId}
+            mine={railMine}
+            newId={newId}
+            onApply={applyRailImport}
+            onClose={() => setRailImport(null)}
+          />
+        )}
 
-      {railImport !== null && war && (
-        <RailImportDialog
-          initialText={railImport}
-          shard={shard}
-          warId={war.warId}
-          mine={railMine}
-          newId={newId}
-          onApply={applyRailImport}
-          onClose={() => setRailImport(null)}
-        />
-      )}
+        {tour && <Tour steps={TOUR_STEPS} onClose={closeTour} />}
+        {feedbackOpen && (
+          <FeedbackDialog onClose={() => setFeedbackOpen(false)} />
+        )}
+        {creditsOpen && <CreditsDialog onClose={() => setCreditsOpen(false)} />}
 
-      {tour && <Tour steps={TOUR_STEPS} onClose={closeTour} />}
-      {feedbackOpen && (
-        <FeedbackDialog onClose={() => setFeedbackOpen(false)} />
-      )}
-
-      {pinEdit && recipeData && (
-        <PinSiteDialog
-          data={recipeData}
-          site={pinEdit.site}
-          isNew={pinEdit.isNew}
-          onClose={() => setPinEdit(null)}
-          onSave={(site) => {
-            void pinnedSiteRepo.upsert(site)
-            if (pinEdit.isNew) track({ name: 'site-pinned' })
-            setSelectedId(site.id)
-            setTab('site')
-            setPinEdit(null)
-          }}
-          onDelete={() => {
-            const id = pinEdit.site.id
-            void pinnedSiteRepo.remove(id)
-            // Stockpiles attached to a deleted site have nowhere to live.
-            void stockpileRepo.replaceAll(
-              allStockpiles.filter((s) => s.siteId !== id),
-            )
-            if (selectedId === id) setSelectedId(null)
-            setPinEdit(null)
-          }}
-        />
-      )}
-    </div>
+        {pinEdit && recipeData && (
+          <PinSiteDialog
+            data={recipeData}
+            site={pinEdit.site}
+            isNew={pinEdit.isNew}
+            onClose={() => setPinEdit(null)}
+            onSave={(site) => {
+              void pinnedSiteRepo.upsert(site)
+              if (pinEdit.isNew) track({ name: 'site-pinned' })
+              select(site.id, 'site')
+              setPinEdit(null)
+            }}
+            onDelete={() => {
+              const id = pinEdit.site.id
+              void pinnedSiteRepo.remove(id)
+              // Stockpiles attached to a deleted site have nowhere to live.
+              void stockpileRepo.replaceAll(
+                allStockpiles.filter((s) => s.siteId !== id),
+              )
+              if (selectedId === id) setSelectedId(null)
+              setPinEdit(null)
+            }}
+          />
+        )}
+      </div>
+    </ActionSlotProvider>
   )
 }

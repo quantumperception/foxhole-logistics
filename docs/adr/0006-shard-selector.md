@@ -32,3 +32,4 @@ other shards and test on the Dev Branch, so a hard-coded shard is too narrow.
 - Dev Branch data is not final and may name regions with no bundled art; such regions are
   missing from the map until `scripts/build-assets.ts` is rerun.
 - The shard is not in the URL, so a shared link opens on the viewer's own choice.
+  Superseded by ADR 0008: links now carry the shard.

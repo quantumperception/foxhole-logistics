@@ -1,9 +1,20 @@
 // Run planner: what to deliver, with what, and the resulting step list.
 
-import { Anchor, Ship, TrainFront, Truck, Waves } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import {
+  Anchor,
+  ChevronDown,
+  Ship,
+  TrainFront,
+  Truck,
+  Waves,
+} from 'lucide-react'
+import { useEffect, useMemo } from 'react'
+import { SidebarActions } from '../layout/ActionBar'
 import { settingsStore, useSettings } from '../settings'
+import { uiPrefsStore, useUiPref } from '../ui-prefs'
 import { Button, Notice, SectionTitle, inputClass } from '../ui'
+import { plannerDraftStore, usePlannerDraft } from './planner-draft'
+import type { PlannerDraft } from './planner-draft'
 import { ItemDetails, ItemIcon, ItemPicker } from './ItemPicker'
 import { RecommendationBanner, RouteOptions } from './RouteOptions'
 import { RouteTimeline } from './RouteTimeline'
@@ -447,17 +458,21 @@ export function PlannerPanel(props: Props) {
       settingsStore.patch({ plannedOnce: true })
     }
   }, [firstComplete])
-  const [mode, setMode] = useState<'supplies' | 'vehicle'>('supplies')
-  const [items, setItems] = useState<Array<{ item: string; crates: number }>>(
-    [],
-  )
-  const [selectedItem, setSelectedItem] = useState<string | null>(null)
-  const [cratesInput, setCratesInput] = useState('10')
-  const [vehicle, setVehicle] = useState('')
-  const [transportName, setTransportName] = useState('')
-  const [craftFromScratch, setCraftFromScratch] = useState(false)
-  const [stockOnly, setStockOnly] = useState(false)
-  const [deadlineInput, setDeadlineInput] = useState('')
+  const optionsOpen = useUiPref('plannerOptionsOpen')
+  // The draft lives outside the component, so switching tabs or reloading keeps it.
+  const draft = usePlannerDraft(faction)
+  const set = (p: Partial<PlannerDraft>) => plannerDraftStore.patch(faction, p)
+  const {
+    mode,
+    items,
+    selectedItem,
+    cratesInput,
+    vehicle,
+    transportName,
+    craftFromScratch,
+    stockOnly,
+    deadlineInput,
+  } = draft
   const deadlineMin = Number(deadlineInput) > 0 ? Number(deadlineInput) : null
 
   const itemOptions = useMemo(
@@ -494,14 +509,26 @@ export function PlannerPanel(props: Props) {
     ? settings.defaultShipName
     : (ships[0]?.name ?? '')
 
+  // One line for the collapsed transport and options section.
+  const optionsSummary = [
+    transport,
+    settings.defaultUseSea && ship ? `ships (${ship})` : null,
+    props.hasRail && settings.defaultUseRail ? 'trains' : null,
+    settings.safeRoutesOnly ? 'safe routes' : 'any ground',
+    deadlineMin !== null ? `within ${deadlineMin} min` : null,
+    stockOnly ? 'stock only' : craftFromScratch ? 'from scratch' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   const addItem = () => {
     const crates = Math.floor(Number(cratesInput))
     if (!selectedOption || !(crates > 0)) return
     const item = selectedOption.name
-    setItems((prev) => {
-      const rest = prev.filter((p) => p.item !== item)
-      const existing = prev.find((p) => p.item === item)
-      return [...rest, { item, crates: crates + (existing?.crates ?? 0) }]
+    const rest = items.filter((p) => p.item !== item)
+    const existing = items.find((p) => p.item === item)
+    set({
+      items: [...rest, { item, crates: crates + (existing?.crates ?? 0) }],
     })
   }
 
@@ -541,7 +568,6 @@ export function PlannerPanel(props: Props) {
               {plan.usedStockpiles ? ' · uses your stockpiles' : ''}
             </div>
           </div>
-          <Button onClick={props.onCloseRun}>Close</Button>
         </div>
         {!plan.complete && (
           <Notice tone="warn">
@@ -562,15 +588,7 @@ export function PlannerPanel(props: Props) {
                 <li key={m}>{m}</li>
               ))}
             </ul>
-            <div className="mt-1.5">
-              <Button
-                variant="primary"
-                disabled={props.busy}
-                onClick={() => props.onReplan()}
-              >
-                Re-plan remaining steps
-              </Button>
-            </div>
+            <div className="mt-1">Re-plan the remaining steps below.</div>
           </Notice>
         )}
         <DeadlineNotice plan={plan} />
@@ -604,20 +622,28 @@ export function PlannerPanel(props: Props) {
           </Notice>
         )}
         {props.error && <Notice tone="error">{props.error}</Notice>}
-        <div className="flex flex-wrap gap-2">
-          {!props.runSaved && (
-            <Button variant="primary" onClick={props.onSaveRun}>
-              Save run
+        <SidebarActions>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant={props.routeIssues.length > 0 ? 'primary' : 'ghost'}
+              onClick={() => props.onReplan()}
+              disabled={props.busy}
+              title="Plan the steps that are not ticked off, from the current map"
+            >
+              {props.busy ? 'Planning…' : 'Re-plan remaining steps'}
             </Button>
-          )}
-          <Button
-            onClick={() => props.onReplan()}
-            disabled={props.busy}
-            title="Plan the steps that are not ticked off, from the current map"
-          >
-            {props.busy ? 'Planning…' : 'Re-plan remaining steps'}
-          </Button>
-        </div>
+            {!props.runSaved && (
+              <Button
+                variant={props.routeIssues.length > 0 ? 'ghost' : 'primary'}
+                onClick={props.onSaveRun}
+              >
+                Save run
+              </Button>
+            )}
+            <span className="flex-1" />
+            <Button onClick={props.onCloseRun}>Close</Button>
+          </div>
+        </SidebarActions>
       </div>
     )
   }
@@ -635,7 +661,7 @@ export function PlannerPanel(props: Props) {
             key={m}
             type="button"
             aria-pressed={mode === m}
-            onClick={() => setMode(m)}
+            onClick={() => set({ mode: m })}
             className={`flex-1 rounded border px-2 py-1 text-xs ${
               mode === m
                 ? 'border-ink-500 bg-ink-700 text-ink-50'
@@ -652,7 +678,11 @@ export function PlannerPanel(props: Props) {
           <ItemPicker
             options={itemOptions}
             selected={selectedItem}
-            onSelect={setSelectedItem}
+            onSelect={(name) => set({ selectedItem: name })}
+            query={draft.query}
+            onQueryChange={(query) => set({ query })}
+            category={draft.category}
+            onCategoryChange={(category) => set({ category })}
           />
           {selectedOption ? (
             <ItemDetails option={selectedOption} />
@@ -670,7 +700,7 @@ export function PlannerPanel(props: Props) {
                 min={1}
                 aria-label="Crates"
                 value={cratesInput}
-                onChange={(e) => setCratesInput(e.target.value)}
+                onChange={(e) => set({ cratesInput: e.target.value })}
                 onKeyDown={(e) => e.key === 'Enter' && addItem()}
               />
             </label>
@@ -700,7 +730,7 @@ export function PlannerPanel(props: Props) {
                     aria-label={`Remove ${it.item}`}
                     className="text-ink-500 hover:text-red-300"
                     onClick={() =>
-                      setItems((prev) => prev.filter((p) => p.item !== it.item))
+                      set({ items: items.filter((p) => p.item !== it.item) })
                     }
                   >
                     ✕
@@ -715,7 +745,7 @@ export function PlannerPanel(props: Props) {
           className={inputClass}
           aria-label="Vehicle"
           value={vehicle}
-          onChange={(e) => setVehicle(e.target.value)}
+          onChange={(e) => set({ vehicle: e.target.value })}
         >
           <option value="">Choose a vehicle…</option>
           {vehicles.map((v) => (
@@ -726,133 +756,165 @@ export function PlannerPanel(props: Props) {
         </select>
       )}
 
-      <div className="space-y-1">
-        <SectionTitle>Hauled with</SectionTitle>
-        <select
-          className={inputClass}
-          aria-label="Transport"
-          value={transport}
-          onChange={(e) => setTransportName(e.target.value)}
+      <section className="space-y-1">
+        <button
+          type="button"
+          aria-expanded={optionsOpen}
+          onClick={() =>
+            uiPrefsStore.patch({ plannerOptionsOpen: !optionsOpen })
+          }
+          className="group flex w-full items-center gap-2 text-left"
         >
-          {transports.map((t) => (
-            <option key={t.name} value={t.name}>
-              {t.name} ({t.slots} slots)
-            </option>
-          ))}
-        </select>
-        <Toggle
-          label="Use ships between ports when quicker or the only way"
-          checked={settings.defaultUseSea}
-          onChange={(v) => settingsStore.patch({ defaultUseSea: v })}
-        />
-        {settings.defaultUseSea && ships.length > 0 && (
-          <label className="flex items-center gap-2 text-xs text-ink-300">
-            Shipped with
+          <span className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-400 group-hover:text-ink-200">
+            Transport &amp; options
+          </span>
+          <span className="h-px flex-1 bg-ink-700/70" />
+          <ChevronDown
+            className={`size-3.5 text-ink-400 transition-transform ${optionsOpen ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
+        </button>
+        {!optionsOpen && (
+          <button
+            type="button"
+            onClick={() => uiPrefsStore.patch({ plannerOptionsOpen: true })}
+            className="block w-full truncate text-left text-xs text-ink-400 hover:text-ink-200"
+          >
+            {optionsSummary}
+          </button>
+        )}
+      </section>
+      {optionsOpen && (
+        <>
+          <div className="space-y-1">
+            <SectionTitle>Hauled with</SectionTitle>
             <select
-              className={`${inputClass} !w-auto flex-1`}
-              aria-label="Ship"
-              value={ship}
-              onChange={(e) =>
-                settingsStore.patch({ defaultShipName: e.target.value })
-              }
+              className={inputClass}
+              aria-label="Transport"
+              value={transport}
+              onChange={(e) => set({ transportName: e.target.value })}
             >
-              {ships.map((s) => (
-                <option key={s.name} value={s.name}>
-                  {s.name} ({s.slots} slots
-                  {carriedSizes(s.type).length > 0
-                    ? `, carries ${carriedSizes(s.type).join(' or ')} vehicles`
-                    : ''}
-                  )
+              {transports.map((t) => (
+                <option key={t.name} value={t.name}>
+                  {t.name} ({t.slots} slots)
                 </option>
               ))}
             </select>
-          </label>
-        )}
-        {props.hasRail && (
-          <Toggle
-            label="Use trains on your rail links when quicker or the only way"
-            checked={settings.defaultUseRail}
-            onChange={(v) => settingsStore.patch({ defaultUseRail: v })}
-          />
-        )}
-        {props.hasRail && settings.defaultUseRail && (
-          <label className="flex items-center gap-2 text-xs text-ink-300">
-            Black Bolt pulling
-            <input
-              className={`${inputClass} !w-16`}
-              type="number"
-              min={MIN_TRAIN_CARS}
-              max={MAX_TRAIN_CARS}
-              aria-label="Flatbed cars"
-              value={settings.defaultTrainCars}
-              onChange={(e) =>
-                settingsStore.patch({
-                  defaultTrainCars: clampCars(Number(e.target.value)),
-                })
-              }
+            <Toggle
+              label="Use ships between ports when quicker or the only way"
+              checked={settings.defaultUseSea}
+              onChange={(v) => settingsStore.patch({ defaultUseSea: v })}
             />
-            flatbed cars (60 crates or one vehicle each)
-          </label>
-        )}
-      </div>
+            {settings.defaultUseSea && ships.length > 0 && (
+              <label className="flex items-center gap-2 text-xs text-ink-300">
+                Shipped with
+                <select
+                  className={`${inputClass} !w-auto flex-1`}
+                  aria-label="Ship"
+                  value={ship}
+                  onChange={(e) =>
+                    settingsStore.patch({ defaultShipName: e.target.value })
+                  }
+                >
+                  {ships.map((s) => (
+                    <option key={s.name} value={s.name}>
+                      {s.name} ({s.slots} slots
+                      {carriedSizes(s.type).length > 0
+                        ? `, carries ${carriedSizes(s.type).join(' or ')} vehicles`
+                        : ''}
+                      )
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {props.hasRail && (
+              <Toggle
+                label="Use trains on your rail links when quicker or the only way"
+                checked={settings.defaultUseRail}
+                onChange={(v) => settingsStore.patch({ defaultUseRail: v })}
+              />
+            )}
+            {props.hasRail && settings.defaultUseRail && (
+              <label className="flex items-center gap-2 text-xs text-ink-300">
+                Black Bolt pulling
+                <input
+                  className={`${inputClass} !w-16`}
+                  type="number"
+                  min={MIN_TRAIN_CARS}
+                  max={MAX_TRAIN_CARS}
+                  aria-label="Flatbed cars"
+                  value={settings.defaultTrainCars}
+                  onChange={(e) =>
+                    settingsStore.patch({
+                      defaultTrainCars: clampCars(Number(e.target.value)),
+                    })
+                  }
+                />
+                flatbed cars (60 crates or one vehicle each)
+              </label>
+            )}
+          </div>
 
-      <div className="space-y-1">
-        <SectionTitle>Options</SectionTitle>
-        <label className="flex items-center gap-2 text-xs text-ink-300">
-          Gather with
-          <select
-            className={`${inputClass} !w-auto`}
-            value={settings.gatherMethod}
-            onChange={(e) =>
-              settingsStore.patch({
-                gatherMethod: e.target.value as GatherMethod,
-              })
-            }
-          >
-            <option value="hammer">Hammer</option>
-            <option value="sledgehammer">Sledgehammer</option>
-            <option value="harvester">Harvester</option>
-          </select>
-        </label>
-        <Toggle
-          label="Avoid enemy-held ground and coast"
-          checked={settings.safeRoutesOnly}
-          onChange={(v) => settingsStore.patch({ safeRoutesOnly: v })}
-        />
-        <label className="flex items-center gap-2 text-xs text-ink-300">
-          Needed within
-          <input
-            className={`${inputClass} !w-20`}
-            type="number"
-            min={1}
-            placeholder="min"
-            aria-label="Deadline in minutes"
-            value={deadlineInput}
-            onChange={(e) => setDeadlineInput(e.target.value)}
-          />
-          minutes (real time)
-        </label>
-        <Toggle
-          label="Stock only: move existing goods, no gathering or production"
-          checked={stockOnly}
-          onChange={setStockOnly}
-        />
-        <Toggle
-          label="Craft from scratch (ignore my stockpiles)"
-          checked={craftFromScratch && !stockOnly}
-          onChange={setCraftFromScratch}
-        />
-        <Toggle
-          label="Allow Mass Production Factory orders"
-          checked={settings.allowMpf}
-          onChange={(v) => settingsStore.patch({ allowMpf: v })}
-        />
-        <Toggle
-          label="Allow mines (stock not guaranteed)"
-          checked={settings.allowMines}
-          onChange={(v) => settingsStore.patch({ allowMines: v })}
-        />
-      </div>
+          <div className="space-y-1">
+            <SectionTitle>Options</SectionTitle>
+            <label className="flex items-center gap-2 text-xs text-ink-300">
+              Gather with
+              <select
+                className={`${inputClass} !w-auto`}
+                value={settings.gatherMethod}
+                onChange={(e) =>
+                  settingsStore.patch({
+                    gatherMethod: e.target.value as GatherMethod,
+                  })
+                }
+              >
+                <option value="hammer">Hammer</option>
+                <option value="sledgehammer">Sledgehammer</option>
+                <option value="harvester">Harvester</option>
+              </select>
+            </label>
+            <Toggle
+              label="Avoid enemy-held ground and coast"
+              checked={settings.safeRoutesOnly}
+              onChange={(v) => settingsStore.patch({ safeRoutesOnly: v })}
+            />
+            <label className="flex items-center gap-2 text-xs text-ink-300">
+              Needed within
+              <input
+                className={`${inputClass} !w-20`}
+                type="number"
+                min={1}
+                placeholder="min"
+                aria-label="Deadline in minutes"
+                value={deadlineInput}
+                onChange={(e) => set({ deadlineInput: e.target.value })}
+              />
+              minutes (real time)
+            </label>
+            <Toggle
+              label="Stock only: move existing goods, no gathering or production"
+              checked={stockOnly}
+              onChange={(v) => set({ stockOnly: v })}
+            />
+            <Toggle
+              label="Craft from scratch (ignore my stockpiles)"
+              checked={craftFromScratch && !stockOnly}
+              onChange={(v) => set({ craftFromScratch: v })}
+            />
+            <Toggle
+              label="Allow Mass Production Factory orders"
+              checked={settings.allowMpf}
+              onChange={(v) => settingsStore.patch({ allowMpf: v })}
+            />
+            <Toggle
+              label="Allow mines (stock not guaranteed)"
+              checked={settings.allowMines}
+              onChange={(v) => settingsStore.patch({ allowMines: v })}
+            />
+          </div>
+        </>
+      )}
 
       <div className="text-xs text-ink-400">
         {props.hasStart ? (
@@ -872,27 +934,29 @@ export function PlannerPanel(props: Props) {
       </div>
 
       {props.error && <Notice tone="error">{props.error}</Notice>}
-      {blocker && <Notice tone="info">{blocker}</Notice>}
-      <Button
-        variant="primary"
-        disabled={blocker !== null || props.busy}
-        onClick={() =>
-          goal &&
-          props.onPlan({
-            goal,
-            transportName: transport,
-            useSea: settings.defaultUseSea,
-            shipName: ship,
-            useRail: settings.defaultUseRail,
-            trainCars: settings.defaultTrainCars,
-            craftFromScratch: craftFromScratch && !stockOnly,
-            stockOnly,
-            deadlineMin,
-          })
-        }
-      >
-        {props.busy ? 'Planning…' : 'Plan run'}
-      </Button>
+      <SidebarActions>
+        {blocker && <div className="text-xs text-ink-400">{blocker}</div>}
+        <Button
+          variant="primary"
+          disabled={blocker !== null || props.busy}
+          onClick={() =>
+            goal &&
+            props.onPlan({
+              goal,
+              transportName: transport,
+              useSea: settings.defaultUseSea,
+              shipName: ship,
+              useRail: settings.defaultUseRail,
+              trainCars: settings.defaultTrainCars,
+              craftFromScratch: craftFromScratch && !stockOnly,
+              stockOnly,
+              deadlineMin,
+            })
+          }
+        >
+          {props.busy ? 'Planning…' : 'Plan run'}
+        </Button>
+      </SidebarActions>
     </div>
   )
 }

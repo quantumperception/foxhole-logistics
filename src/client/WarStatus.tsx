@@ -1,6 +1,7 @@
 // The war at a glance: war number, day, data age, each side's victory towns against the
 // number needed to win, the short-conquest deadline, and war-wide casualties.
 
+import { ChevronDown } from 'lucide-react'
 import { TEAM_LABELS } from '#/shared/map-model'
 import { formatAge } from '#/shared/stockpile/lifecycle'
 import {
@@ -11,6 +12,7 @@ import {
 } from '#/shared/war-status'
 import type { RegionSnapshot, WarSummary } from '#/shared/snapshot-types'
 import type { TeamCounts } from '#/shared/war-status'
+import type { ReactNode } from 'react'
 
 const count = (n: number) => n.toLocaleString('en-US')
 
@@ -30,6 +32,13 @@ export function WarStatus(props: {
   victoryTowns: TeamCounts
   generatedAt: number
   now: number
+  /** Shard the war is on, shown on the compact line. */
+  shardLabel: string
+  /** Details (phase, casualties, and whatever `details` adds) are shown. */
+  open: boolean
+  onToggle: () => void
+  /** Extra controls shown with the details, e.g. the shard picker. */
+  details?: ReactNode
 }) {
   const { war, victoryTowns: vt } = props
   const day = warDay(war.conquestStartTime, props.now)
@@ -45,17 +54,27 @@ export function WarStatus(props: {
       : `Victory towns held. A side needs ${target.required} to win.`
   return (
     <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-2 text-xs text-ink-400">
-        <span>
+      <button
+        type="button"
+        aria-expanded={props.open}
+        title={props.open ? 'Hide war details' : 'War details and shard'}
+        onClick={props.onToggle}
+        className="group flex w-full items-baseline gap-2 text-left text-xs text-ink-400 hover:text-ink-200"
+      >
+        <span className="min-w-0 flex-1 truncate">
           <span className="font-display font-semibold uppercase tracking-wider text-ink-200">
             War {war.warNumber}
           </span>
-          {day !== null && <> · Day {day}</>}
+          {day !== null && <> · Day {day}</>} · {props.shardLabel}
         </span>
-        <span title="When this map data was fetched">
-          updated {formatAge(props.generatedAt, props.now)}
+        <span title="When this map data was fetched" className="shrink-0">
+          {formatAge(props.generatedAt, props.now)}
         </span>
-      </div>
+        <ChevronDown
+          aria-hidden="true"
+          className={`size-3.5 shrink-0 self-center transition-transform ${props.open ? 'rotate-180' : ''}`}
+        />
+      </button>
       {war.winner !== 'NONE' ? (
         <div className="font-display text-sm font-semibold uppercase tracking-wider text-khaki-300">
           {TEAM_LABELS[war.winner]} won this war
@@ -100,8 +119,11 @@ export function WarStatus(props: {
           )}
         </div>
       )}
-      {phase && <div className="text-[11px] text-ink-400">{phase}</div>}
-      {totals && (
+      {props.open && props.details}
+      {props.open && phase && (
+        <div className="text-[11px] text-ink-400">{phase}</div>
+      )}
+      {props.open && totals && (
         <div
           className="flex justify-between gap-2 text-[11px] text-ink-400"
           title={`Casualties and enlistments this war, summed over the war reports of ${totals.regionsReported} regions.`}

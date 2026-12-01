@@ -1,7 +1,7 @@
 // Item picker for the run planner: search, filter by category, and recognise items by
 // icon and by what they cost and where they are made.
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { assetUrl } from '../asset-url'
 import { inputClass } from '../ui'
 import atlasJson from '#/shared/data/item-icon-atlas.json'
@@ -121,9 +121,14 @@ export function ItemPicker(props: {
   options: ReadonlyArray<ItemOption>
   selected: string | null
   onSelect: (name: string) => void
+  /** Search text and category chip; kept by the caller so they survive tab switches. */
+  query: string
+  onQueryChange: (query: string) => void
+  category: ItemCategoryId | null
+  onCategoryChange: (category: ItemCategoryId | null) => void
 }) {
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<ItemCategoryId | null>(null)
+  const { query, category } = props
+  const setCategory = props.onCategoryChange
 
   const counts = useMemo(() => categoryCounts(props.options), [props.options])
   const index = useMemo(() => buildSearchIndex(props.options), [props.options])
@@ -195,7 +200,7 @@ export function ItemPicker(props: {
         placeholder="Search: bmats, 7.62, rifle, bandages…"
         aria-label="Search items"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => props.onQueryChange(e.target.value)}
         onKeyDown={(e) => {
           // Enter picks the best match, so a search can be finished from the keyboard.
           if (e.key === 'Enter' && first) props.onSelect(first.name)

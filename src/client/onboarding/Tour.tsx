@@ -68,8 +68,9 @@ export const TOUR_STEPS: Array<TourStep> = [
     title: 'Show and layers',
     body: (
       <>
-        Choose which structures appear and which layers are drawn: territory,
-        roads, bridges, rail, the grid and more.
+        The top button chooses which structures appear and which layers are
+        drawn: territory, roads, bridges, rail, the grid and more. The others
+        zoom in, out and back to the whole map.
       </>
     ),
   },
