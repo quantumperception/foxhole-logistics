@@ -83,7 +83,7 @@ import { unsavedRunStore } from './planner/planner-draft'
 import { requestPlan } from './planner/planner-client'
 import { factionFor, settingsStore, useSettings } from './settings'
 import { ImportDialog } from './stockpile/ImportDialog'
-import { Button, GithubIcon, Notice, SectionTitle } from './ui'
+import { Button, Dialog, GithubIcon, Notice, SectionTitle } from './ui'
 import { clampSidebarWidth, useUiPref } from './ui-prefs'
 import {
   parseHidden,
@@ -372,6 +372,11 @@ export default function App() {
     isNew: boolean
   } | null>(null)
   const [run, setRun] = useState<SavedRun | null>(() => initialRun(runParam))
+  /** A site picked with "Deliver here" while a run to another site is open. */
+  const [retarget, setRetarget] = useState<{
+    id: string
+    label: string
+  } | null>(null)
   const [busy, setBusy] = useState(false)
   const [planError, setPlanError] = useState<string | null>(null)
   const [highlightStep, setHighlightStep] = useState<number | null>(null)
@@ -775,8 +780,8 @@ export default function App() {
 
   /**
    * Plans the steps not ticked off again, from where the last ticked one ended. `change`
-   * switches the route option (truck, ship, ships on or off), forces a comparison, or
-   * replaces the legs dragged onto other roads.
+   * switches the route option (truck, ship, ships on or off), forces a comparison,
+   * replaces the legs dragged onto other roads, or sends the run to another site.
    */
   const replan = async (
     change: Partial<
@@ -784,9 +789,16 @@ export default function App() {
         RunCore,
         'transportName' | 'useSea' | 'shipName' | 'useRail' | 'compare'
       >
-    > & { vias?: Array<RouteVia> } = {},
+    > & {
+      vias?: Array<RouteVia>
+      destination?: { id: string; label: string }
+    } = {},
   ) => {
     if (!run) return
+    const destination = change.destination ?? {
+      id: run.destinationId,
+      label: run.destinationLabel,
+    }
     const done = new Set(run.done)
     const steps = run.plan.steps
     // Goods from finished steps that no finished step has consumed are in the truck.
@@ -815,9 +827,12 @@ export default function App() {
       lastDone && lastDone.wx !== null && lastDone.wy !== null
         ? { wx: lastDone.wx, wy: lastDone.wy }
         : run.start
-    // A leg dragged from the start point means nothing once the run starts elsewhere.
+    // A leg dragged from the start point means nothing once the run starts elsewhere,
+    // nor one dragged into the old destination once the run goes somewhere else.
     const vias = (change.vias ?? run.vias ?? []).filter(
-      (v) => v.from !== START_ID || startAt === run.start,
+      (v) =>
+        (v.from !== START_ID || startAt === run.start) &&
+        (v.to !== run.destinationId || destination.id === run.destinationId),
     )
     const request = buildRequest(
       {
@@ -835,7 +850,7 @@ export default function App() {
           ? run.options.deadlineSec / 60
           : null,
       },
-      run.destinationId,
+      destination.id,
       startAt,
       startAt ? onHand : [],
       vias,
@@ -857,6 +872,8 @@ export default function App() {
       const plan = await requestPlan(request)
       const next: SavedRun = {
         ...run,
+        destinationId: destination.id,
+        destinationLabel: destination.label,
         transportName: request.transportName,
         useSea: request.options.allowSea,
         shipName: request.options.shipName,
@@ -887,6 +904,24 @@ export default function App() {
       vias: replaceVias(run.vias ?? [], leg.from, leg.to, points),
     })
     track({ name: 'leg-rerouted', data: { cleared: points.length === 0 } })
+  }
+
+  const closeRun = () => {
+    if (!runSaved) unsavedRunStore.set(null)
+    setRun(null)
+    setPlanError(null)
+    setHighlightStep(null)
+  }
+
+  /**
+   * Opens the planner for a site. With a run open to another site, asks whether to send
+   * that run there instead, plan a new one, or keep it as it is.
+   */
+  const deliverHere = (id: string) => {
+    select(id, 'plan')
+    if (run && run.destinationId !== id) {
+      setRetarget({ id, label: siteLabel(id) })
+    }
   }
 
   const runSaved = run !== null && allRuns.some((r) => r.id === run.id)
@@ -1488,7 +1523,7 @@ export default function App() {
                       <div className="flex flex-wrap gap-2">
                         <Button
                           variant="primary"
-                          onClick={() => setTab('plan')}
+                          onClick={() => deliverHere(selectedId)}
                         >
                           Deliver here
                         </Button>
@@ -1538,12 +1573,7 @@ export default function App() {
                   onToggleStep={toggleStep}
                   onSaveRun={() => run && void runRepo.upsert(run)}
                   onReplan={(change) => void replan(change)}
-                  onCloseRun={() => {
-                    if (!runSaved) unsavedRunStore.set(null)
-                    setRun(null)
-                    setPlanError(null)
-                    setHighlightStep(null)
-                  }}
+                  onCloseRun={closeRun}
                   onHighlight={setHighlightStep}
                   bridgeName={bridgeNameAt}
                   hasRail={railLinks.length > 0}
@@ -1938,7 +1968,7 @@ export default function App() {
                       {
                         label: 'Deliver here',
                         icon: PackageCheck,
-                        run: () => select(menuSiteId, 'plan'),
+                        run: () => deliverHere(menuSiteId),
                       },
                     ]
                   : []),
@@ -2166,6 +2196,52 @@ export default function App() {
             onApply={applyRailImport}
             onClose={() => setRailImport(null)}
           />
+        )}
+
+        {retarget && run && run.destinationId !== retarget.id && (
+          <Dialog
+            title="Change the destination?"
+            onClose={() => setRetarget(null)}
+          >
+            <div className="space-y-3 text-sm">
+              <p className="text-ink-300">
+                Your open run, <span className="text-ink-50">{run.name}</span>,
+                delivers to{' '}
+                <span className="text-ink-50">{run.destinationLabel}</span>.
+                Deliver it to{' '}
+                <span className="text-ink-50">{retarget.label}</span> instead?
+              </p>
+              <p className="text-xs text-ink-400">
+                Re-planning keeps the steps you have ticked off and plans the
+                rest to the new site.
+                {!runSaved && ' A new run closes this one, which is not saved.'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setRetarget(null)
+                    void replan({ destination: retarget })
+                  }}
+                >
+                  Re-plan to {retarget.label}
+                </Button>
+                <Button
+                  onClick={() => {
+                    setRetarget(null)
+                    closeRun()
+                  }}
+                >
+                  Plan a new run
+                </Button>
+                <span className="flex-1" />
+                <Button variant="ghost" onClick={() => setRetarget(null)}>
+                  Keep current plan
+                </Button>
+              </div>
+            </div>
+          </Dialog>
         )}
 
         {tour && <Tour steps={TOUR_STEPS} onClose={closeTour} />}
