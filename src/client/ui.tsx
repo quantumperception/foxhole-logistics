@@ -81,9 +81,7 @@ export function Dialog(props: {
             ✕
           </button>
         </div>
-        <div className="scrollbar-thin overflow-y-auto p-4">
-          {props.children}
-        </div>
+        <div className="overflow-y-auto p-4">{props.children}</div>
       </div>
     </div>
   )
