@@ -1,7 +1,7 @@
 // Run planner: what to deliver, with what, and the resulting step list.
 
 import { Anchor, Ship, TrainFront, Truck, Waves } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { settingsStore, useSettings } from '../settings'
 import { Button, Notice, SectionTitle, inputClass } from '../ui'
 import { ItemDetails, ItemIcon, ItemPicker } from './ItemPicker'
@@ -19,7 +19,7 @@ import {
 import { formatDistance, formatDuration } from '#/shared/planner/timing'
 import { shipOptions } from '#/shared/planner/vessels'
 import type { PlanResponse } from '#/shared/planner/plan-entry'
-import type { PlanLeg } from '#/shared/planner/plan-run'
+import type { MissingKind, PlanLeg } from '#/shared/planner/plan-run'
 import type { RouteChoice } from '#/shared/planner/route-options'
 import type { RecipeData } from '#/shared/planner/recipe-types'
 import type { Faction, RunGoal } from '#/shared/planner/requirements'
@@ -379,9 +379,74 @@ function StepList(props: {
   )
 }
 
+/** The usage loop, open until the first complete plan. */
+function HowItWorks() {
+  const { plannedOnce } = useSettings()
+  return (
+    <details
+      open={!plannedOnce}
+      className="rounded-sm border border-ink-700 bg-ink-800/60 px-2 py-1.5 text-xs leading-snug text-ink-300"
+    >
+      <summary className="cursor-pointer text-ink-100">How it works</summary>
+      <ol className="mt-1.5 list-decimal space-y-1 pl-4">
+        <li>Pick your faction at the top.</li>
+        <li>
+          Click a base or pinned site on the map, then press{' '}
+          <span className="text-ink-100">Deliver here</span> (or right-click
+          it).
+        </li>
+        <li>Add supplies or choose a vehicle, and pick your truck.</li>
+        <li>
+          Press <span className="text-ink-100">Plan run</span>, then follow the
+          steps and tick them off. Re-plan if the front moves.
+        </li>
+      </ol>
+      <p className="mt-1.5 text-ink-400">
+        Refineries, factories and resource fields come from the live map, and
+        only your side&apos;s are used. Fields on enemy-held ground are skipped.
+        Pin a site only for your own facilities, docks and rail stations.
+      </p>
+    </details>
+  )
+}
+
+/** What the user can do about each kind of gap in a plan. */
+const MISSING_HINTS: Record<MissingKind, string> = {
+  'unreachable-destination':
+    'Pick a base that sits on a road as the destination. Islands need a Seaport or a pinned dock.',
+  'enemy-ground':
+    'Import a stockpile that holds the resource, or wait until the ground is retaken.',
+  'no-route':
+    'Turn off "Avoid enemy-held ground and coast" to see whether the route only fails on enemy ground, and check for blocked roads or destroyed bridges on the map.',
+  'none-on-map':
+    'Your side holds none of these right now; import a stockpile that has the item instead.',
+  'needs-pin':
+    'This item is made at a player-built facility: right-click its spot on the map, choose "Pin a site here" and tick what it has.',
+}
+
+function MissingHints(props: { kinds: ReadonlyArray<MissingKind> }) {
+  if (props.kinds.length === 0) return null
+  return (
+    <div className="mt-1.5 border-t border-amber-500/30 pt-1.5">
+      <div className="font-medium">What to do</div>
+      <ul className="mt-0.5 list-disc pl-4">
+        {props.kinds.map((k) => (
+          <li key={k}>{MISSING_HINTS[k]}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export function PlannerPanel(props: Props) {
   const { data, faction } = props
   const settings = useSettings()
+  const firstComplete = props.run?.plan.complete === true
+  useEffect(() => {
+    if (firstComplete && !settingsStore.get().plannedOnce) {
+      settingsStore.patch({ plannedOnce: true })
+    }
+  }, [firstComplete])
   const [mode, setMode] = useState<'supplies' | 'vehicle'>('supplies')
   const [items, setItems] = useState<Array<{ item: string; crates: number }>>(
     [],
@@ -486,6 +551,7 @@ export function PlannerPanel(props: Props) {
                 <li key={m}>{m}</li>
               ))}
             </ul>
+            <MissingHints kinds={plan.missingKinds ?? []} />
           </Notice>
         )}
         {props.routeIssues.length > 0 && (
@@ -558,6 +624,7 @@ export function PlannerPanel(props: Props) {
 
   return (
     <div className="space-y-3">
+      <HowItWorks />
       <div className="text-xs text-ink-300">
         <span className="text-ink-500">Deliver to: </span>
         {props.destinationLabel ?? 'nothing selected'}

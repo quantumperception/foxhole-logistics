@@ -12,6 +12,24 @@ Foxhole world map with stockpile import and a logistics run planner.
   plan (gather, refine, produce, pick up, deliver) drawn on the map.
 - **Pinned sites**: mark player facilities and bunker bases the API cannot show.
 
+## How to use it
+
+1. **Pick your faction** in the header. Plans only use your side's buildings.
+2. **Choose a destination**: click a base or pinned site on the map and press
+   **Deliver here** (also on the right-click menu).
+3. **Say what to deliver**: add supplies by the crate, or choose one vehicle, and pick
+   the truck you haul with.
+4. **Plan run**: you get the steps in order (gather, refine, make, pick up, deliver),
+   the route on the map and the total time. Tick steps off as you go, and re-plan the
+   rest when the front moves or a bridge goes down.
+
+Refineries, factories, Mass Production Factories and resource fields come from the live
+War API, so you never enter them. Only your side's buildings are used, and resource
+fields on enemy-held ground are never used. Pin a site only for things the API cannot
+show: player-built facilities, docks and rail stations. If a plan says nothing can reach
+the destination, the base is off the road network; pick one on a road, or use a Seaport
+or pinned dock for islands.
+
 Domain terms are in [CONTEXT.md](CONTEXT.md); decisions are in [docs/adr](docs/adr).
 Everything you enter is stored in your browser only. The public site counts visits and
 feature use (plans made, stockpiles imported, sites pinned) through cookieless
@@ -93,6 +111,10 @@ its data stays in the gitignored `.data-cache/` and is never committed or deploy
   waiting at the port.
 - Roads are traced from the map art: every road counts as dirt, and a few may be missing or
   join where the game has no bridge (block them by right-clicking the map).
+- Who holds the ground is the owner of the nearest town base, relic base or keep, so it can
+  be wrong right at a hex border or a front line that runs between bases.
+- Bases off the traced roads, or on a stretch of road that joins nothing else, cannot be
+  reached by truck; deliver to a nearby base on a road, or by ship to a Seaport or dock.
 - Gathering rates, hammer build times and the mud-road speed are estimates.
 - Tech unlocks and production queues are not available from any API.
 

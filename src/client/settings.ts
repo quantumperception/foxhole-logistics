@@ -32,6 +32,8 @@ export interface Settings {
   defaultTrainCars: number
   /** Items and vehicles the user marked as not yet unlocked by tech. */
   lockedTech: Array<string>
+  /** A complete plan has been made once; the "How it works" guide then starts closed. */
+  plannedOnce: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultUseRail: true,
   defaultTrainCars: 4,
   lockedTech: [],
+  plannedOnce: false,
 }
 
 const store = createLocalStore<Partial<Settings>>('foxmap:settings:v1', {})

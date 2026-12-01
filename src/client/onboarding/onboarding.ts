@@ -7,7 +7,7 @@ import { createLocalStore } from '../store/local-store'
  * Raise this when the tour changes enough that returning visitors should see it again.
  * Only first-ever visitors get the feedback dialog after it.
  */
-export const TOUR_VERSION = 1
+export const TOUR_VERSION = 2
 
 export interface OnboardingState {
   /** Highest tour version this browser has finished or skipped; 0 = never seen. */
