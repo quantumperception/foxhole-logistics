@@ -208,6 +208,8 @@ export class Router {
   private railRoutes = new Map<string, CarrierRoute | null>()
   /** Router point ids of each leg's via points, keyed `from|to`. */
   private vias = new Map<string, Array<string>>()
+  /** Points that are not ports, snapped to open water for ships that sail themselves. */
+  private shores = new Map<string, { vertex: number; metres: number }>()
 
   constructor(
     private graph: RoadGraph | null,
@@ -371,6 +373,7 @@ export class Router {
     // A new port changes which water is open, so earlier sea answers are stale.
     this.seaSearches.clear()
     this.seaRoutes.clear()
+    this.shores.clear()
     this.journeys.clear()
   }
 
@@ -404,6 +407,11 @@ export class Router {
 
   has(id: string): boolean {
     return this.nodes.has(id)
+  }
+
+  /** Whether a ship sailing itself can leave from or arrive at the point. */
+  onWater(id: string): boolean {
+    return this.seaEnd(id) !== null
   }
 
   isPort(id: string): boolean {
@@ -560,16 +568,71 @@ export class Router {
     return s
   }
 
-  /** The water between two ports, straightened where the grid allows; null = none. */
+  /**
+   * Where a point meets the water: a port's own water, else the nearest water within
+   * SEA_SNAP_UNITS that ships may enter. Null without a sea graph or water in reach.
+   */
+  private seaEnd(id: string): { vertex: number; metres: number } | null {
+    const sea = this.sea
+    if (!sea) return null
+    const n = this.node(id)
+    if (n.seaVertex !== -1) {
+      return { vertex: n.seaVertex, metres: n.seaConnectorMetres }
+    }
+    let shore = this.shores.get(id)
+    if (!shore) {
+      // Only open water: closed water near a port is open to that port alone.
+      const closed = sea.blocked
+      const v = nearestVertex(
+        sea.graph,
+        n.x,
+        n.y,
+        SEA_SNAP_UNITS,
+        closed && ((w) => !closed(w) || this.approach.has(w)),
+      )
+      shore = {
+        vertex: v,
+        metres:
+          v === -1
+            ? 0
+            : Math.hypot(sea.graph.xs[v] - n.x, sea.graph.ys[v] - n.y) *
+              METRES_PER_UNIT,
+      }
+      this.shores.set(id, shore)
+    }
+    return shore.vertex === -1 ? null : shore
+  }
+
+  /**
+   * The water a ship sails between two points under its own power (a ship being
+   * delivered), straightened where the grid allows; null when either point is not on
+   * navigable water or no water joins them. Ports use their own water; any other point
+   * snaps to open water within about 320 m.
+   */
+  sail(fromId: string, toId: string): CarrierRoute | null {
+    if (fromId === toId) {
+      const n = this.node(fromId)
+      return { points: [[n.x, n.y]], metres: 0, enemyCoast: false }
+    }
+    return this.seaRoute(fromId, toId)
+  }
+
+  /** The water between two ports (or shores), straightened where the grid allows; null = none. */
   private seaRoute(fromPort: string, toPort: string): CarrierRoute | null {
     const key = `${fromPort}|${toPort}`
     const hit = this.seaRoutes.get(key)
     if (hit !== undefined) return hit
-    const sea = this.sea!
+    const sea = this.sea
+    const ea = this.seaEnd(fromPort)
+    const eb = this.seaEnd(toPort)
+    if (!sea || !ea || !eb) {
+      this.seaRoutes.set(key, null)
+      return null
+    }
     const g = sea.graph
     const a = this.node(fromPort)
     const b = this.node(toPort)
-    const found = pathTo(g, this.seaSearch(a.seaVertex), b.seaVertex)
+    const found = pathTo(g, this.seaSearch(ea.vertex), eb.vertex)
     let route: CarrierRoute | null = null
     if (found) {
       const water = found.vertices.map((v): [number, number] => [
@@ -584,8 +647,8 @@ export class Router {
           (this.cells
             ? polylineLength(sailed) * METRES_PER_UNIT
             : found.metres) +
-          a.seaConnectorMetres +
-          b.seaConnectorMetres,
+          ea.metres +
+          eb.metres,
         enemyCoast:
           danger !== undefined &&
           found.vertices.some((v) => danger(v) && !this.approach.has(v)),

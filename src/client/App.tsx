@@ -111,7 +111,7 @@ import {
   territoryKey,
   territoryTeams,
 } from '#/shared/territory'
-import { crateCapacity } from '#/shared/planner/requirements'
+import { crateCapacity, goalSupplies } from '#/shared/planner/requirements'
 import {
   BRIDGE_MATCH_UNITS,
   bridgeName,
@@ -713,6 +713,7 @@ export default function App() {
         shipName: core.shipName,
         allowRail: core.useRail,
         trainCars: core.trainCars,
+        selfDeliver: core.selfDeliver,
         compare: core.compare ?? 'auto',
         safeRoutesOnly: settings.safeRoutesOnly,
         craftFromScratch: core.craftFromScratch,
@@ -737,10 +738,17 @@ export default function App() {
   }
 
   const runName = (core: RunCore): string => {
-    if (core.goal.kind === 'vehicle') return core.goal.vehicle
-    const [first, ...rest] = core.goal.items
-    const head = `${first.crates} crate${first.crates === 1 ? '' : 's'} of ${first.item}`
-    return rest.length > 0 ? `${head} + ${rest.length} more` : head
+    const supplies = goalSupplies(core.goal)
+    const first = supplies.at(0)
+    const head = first
+      ? `${first.crates} crate${first.crates === 1 ? '' : 's'} of ${first.item}${
+          supplies.length > 1 ? ` + ${supplies.length - 1} more` : ''
+        }`
+      : ''
+    if (core.goal.kind === 'vehicle') {
+      return head ? `${core.goal.vehicle} with ${head}` : core.goal.vehicle
+    }
+    return head
   }
 
   const planNew = async (core: RunCore) => {
@@ -842,6 +850,8 @@ export default function App() {
         shipName: change.shipName ?? run.shipName ?? '',
         useRail: change.useRail ?? run.useRail ?? false,
         trainCars: run.trainCars ?? settings.defaultTrainCars,
+        // Runs saved before self-delivery had none.
+        selfDeliver: run.options.selfDeliver ?? false,
         compare: change.compare,
         craftFromScratch: run.options.craftFromScratch,
         stockOnly: run.options.stockOnly ?? false,

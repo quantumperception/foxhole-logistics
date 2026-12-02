@@ -81,7 +81,10 @@ export const TOUR_STEPS: Array<TourStep> = [
       <>
         <ol className="list-decimal space-y-1 pl-4">
           <li>Click a base or pinned site and press {em('Deliver here')}.</li>
-          <li>Add supplies or choose a vehicle, and pick your truck.</li>
+          <li>
+            Add supplies or choose a vehicle (it can carry supplies and drive
+            itself), and pick your truck.
+          </li>
           <li>
             Press {em('Plan run')}: you get each step (gather, refine, make,
             deliver) drawn on the map. Tick steps off as you go.

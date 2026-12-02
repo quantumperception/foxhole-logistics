@@ -25,6 +25,7 @@ import {
 } from './route-options'
 import { Router } from './router'
 import { SEA_CELL } from './sea-grid'
+import { runSelfDelivery } from './self-delivery'
 import { pickTrain } from './trains'
 import { pickShip, shipOptions } from './vessels'
 import type { BridgeIndex } from './bridges'
@@ -41,6 +42,7 @@ import type {
 } from './route-options'
 import type { RailLink } from '../rail'
 import type { RailRoutes, RouteVia, SeaNetwork } from './router'
+import type { SelfDelivery } from './self-delivery'
 import type { Train } from './trains'
 import type { GatherMethod } from './timing'
 import type { Vessel } from './vessels'
@@ -57,6 +59,11 @@ export interface PlanOptions {
   allowRail?: boolean
   /** Flatbed cars the train pulls; the default count when absent. */
   trainCars?: number
+  /**
+   * Vehicle runs: once the vehicle exists it drives itself, carrying the cargo, and the
+   * truck stays behind. Ships always sail themselves. Default off.
+   */
+  selfDeliver?: boolean
   /**
    * Route options: 'auto' compares them unless the run is large, 'force' always does,
    * 'off' never does. Default 'auto'.
@@ -116,6 +123,8 @@ export interface PlanResponse extends LogiPlan {
   ship?: Vessel | null
   /** The train legs may ride; null when rail is off or there are no usable links. */
   train?: Train | null
+  /** How the delivered vehicle moves itself once it exists; null or absent when it does not. */
+  selfDelivery?: SelfDelivery | null
   /** True when the plan was routed on real roads rather than straight lines. */
   hasRoads: boolean
   /** Null when no deadline was requested. Absent on runs saved before deadlines existed. */
@@ -321,6 +330,20 @@ export function planRequest(
     drivenVehicle?.speed && drivenVehicle.offSpeed
       ? { road: drivenVehicle.speed, offRoad: drivenVehicle.offSpeed }
       : null
+  const selfDelivery = runSelfDelivery(
+    drivenVehicle,
+    req.options.selfDeliver === true,
+  )
+  // A ship with no hold cannot take supplies along: plan the ship alone and say so.
+  const holdless =
+    selfDelivery?.mode === 'sail' &&
+    selfDelivery.slots === 0 &&
+    req.goal.kind === 'vehicle' &&
+    (req.goal.cargo ?? []).some((c) => c.crates > 0)
+  const goal: RunGoal =
+    holdless && req.goal.kind === 'vehicle'
+      ? { kind: 'vehicle', vehicle: req.goal.vehicle }
+      : req.goal
 
   const chosenShip = pickShip(data, req.faction, req.options.shipName)
   const ship = req.options.allowSea === false || !sea ? null : chosenShip
@@ -358,8 +381,9 @@ export function planRequest(
       transport: with_.transport,
       drivenSpeed,
       drivenVehicle,
+      selfDelivery,
       keepSites: req.keepSites,
-      requirements: expandRequirements(data, req.goal, {
+      requirements: expandRequirements(data, goal, {
         faction: req.faction,
         gatherMethod: req.options.gatherMethod,
         allowMines: req.options.allowMines,
@@ -476,6 +500,17 @@ export function planRequest(
           productionItems: productionItems(plan),
         }
 
+  if (holdless) {
+    plan = {
+      ...plan,
+      complete: false,
+      missing: [
+        ...plan.missing,
+        `${selfDelivery.vehicle} has no cargo hold, so it cannot carry the supplies. Deliver them on a separate run.`,
+      ],
+    }
+  }
+
   if (plan.noLandRoute && !ship) {
     // No land route and no ship routing available: point at the nearest friendly port.
     const destination = req.sites.find((s) => s.id === req.destinationId)
@@ -570,6 +605,7 @@ export function planRequest(
     transport,
     ship,
     train,
+    selfDelivery,
     hasRoads: graph !== null,
     deadline,
     comparison,

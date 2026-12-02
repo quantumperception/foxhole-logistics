@@ -17,6 +17,10 @@ export interface PlannerDraft {
   selectedItem: string | null
   cratesInput: string
   vehicle: string
+  /** Supplies the vehicle is loaded with: a stocked vehicle run. */
+  cargo: Array<{ item: string; crates: number }>
+  /** The vehicle drives itself once it exists; ships always sail themselves. */
+  selfDeliver: boolean
   transportName: string
   craftFromScratch: boolean
   stockOnly: boolean
@@ -34,6 +38,8 @@ export const EMPTY_DRAFT: PlannerDraft = {
   selectedItem: null,
   cratesInput: '10',
   vehicle: '',
+  cargo: [],
+  selfDeliver: false,
   transportName: '',
   craftFromScratch: false,
   stockOnly: false,

@@ -24,9 +24,26 @@ import type { GatherMethod } from './timing'
 
 export type Faction = 'WARDENS' | 'COLONIALS'
 
+export interface SupplyLine {
+  item: string
+  crates: number
+}
+
 export type RunGoal =
-  | { kind: 'supplies'; items: Array<{ item: string; crates: number }> }
-  | { kind: 'vehicle'; vehicle: string }
+  | { kind: 'supplies'; items: Array<SupplyLine> }
+  | {
+      kind: 'vehicle'
+      vehicle: string
+      /** Supplies the vehicle arrives loaded with: a stocked vehicle run. */
+      cargo?: Array<SupplyLine>
+    }
+
+/** The supplies a run delivers: a supplies run's items, or a stocked vehicle's cargo. */
+export function goalSupplies(goal: RunGoal): Array<SupplyLine> {
+  return (goal.kind === 'supplies' ? goal.items : (goal.cargo ?? [])).filter(
+    (g) => g.crates > 0,
+  )
+}
 
 export type TaskKind = 'gather' | 'produce' | 'pickup' | 'deliver'
 
@@ -172,13 +189,12 @@ export function expandRequirements(
   if (goal.kind === 'vehicle') {
     demand.set(goal.vehicle, 1)
     goalItems.push(goal.vehicle)
-  } else {
-    for (const g of goal.items) {
-      if (g.crates <= 0) continue
-      const cap = crateCapacity(data, g.item) ?? 1
-      demand.set(g.item, (demand.get(g.item) ?? 0) + g.crates * cap)
-      if (!goalItems.includes(g.item)) goalItems.push(g.item)
-    }
+  }
+  const supplies = goalSupplies(goal)
+  for (const g of supplies) {
+    const cap = crateCapacity(data, g.item) ?? 1
+    demand.set(g.item, (demand.get(g.item) ?? 0) + g.crates * cap)
+    if (!goalItems.includes(g.item)) goalItems.push(g.item)
   }
 
   // Pass 1: pick a recipe per item and compute each item's depth (longest path from a
@@ -392,17 +408,16 @@ export function expandRequirements(
     kind: 'deliver',
     item: goal.kind === 'vehicle' ? goal.vehicle : 'Supplies',
     qty:
-      goal.kind === 'vehicle'
-        ? 1
-        : goal.items.reduce((n, g) => n + g.crates, 0),
+      goal.kind === 'vehicle' ? 1 : supplies.reduce((n, g) => n + g.crates, 0),
     unit: goal.kind === 'vehicle' ? 'vehicles' : 'crates',
     units: 0,
     site: { type: 'pinned', capability: 'destination', label: 'Destination' },
     dependsOn: goalItems.flatMap((i) => producers.get(i) ?? []),
-    inputs:
-      goal.kind === 'vehicle'
-        ? [{ item: goal.vehicle, qty: 1 }]
-        : goal.items.map((g) => ({ item: g.item, qty: g.crates })),
+    // A vehicle comes first, then the supplies it is loaded with.
+    inputs: [
+      ...(goal.kind === 'vehicle' ? [{ item: goal.vehicle, qty: 1 }] : []),
+      ...supplies.map((g) => ({ item: g.item, qty: g.crates })),
+    ],
     durationSec: 0,
     splitsPhase: false,
     estimate: false,

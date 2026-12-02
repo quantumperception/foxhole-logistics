@@ -118,3 +118,26 @@ Date: 2026-11-27. Status: accepted.
   Freighter each take a Medium or Large vehicle; the Light Freighter none; Extra Large,
   Unpackageable and unknown sizes never ride. This supersedes the Barge being the only
   ship that can carry the built vehicle. A vehicle riding a train is packaged and craned onto a flatbed car.
+
+## Amendment (2026-12-02): stocked vehicle runs and self-delivery
+
+- A vehicle run may also carry **cargo**: supplies by the crate that arrive with the
+  vehicle. They are expanded and placed like a supplies run's items; the delivery needs
+  both. This supersedes "supplies or one vehicle".
+- **Self-delivery**: once the delivered vehicle exists (built, or picked up from stock) it
+  moves the run, and the truck is only used before that.
+  - A land vehicle with a road and an off-road speed drives itself when the user turns it
+    on (off by default; a run setting). Its legs use its own speed, carry what is left in
+    its own slots (2N-1 traversals when it needs N loads) and stay on land: no ship or
+    train takes it. A vehicle with no slots that still has cargo to carry keeps the truck
+    alongside, as before.
+  - A naval vehicle always sails itself: from where it is built (or picked up) over the
+    water grid to the destination, with no ports and no truck. Each end snaps to open water
+    within about 320 m (a port uses its own water), so the destination must be a port or on
+    the shore. Cargo ships use the wiki speed and hold above; other ships have no speed in
+    the data, so ESTIMATE 5.5 m/s (the Barge's) is assumed and flagged, and their slots come
+    from the vehicle data. A ship with no hold is planned without the cargo, which is
+    reported as missing.
+  - Trains and aircraft never move themselves; they keep the truck model.
+- When a ship sails itself, the materials for it must reach a shipyard that can sail to
+  the destination, rather than the destination itself.
