@@ -43,7 +43,16 @@ function pieces(plan: PlanResponse): {
   plan.steps.forEach((step, i) => {
     const leg = legByStep.get(i)
     const to = `to ${i + 1}. ${step.siteLabel}`
-    if (leg?.rail && (leg.railSec ?? 0) > 0) {
+    if (leg?.own) {
+      // The delivered vehicle moves itself: one piece, sailed or driven.
+      const sail = leg.own.mode === 'sail'
+      push({
+        kind: sail ? 'sail' : 'drive',
+        sec: leg.travelSec,
+        step: i,
+        text: `${leg.own.vehicle} ${sail ? 'sails' : 'drives'} itself ${to} · ${formatDistance(leg.metres)}`,
+      })
+    } else if (leg?.rail && (leg.railSec ?? 0) > 0) {
       const rail = leg.rail
       const railSec = leg.railSec ?? 0
       const drive = Math.max(0, leg.travelSec - railSec)

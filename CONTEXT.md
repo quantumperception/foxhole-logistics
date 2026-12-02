@@ -26,8 +26,14 @@ code, tests and UI. Decisions live in `docs/adr/`.
 - **Site**: any place a task can happen: a structure or a pinned site.
 - **Stockpile**: a named inventory imported from the game's clipboard export, attached to a
   site. Not available from any API.
-- **Run**: one planned logistics trip to a single destination site, delivering either
-  supplies or one vehicle.
+- **Run**: one planned logistics trip to a single destination site, delivering supplies,
+  one vehicle, or one vehicle loaded with supplies.
+- **Stocked vehicle run**: a vehicle run whose vehicle arrives loaded with supplies (its
+  **cargo**), e.g. a new truck driven to the front full of ammunition.
+- **Self-delivery**: once the delivered vehicle exists it moves the run itself, so no truck
+  goes with it. A land vehicle drives by road only and carries the cargo in its own slots;
+  a ship sails from where it is built over the water grid. Ships always deliver themselves;
+  land vehicles only when the user asks.
 - **Task**: a unit of work in a run's requirement tree (gather, refine, produce, pick up,
   assemble, deliver). **Step**: a task placed at a chosen site, in order.
   **Leg**: the route between two consecutive steps.

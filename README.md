@@ -8,8 +8,9 @@ Foxhole world map with stockpile import and a logistics run planner.
 - **Stockpiles**: paste the game's "copy to clipboard" stockpile export; it attaches itself
   to the right structure and shows on hover with its age.
 - **Run planner**: pick a destination and supplies (from a categorised picker with icons,
-  costs and descriptions) or a vehicle; get a routed, step-by-step
-  plan (gather, refine, produce, pick up, deliver) drawn on the map.
+  costs and descriptions), a vehicle, or a vehicle loaded with supplies; get a routed,
+  step-by-step plan (gather, refine, produce, pick up, deliver) drawn on the map. A
+  delivered vehicle can drive itself there with its cargo, and ships sail themselves.
 - **Pinned sites**: mark player facilities and bunker bases the API cannot show.
 
 ## How to use it
@@ -17,8 +18,8 @@ Foxhole world map with stockpile import and a logistics run planner.
 1. **Pick your faction** in the header. Plans only use your side's buildings.
 2. **Choose a destination**: click a base or pinned site on the map and press
    **Deliver here** (also on the right-click menu).
-3. **Say what to deliver**: add supplies by the crate, or choose one vehicle, and pick
-   the truck you haul with.
+3. **Say what to deliver**: add supplies by the crate, or choose one vehicle (optionally
+   loaded with supplies, and driven there by itself), and pick the truck you haul with.
 4. **Plan run**: you get the steps in order (gather, refine, make, pick up, deliver),
    the route on the map and the total time. Tick steps off as you go, and re-plan the
    rest when the front moves or a bridge goes down.
@@ -107,6 +108,9 @@ used only locally to measure the traced roads' accuracy; its data stays in the g
 - Bridges are found where the traced road has water on both sides; a bridge over a ravine
   is a plain road (block it with a road block). A flatbed truck never carries a vehicle:
   vehicles are driven, shipped or put on a train.
+- A vehicle that drives itself stays on roads; one that sails itself needs a destination
+  on the water. Most warships have no speed in the data, so their sailing time is an
+  estimate.
 - Sea lanes are read from the region art as a coarse grid, so shallows, reefs, narrow
   rivers and ship draught are ignored. Ship speeds come from the wiki; Freighter capacity,
   port loading time and enemy-coast range are estimates, and a ship is assumed to be

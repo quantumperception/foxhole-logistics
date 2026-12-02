@@ -15,7 +15,7 @@ export interface Vessel {
   slots: number
 }
 
-interface VesselSpec {
+export interface VesselSpec {
   speed: number
   slots: number
 }
@@ -39,7 +39,12 @@ export const SEAPORT_TRANSFER_SEC = 180
 /** ESTIMATE: a dock loads by mobile crane, half again as slow as a Seaport. */
 export const DOCK_TRANSFER_SEC = 270
 
-const isVesselType = (t: string): t is VesselType => t in SPECS
+export const isVesselType = (t: string): t is VesselType => t in SPECS
+
+/** Wiki speed and slots of a cargo ship type. */
+export function vesselSpec(type: VesselType): VesselSpec {
+  return SPECS[type]
+}
 
 /** Cargo ships available to a faction, Freighter first. */
 export function shipOptions(data: RecipeData, faction: Faction): Array<Vessel> {

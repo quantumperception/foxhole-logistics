@@ -2,6 +2,7 @@
 
 import {
   Anchor,
+  Car,
   ChevronDown,
   Ship,
   TrainFront,
@@ -29,13 +30,20 @@ import {
   clampCars,
 } from '#/shared/planner/trains'
 import { formatDistance, formatDuration } from '#/shared/planner/timing'
+import { selfDelivery } from '#/shared/planner/self-delivery'
 import { shipOptions } from '#/shared/planner/vessels'
 import { buildVehicleOptions } from '#/shared/planner/vehicle-options'
+import type { ItemOption } from '#/shared/planner/item-options'
 import type { PlanResponse } from '#/shared/planner/plan-entry'
 import type { MissingKind, PlanLeg } from '#/shared/planner/plan-run'
 import type { RouteChoice } from '#/shared/planner/route-options'
 import type { RecipeData } from '#/shared/planner/recipe-types'
-import type { Faction, RunGoal } from '#/shared/planner/requirements'
+import type {
+  Faction,
+  RunGoal,
+  SupplyLine,
+} from '#/shared/planner/requirements'
+import type { SelfDelivery } from '#/shared/planner/self-delivery'
 import type { GatherMethod } from '#/shared/planner/timing'
 import type { ItemNameRow } from '#/shared/stockpile/types'
 
@@ -50,6 +58,8 @@ export interface RunCore {
   useRail: boolean
   /** Flatbed cars the train pulls. */
   trainCars: number
+  /** Vehicle runs: the vehicle drives itself once it exists. Ships always sail themselves. */
+  selfDeliver: boolean
   /** 'force' compares route options even for a large run. */
   compare?: 'auto' | 'force'
   craftFromScratch: boolean
@@ -119,6 +129,7 @@ function Totals(props: { plan: PlanResponse }) {
   const rail = t.railSec ?? 0
   const ship = props.plan.ship
   const train = props.plan.train
+  const own = props.plan.selfDelivery
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
       <div className="text-ink-400">Active time</div>
@@ -159,6 +170,15 @@ function Totals(props: { plan: PlanResponse }) {
       <div className="text-right text-ink-200">
         {props.plan.transport.name} ({props.plan.transport.slots} slots)
       </div>
+      {own && props.plan.legs.some((l) => l.own) && (
+        <>
+          <div className="text-ink-400">Then</div>
+          <div className="text-right text-ink-200">
+            {own.vehicle} {own.mode === 'sail' ? 'sails' : 'drives'} itself (
+            {own.slots} slots)
+          </div>
+        </>
+      )}
       {ship && sail > 0 && (
         <>
           <div className="text-ink-400">Ship</div>
@@ -231,6 +251,7 @@ function LegLine(props: {
   onResetRoads?: (leg: PlanLeg) => void
 }) {
   const { leg } = props
+  if (leg.own) return <OwnLegLine leg={leg} onResetRoads={props.onResetRoads} />
   if (leg.rail && (leg.railSec ?? 0) > 0) return <RailLegLine leg={leg} />
   const sea = leg.sea
   const sail = leg.sailSec ?? 0
@@ -291,6 +312,47 @@ function LegLine(props: {
         <span className="text-amber-300">· passes enemy coast</span>
       )}
       {vsRoad && <span className="text-emerald-300/90">· {vsRoad}</span>}
+    </div>
+  )
+}
+
+/** The delivered vehicle driving or sailing itself, with the cargo aboard. */
+function OwnLegLine(props: {
+  leg: PlanLeg
+  onResetRoads?: (leg: PlanLeg) => void
+}) {
+  const { leg } = props
+  const own = leg.own!
+  const sail = own.mode === 'sail'
+  const Icon = sail ? Ship : Car
+  return (
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 py-0.5 pl-7 text-[11px] text-ink-500">
+      <Icon
+        className={`size-3 ${sail ? 'text-teal-300' : 'text-emerald-300'}`}
+      />
+      <span className={sail ? 'text-teal-200/90' : 'text-emerald-200/90'}>
+        {own.vehicle} {sail ? 'sails' : 'drives'} itself
+      </span>
+      · {formatDistance(leg.metres)} · {formatDuration(leg.travelSec)}
+      {leg.loads > 1 ? ` · ${leg.loads} trips` : ''}
+      {leg.approximate ? ' · estimate, no road data' : ''}
+      {own.enemyCoast && (
+        <span className="text-amber-300">· passes enemy coast</span>
+      )}
+      {leg.vias && (
+        <>
+          <span>· your roads</span>
+          {props.onResetRoads && (
+            <button
+              type="button"
+              className="text-sky-300 hover:text-sky-200 hover:underline"
+              onClick={() => props.onResetRoads?.(leg)}
+            >
+              Reset
+            </button>
+          )}
+        </>
+      )}
     </div>
   )
 }
@@ -427,7 +489,10 @@ function HowItWorks() {
           <span className="text-ink-100">Deliver here</span> (or right-click
           it).
         </li>
-        <li>Add supplies or choose a vehicle, and pick your truck.</li>
+        <li>
+          Add supplies or choose a vehicle (it can carry supplies and drive
+          itself), and pick your truck.
+        </li>
         <li>
           Press <span className="text-ink-100">Plan run</span>, then follow the
           steps and tick them off. Re-plan if the front moves.
@@ -470,6 +535,156 @@ function MissingHints(props: { kinds: ReadonlyArray<MissingKind> }) {
   )
 }
 
+/** Pick items and crate counts: a supplies run's list, or a vehicle's cargo. */
+function SupplyEditor(props: {
+  options: ReadonlyArray<ItemOption>
+  optionByName: ReadonlyMap<string, ItemOption>
+  draft: PlannerDraft
+  set: (p: Partial<PlannerDraft>) => void
+  items: ReadonlyArray<SupplyLine>
+  onItemsChange: (items: Array<SupplyLine>) => void
+  addLabel: string
+}) {
+  const { draft, set, items } = props
+  const selected = draft.selectedItem
+    ? (props.optionByName.get(draft.selectedItem) ?? null)
+    : null
+  const add = () => {
+    const crates = Math.floor(Number(draft.cratesInput))
+    if (!selected || !(crates > 0)) return
+    const existing = items.find((p) => p.item === selected.name)
+    props.onItemsChange([
+      ...items.filter((p) => p.item !== selected.name),
+      { item: selected.name, crates: crates + (existing?.crates ?? 0) },
+    ])
+  }
+  return (
+    <div className="space-y-2">
+      <ItemPicker
+        options={props.options}
+        selected={draft.selectedItem}
+        onSelect={(name) => set({ selectedItem: name })}
+        query={draft.query}
+        onQueryChange={(query) => set({ query })}
+        category={draft.category}
+        onCategoryChange={(category) => set({ category })}
+      />
+      {selected ? (
+        <ItemDetails option={selected} />
+      ) : (
+        <div className="text-xs text-ink-500">
+          Pick an item above to see what it is and what it costs.
+        </div>
+      )}
+      <div className="flex items-center gap-1">
+        <label className="flex flex-1 items-center gap-2 text-xs text-ink-300">
+          Crates
+          <input
+            className={`${inputClass} !w-20`}
+            type="number"
+            min={1}
+            aria-label="Crates"
+            value={draft.cratesInput}
+            onChange={(e) => set({ cratesInput: e.target.value })}
+            onKeyDown={(e) => e.key === 'Enter' && add()}
+          />
+        </label>
+        <Button onClick={add} disabled={!selected}>
+          {props.addLabel}
+        </Button>
+      </div>
+      {items.length > 0 && (
+        <ul className="space-y-1">
+          {items.map((it) => (
+            <li
+              key={it.item}
+              className="flex items-center justify-between rounded bg-ink-950/60 px-2 py-1 text-xs"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <ItemIcon
+                  icon={props.optionByName.get(it.item)?.icon ?? null}
+                  name={it.item}
+                  size={24}
+                />
+                <span className="truncate">
+                  {it.crates} crate{it.crates === 1 ? '' : 's'} · {it.item}
+                </span>
+              </span>
+              <button
+                type="button"
+                aria-label={`Remove ${it.item}`}
+                className="text-ink-500 hover:text-red-300"
+                onClick={() =>
+                  props.onItemsChange(items.filter((p) => p.item !== it.item))
+                }
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Whether the vehicle takes itself (and its cargo) to the destination once it exists. */
+function SelfDeliveryChoice(props: {
+  vehicle: string
+  own: SelfDelivery | null
+  checked: boolean
+  onChange: (v: boolean) => void
+  cargoCrates: number
+}) {
+  const { own, vehicle, cargoCrates } = props
+  if (!own) {
+    return (
+      <div className="text-xs text-ink-500">
+        {vehicle} cannot drive itself on roads, so it travels with the truck.
+      </div>
+    )
+  }
+  const room =
+    own.slots === 0
+      ? own.mode === 'sail'
+        ? 'It has no cargo hold, so it cannot take supplies.'
+        : 'It has no cargo slots, so the truck carries any supplies alongside it.'
+      : cargoCrates > own.slots
+        ? `${cargoCrates} crates is more than its ${own.slots} slots, so some legs take several trips.`
+        : `It carries ${own.slots} slots${cargoCrates > 0 ? `; ${cargoCrates} are loaded` : ''}.`
+  if (own.mode === 'sail') {
+    return (
+      <div className="flex gap-2 text-xs text-ink-300">
+        <Ship className="mt-0.5 size-3.5 shrink-0 text-teal-300" />
+        <div>
+          Sails itself from where it is built to the destination: no truck or
+          ship goes with it, and the destination must be on the water.{' '}
+          <span className="text-ink-400">
+            {room}
+            {own.speedEstimate
+              ? ` Its speed is not in the data, so ${own.speed} m/s is assumed.`
+              : ''}
+          </span>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-0.5">
+      <Toggle
+        label="Drive it there itself: the truck is only needed until it is ready"
+        checked={props.checked}
+        onChange={props.onChange}
+      />
+      <div className="pl-5 text-xs text-ink-400">
+        {props.checked
+          ? `${room} It goes by road only, never on a ship or train.`
+          : 'Off: a truck hauls the supplies, and the vehicle keeps pace with it.'}
+      </div>
+    </div>
+  )
+}
+
 export function PlannerPanel(props: Props) {
   const { data, faction } = props
   const settings = useSettings()
@@ -486,8 +701,7 @@ export function PlannerPanel(props: Props) {
   const {
     mode,
     items,
-    selectedItem,
-    cratesInput,
+    cargo,
     vehicle,
     transportName,
     craftFromScratch,
@@ -504,9 +718,6 @@ export function PlannerPanel(props: Props) {
     () => new Map(itemOptions.map((o) => [o.name, o])),
     [itemOptions],
   )
-  const selectedOption = selectedItem
-    ? (optionByName.get(selectedItem) ?? null)
-    : null
   const vehicleOptions = useMemo(
     () => buildVehicleOptions(data, props.catalog, faction),
     [data, props.catalog, faction],
@@ -514,6 +725,13 @@ export function PlannerPanel(props: Props) {
   const selectedVehicle = vehicle
     ? (vehicleOptions.find((v) => v.name === vehicle) ?? null)
     : null
+  const own = useMemo(() => {
+    const row = data.vehicles.find((v) => v.name === selectedVehicle?.name)
+    return row ? selfDelivery(row) : null
+  }, [data, selectedVehicle?.name])
+  /** Whether the vehicle moves itself on this run: ships always, others when asked. */
+  const selfDelivers =
+    own !== null && (own.mode === 'sail' || draft.selfDeliver)
   const transports = useMemo(
     () => transportOptions(data, faction),
     [data, faction],
@@ -532,27 +750,25 @@ export function PlannerPanel(props: Props) {
     settings.defaultUseSea && ship ? `ships (${ship})` : null,
     props.hasRail && settings.defaultUseRail ? 'trains' : null,
     settings.safeRoutesOnly ? 'safe routes' : 'any ground',
+    mode === 'vehicle' && selfDelivers
+      ? own.mode === 'sail'
+        ? 'sails itself'
+        : 'drives itself'
+      : null,
     deadlineMin !== null ? `within ${deadlineMin} min` : null,
     stockOnly ? 'stock only' : craftFromScratch ? 'from scratch' : null,
   ]
     .filter(Boolean)
     .join(' · ')
 
-  const addItem = () => {
-    const crates = Math.floor(Number(cratesInput))
-    if (!selectedOption || !(crates > 0)) return
-    const item = selectedOption.name
-    const rest = items.filter((p) => p.item !== item)
-    const existing = items.find((p) => p.item === item)
-    set({
-      items: [...rest, { item, crates: crates + (existing?.crates ?? 0) }],
-    })
-  }
-
   const goal: RunGoal | null =
     mode === 'vehicle'
       ? selectedVehicle
-        ? { kind: 'vehicle', vehicle: selectedVehicle.name }
+        ? {
+            kind: 'vehicle',
+            vehicle: selectedVehicle.name,
+            ...(cargo.length > 0 ? { cargo } : {}),
+          }
         : null
       : items.length > 0
         ? { kind: 'supplies', items }
@@ -692,72 +908,15 @@ export function PlannerPanel(props: Props) {
       </div>
 
       {mode === 'supplies' ? (
-        <div className="space-y-2">
-          <ItemPicker
-            options={itemOptions}
-            selected={selectedItem}
-            onSelect={(name) => set({ selectedItem: name })}
-            query={draft.query}
-            onQueryChange={(query) => set({ query })}
-            category={draft.category}
-            onCategoryChange={(category) => set({ category })}
-          />
-          {selectedOption ? (
-            <ItemDetails option={selectedOption} />
-          ) : (
-            <div className="text-xs text-ink-500">
-              Pick an item above to see what it is and what it costs.
-            </div>
-          )}
-          <div className="flex items-center gap-1">
-            <label className="flex flex-1 items-center gap-2 text-xs text-ink-300">
-              Crates
-              <input
-                className={`${inputClass} !w-20`}
-                type="number"
-                min={1}
-                aria-label="Crates"
-                value={cratesInput}
-                onChange={(e) => set({ cratesInput: e.target.value })}
-                onKeyDown={(e) => e.key === 'Enter' && addItem()}
-              />
-            </label>
-            <Button onClick={addItem} disabled={!selectedOption}>
-              Add to run
-            </Button>
-          </div>
-          {items.length > 0 && (
-            <ul className="space-y-1">
-              {items.map((it) => (
-                <li
-                  key={it.item}
-                  className="flex items-center justify-between rounded bg-ink-950/60 px-2 py-1 text-xs"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <ItemIcon
-                      icon={optionByName.get(it.item)?.icon ?? null}
-                      name={it.item}
-                      size={24}
-                    />
-                    <span className="truncate">
-                      {it.crates} crate{it.crates === 1 ? '' : 's'} · {it.item}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${it.item}`}
-                    className="text-ink-500 hover:text-red-300"
-                    onClick={() =>
-                      set({ items: items.filter((p) => p.item !== it.item) })
-                    }
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <SupplyEditor
+          options={itemOptions}
+          optionByName={optionByName}
+          draft={draft}
+          set={set}
+          items={items}
+          onItemsChange={(next) => set({ items: next })}
+          addLabel="Add to run"
+        />
       ) : (
         <div className="space-y-2">
           <VehiclePicker
@@ -770,12 +929,36 @@ export function PlannerPanel(props: Props) {
             onCategoryChange={(vehicleCategory) => set({ vehicleCategory })}
           />
           {selectedVehicle ? (
-            <VehicleDetails option={selectedVehicle} />
+            <>
+              <VehicleDetails option={selectedVehicle} />
+              <SelfDeliveryChoice
+                vehicle={selectedVehicle.name}
+                own={own}
+                checked={draft.selfDeliver}
+                onChange={(selfDeliver) => set({ selfDeliver })}
+                cargoCrates={cargo.reduce((n, c) => n + c.crates, 0)}
+              />
+            </>
           ) : (
             <div className="text-xs text-ink-500">
               Pick a vehicle above to see what it is and what it costs.
             </div>
           )}
+          <section className="space-y-1 pt-1">
+            <SectionTitle>Loaded with (optional)</SectionTitle>
+            <div className="text-xs text-ink-500">
+              Supplies that arrive with the vehicle: a stocked vehicle run.
+            </div>
+            <SupplyEditor
+              options={itemOptions}
+              optionByName={optionByName}
+              draft={draft}
+              set={set}
+              items={cargo}
+              onItemsChange={(next) => set({ cargo: next })}
+              addLabel="Load"
+            />
+          </section>
         </div>
       )}
 
@@ -971,6 +1154,7 @@ export function PlannerPanel(props: Props) {
               shipName: ship,
               useRail: settings.defaultUseRail,
               trainCars: settings.defaultTrainCars,
+              selfDeliver: mode === 'vehicle' && draft.selfDeliver,
               craftFromScratch: craftFromScratch && !stockOnly,
               stockOnly,
               deadlineMin,

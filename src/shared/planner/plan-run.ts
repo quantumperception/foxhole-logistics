@@ -21,6 +21,7 @@ import type { VehicleRow } from './recipe-types'
 import type { Faction, Requirements, Task } from './requirements'
 import type { RoadGraph, SpeedProfile } from './road-graph'
 import type { JourneySegment, SeaNetwork, TrainSpeed } from './router'
+import type { SelfDelivery } from './self-delivery'
 import type { Train } from './trains'
 import type { Vessel } from './vessels'
 
@@ -107,6 +108,11 @@ export interface PlanRunInput {
    * carry it. Absent or null: its size is unknown, so no ship carries it.
    */
   drivenVehicle?: Pick<VehicleRow, 'name' | 'shippableSize'> | null
+  /**
+   * Vehicle runs: once the vehicle exists it moves the run itself (drives, or sails) and
+   * carries what is left in its own slots. Null or absent: a truck hauls throughout.
+   */
+  selfDelivery?: SelfDelivery | null
   candidatesPerTask?: number
   /** Task id to the site that task must use when it still can, e.g. after a reroute. */
   keepSites?: Readonly<Record<string, string>>
@@ -165,6 +171,15 @@ export interface PlanLeg {
   rail?: LegRail
   /** Points on the bridges this leg drives over, in order; absent when none. */
   bridges?: Array<[number, number]>
+  /** The delivered vehicle moves itself (and the cargo) on this leg; no truck goes. */
+  own?: LegOwn
+}
+
+export interface LegOwn {
+  vehicle: string
+  mode: 'drive' | 'sail'
+  /** Sail legs: the water passes enemy-held coast. */
+  enemyCoast?: boolean
 }
 
 export interface LegSea {
@@ -305,6 +320,11 @@ function nearestOf(
 
 const fmtQty = (n: number) => n.toLocaleString('en-US')
 
+const crateList = (items: ReadonlyArray<{ item: string; qty: number }>) =>
+  items
+    .map((i) => `${fmtQty(i.qty)} crate${i.qty === 1 ? '' : 's'} of ${i.item}`)
+    .join(', ')
+
 function describe(task: Task): { title: string; detail: string } {
   const amount =
     task.unit === 'vehicles'
@@ -324,13 +344,12 @@ function describe(task: Task): { title: string; detail: string } {
       return {
         title:
           task.unit === 'vehicles'
-            ? `Deliver ${task.item}`
-            : `Deliver ${task.inputs
-                .map(
-                  (i) =>
-                    `${fmtQty(i.qty)} crate${i.qty === 1 ? '' : 's'} of ${i.item}`,
-                )
-                .join(', ')}`,
+            ? `Deliver ${task.item}${
+                task.inputs.length > 1
+                  ? ` loaded with ${crateList(task.inputs.slice(1))}`
+                  : ''
+              }`
+            : `Deliver ${crateList(task.inputs)}`,
         detail: '',
       }
     case 'produce':
@@ -427,16 +446,35 @@ export function planRun(input: PlanRunInput): LogiPlan {
   const candidates: Array<Array<PlanSite>> = []
   const unplaced: Array<Task> = []
   const problems = new Set<MissingKind>()
-  const reaches = (s: PlanSite) => {
+  const own = input.selfDelivery ?? null
+  const sails = own?.mode === 'sail' ? own : null
+  const reachesTo = (s: PlanSite, to: string) => {
     router.add(s.id, s.wx, s.wy)
-    const j = router.journey(
-      s.id,
-      destination.id,
-      transport.speed,
-      sea,
-      reachTrain,
-    )
+    const j = router.journey(s.id, to, transport.speed, sea, reachTrain)
     return Number.isFinite(j.landSec + j.seaSec + j.railSec)
+  }
+  /** A ship that sails itself must find water from where it is built to the destination. */
+  const sailsToDestination = (s: PlanSite) => {
+    router.add(s.id, s.wx, s.wy)
+    return router.sail(s.id, destination.id) !== null
+  }
+  // Where a ship that sails itself can be launched; what it is built from goes there.
+  const sailTask = sails
+    ? work.find((t) => t.item === sails.vehicle)
+    : undefined
+  const launches = sailTask
+    ? nearestOf(
+        eligibleSites(sailTask, input).sites.filter(sailsToDestination),
+        destination,
+        3,
+      )
+    : []
+  const reaches = (s: PlanSite, task?: Task) => {
+    if (sailTask && task?.item === sailTask.item) return sailsToDestination(s)
+    return (
+      reachesTo(s, destination.id) ||
+      launches.some((l) => l.id === s.id || reachesTo(s, l.id))
+    )
   }
   const candidateById = new Map<string, Array<PlanSite>>()
   const failed = new Map<string, MissingKind>()
@@ -461,19 +499,19 @@ export function planRun(input: PlanRunInput): LogiPlan {
     }
     // Drop sites with no route to the destination, by road, ship or train. When the
     // nearest are cut off, keep looking further out rather than giving up.
-    let list = [...picked.values()].filter(reaches)
+    let list = [...picked.values()].filter((s) => reaches(s, task))
     let checks = picked.size
     for (const s of nearestOf(eligible, destination, eligible.length)) {
       if (list.length >= K || checks >= MAX_REACH_CHECKS) break
       if (picked.has(s.id)) continue
       checks++
-      if (reaches(s)) list.push(s)
+      if (reaches(s, task)) list.push(s)
     }
     list = nearestOf(list, destination, Math.max(K, 8))
     // A site the run already uses stays when it still can (only the roads changed).
     const keepId = input.keepSites?.[task.id]
     const kept = keepId ? eligible.find((s) => s.id === keepId) : undefined
-    if (kept && reaches(kept)) list = [kept]
+    if (kept && reaches(kept, task)) list = [kept]
     if (list.length === 0) {
       failed.set(
         task.id,
@@ -516,7 +554,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       ),
       destination,
       DESTINATION_PROBES,
-    ).some(reaches)
+    ).some((s) => reaches(s))
   const cutOff = noLandRoute && !destinationConnected()
   if (cutOff) {
     problems.add('unreachable-destination')
@@ -524,9 +562,20 @@ export function planRun(input: PlanRunInput): LogiPlan {
       `Nothing this run needs can reach ${destination.label} by ${ways}. It is off the road network or on a stretch of road that joins nothing else. Deliver to a nearby base instead${sea ? ', or pin a dock on its shore if ships can land there' : ''}.`,
     )
   }
+  // A ship sailing itself to a destination with no water beside it: say so once.
+  const dryDestination = sails !== null && !router.onWater(destination.id)
+  if (dryDestination) {
+    problems.add('no-route')
+    missing.push(
+      router.hasSea
+        ? `${sails.vehicle} sails itself, but ${destination.label} is not on navigable water. Deliver it to a Seaport, or to a site on the shore.`
+        : `${sails.vehicle} sails itself, and there is no water data to route it.`,
+    )
+  }
   for (const task of unplaced) {
     const why = failed.get(task.id)!
     if (why === 'no-route' && cutOff) continue
+    if (why === 'no-route' && dryDestination && task === sailTask) continue
     problems.add(why)
     const label = task.site.label
     if (why === 'no-route') {
@@ -583,11 +632,13 @@ export function planRun(input: PlanRunInput): LogiPlan {
   }
   // Both depend only on which tasks are done, and the search asks millions of times.
   const loadsCache = new Uint16Array(1 << Math.min(n, 20))
+  /** Trips needed to haul the cargo: in the truck, or in the vehicle once it moves itself. */
   const loadsFor = (mask: number) => {
     if (loadsCache[mask] === 0) {
+      const slots = ownMoves(mask) ? own!.slots : transport.slots
       loadsCache[mask] = Math.max(
         1,
-        Math.ceil(carried(mask) / Math.max(1, transport.slots)),
+        Math.ceil(carried(mask) / Math.max(1, slots)),
       )
     }
     return loadsCache[mask]
@@ -602,19 +653,50 @@ export function planRun(input: PlanRunInput): LogiPlan {
     }
     return shipLoadsCache[mask]
   }
+  const drivenVehicle = input.drivenVehicle ?? null
+  // A vehicle picked up from stock exists as much as one built on the run.
   const vehicleMask = placed.reduce(
-    (m, t, i) => (t.unit === 'vehicles' ? m | (1 << i) : m),
+    (m, t, i) =>
+      t.unit === 'vehicles' ||
+      (drivenVehicle !== null && t.item === drivenVehicle.name)
+        ? m | (1 << i)
+        : m,
     0,
   )
+  /** The tasks that make or pick up the vehicle that moves itself. */
+  const ownMask = own
+    ? placed.reduce((m, t, i) => (t.item === own.vehicle ? m | (1 << i) : m), 0)
+    : 0
+  const ownCache = new Uint8Array(1 << Math.min(n, 20))
+  /**
+   * The delivered vehicle exists and moves the run itself. A land vehicle with no slots
+   * cannot carry the rest of the cargo, so a truck still goes with it until that is gone.
+   */
+  const ownMoves = (mask: number): boolean => {
+    if (!own || !(mask & ownMask)) return false
+    if (ownCache[mask] === 0) {
+      ownCache[mask] =
+        own.mode === 'sail' || own.slots > 0 || carried(mask) === 0 ? 2 : 1
+    }
+    return ownCache[mask] === 2
+  }
   const drivenIsSlower =
     input.drivenSpeed !== null && input.drivenSpeed.road < transport.speed.road
   const speedFor = (mask: number): SpeedProfile =>
-    drivenIsSlower && mask & vehicleMask ? input.drivenSpeed! : transport.speed
-  const drivenVehicle = input.drivenVehicle ?? null
+    ownMoves(mask) && own!.mode === 'drive'
+      ? own!.speed
+      : drivenIsSlower && mask & vehicleMask
+        ? input.drivenSpeed!
+        : transport.speed
   const shipTakesVehicle = sea !== null && canCarry(sea.type, drivenVehicle)
-  /** Once the delivered vehicle exists, only a ship that can carry it may sail. */
+  /**
+   * Once the delivered vehicle exists, only a ship that can carry it may sail, and none
+   * when the vehicle moves itself: it drives on land, or is a ship itself.
+   */
   const shipFor = (mask: number): Vessel | null =>
-    sea && (!(mask & vehicleMask) || shipTakesVehicle) ? sea : null
+    sea && !ownMoves(mask) && (!(mask & vehicleMask) || shipTakesVehicle)
+      ? sea
+      : null
   const trainTakesVehicle =
     train !== null && canCarry('Flatbed Car', drivenVehicle)
   const trainLoadsCache = new Uint16Array(1 << Math.min(n, 20))
@@ -634,7 +716,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
   const trainSpeeds = new Map<number, RunTrain>()
   /** Once the delivered vehicle exists, the train only runs if a flatbed car takes it. */
   const trainFor = (mask: number): RunTrain | null => {
-    if (!train) return null
+    if (!train || ownMoves(mask)) return null
     const vehicle = (mask & vehicleMask) !== 0
     if (vehicle && !trainTakesVehicle) return null
     const cars = carsLoaded(train, carried(mask) / trainLoadsFor(mask), vehicle)
@@ -648,6 +730,13 @@ export function planRun(input: PlanRunInput): LogiPlan {
   /** Travel seconds between two points given what has been done so far. */
   const legSeconds = (from: string, to: string, mask: number): number => {
     if (from === to) return 0
+    if (sails && ownMoves(mask)) {
+      // A ship with no hold cannot take cargo along; plan-entry reports that up front.
+      if (sails.slots === 0 && carried(mask) > 0) return Infinity
+      const water = router.sail(from, to)
+      if (!water) return Infinity
+      return (water.metres / sails.speed) * (2 * loadsFor(mask) - 1)
+    }
     const j = router.journey(
       from,
       to,
@@ -805,6 +894,8 @@ export function planRun(input: PlanRunInput): LogiPlan {
       train: RunTrain | null
       /** The delivered vehicle exists, so it is what is carried. */
       vehicle: boolean
+      /** The delivered vehicle moves itself on the leg here. */
+      own: boolean
       phase: number
       phaseBreak: boolean
       from: string | null
@@ -818,6 +909,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       ship: Vessel | null
       train: RunTrain | null
       vehicle: boolean
+      own: boolean
       from: string | null
       phase: number
     }
@@ -837,6 +929,8 @@ export function planRun(input: PlanRunInput): LogiPlan {
     for (const event of events) {
       const task = placed[event.task]
       const site = siteOf(event.task)
+      // The leg here is travelled with what was done before this stop.
+      const before = mask
       const travel = at ? legSeconds(at, site.id, mask) : 0
       const loads = at && at !== site.id ? loadsFor(mask) : 1
       active += travel
@@ -879,12 +973,13 @@ export function planRun(input: PlanRunInput): LogiPlan {
         waitSec: wait,
         travelSec: travel,
         loads,
-        shipLoads: shipLoadsFor(mask),
-        trainLoads: trainLoadsFor(mask),
-        speed: speedFor(mask),
-        ship: shipFor(mask),
-        train: trainFor(mask),
-        vehicle: (mask & vehicleMask) !== 0,
+        shipLoads: shipLoadsFor(before),
+        trainLoads: trainLoadsFor(before),
+        speed: speedFor(before),
+        ship: shipFor(before),
+        train: trainFor(before),
+        vehicle: (before & vehicleMask) !== 0,
+        own: ownMoves(before),
         phase: phaseBreak ? phase - 1 : phase,
         phaseBreak,
         from: at,
@@ -911,6 +1006,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
         ship: shipFor(mask),
         train: trainFor(mask),
         vehicle: (mask & vehicleMask) !== 0,
+        own: ownMoves(mask),
         from: at,
         phase,
       },
@@ -969,8 +1065,35 @@ export function planRun(input: PlanRunInput): LogiPlan {
     ship: Vessel | null,
     trainSpeed: RunTrain | null,
     vehicleLeg = false,
+    ownLeg = false,
   ) => {
     if (!from || from === to) return
+    if (ownLeg && sails) {
+      // The ship sails itself: one stretch of water, no trucks and no ports.
+      const water = router.sail(from, to)
+      const points = water?.points ?? []
+      const length = water?.metres ?? 0
+      metres += length * (2 * loads - 1)
+      sailTotal += travelSec
+      legs.push({
+        toStep: steps.length,
+        from,
+        to,
+        path: points,
+        metres: length,
+        travelSec,
+        approximate: false,
+        loads,
+        sailSec: travelSec,
+        segments: [{ mode: 'sea', path: points, metres: length }],
+        own: {
+          vehicle: sails.vehicle,
+          mode: 'sail',
+          ...(water?.enemyCoast ? { enemyCoast: true } : {}),
+        },
+      })
+      return
+    }
     const path = router.journeyPath(from, to, speed, ship, trainSpeed)
     const j = router.journey(from, to, speed, ship, trainSpeed)
     const tripsOf = (mode: JourneySegment['mode']) =>
@@ -1000,6 +1123,9 @@ export function planRun(input: PlanRunInput): LogiPlan {
       loads,
       ...(path.bridges.length > 0
         ? { bridges: path.bridges.map((b): [number, number] => [b.x, b.y]) }
+        : {}),
+      ...(ownLeg && own
+        ? { own: { vehicle: own.vehicle, mode: 'drive' } }
         : {}),
       ...(byRail && path.via
         ? {
@@ -1066,6 +1192,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       row.ship,
       row.train,
       row.vehicle,
+      row.own,
     )
     const common = {
       taskId: task.id,
@@ -1150,6 +1277,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
     current.final.ship,
     current.final.train,
     current.final.vehicle,
+    current.final.own,
   )
   const deliverText = describe(deliver)
   steps.push({
@@ -1182,7 +1310,7 @@ export function planRun(input: PlanRunInput): LogiPlan {
       `Some legs sail ${sea?.name ?? 'a ship'} between ports. A ship is assumed to be waiting at the port, and loading times are estimates.`,
     )
   }
-  if (legs.some((l) => l.sea?.enemyCoast)) {
+  if (legs.some((l) => l.sea?.enemyCoast || l.own?.enemyCoast)) {
     warnings.push(
       'Some sea legs pass close to enemy-held coast. Turn on "Avoid enemy-held ground and coast" to keep ships away from it.',
     )
@@ -1221,9 +1349,32 @@ export function planRun(input: PlanRunInput): LogiPlan {
       `${name} does not fit on a flatbed car (it takes Medium or Large shippables), so it is driven once it is built.`,
     )
   }
-  if (legs.some((l) => l.loads > 1)) {
+  if (legs.some((l) => l.loads > 1 && !l.own)) {
     warnings.push(
       `Some legs carry more than one ${transport.name} load and are driven several times.`,
+    )
+  }
+  const cargo = deliver.inputs.length > 1
+  if (own && legs.some((l) => l.own)) {
+    const multi = legs.some((l) => l.own && l.loads > 1)
+    warnings.push(
+      own.mode === 'sail'
+        ? `${own.vehicle} sails itself from where it is built${cargo ? ', with the supplies in its hold' : ''}, and no ship or truck goes with it.${
+            own.speedEstimate
+              ? ` Its speed on water is not in the data, so ${own.speed} m/s is assumed.`
+              : ''
+          }`
+        : `${own.vehicle} drives itself once it is ready${cargo ? `, carrying the supplies in its ${own.slots} slots` : ''}: the ${transport.name} you start with is only needed until then, and no ship or train takes it.`,
+    )
+    if (multi) {
+      warnings.push(
+        `${own.vehicle} cannot take all the supplies at once, so some of its legs are ${own.mode === 'sail' ? 'sailed' : 'driven'} several times.`,
+      )
+    }
+  }
+  if (own?.mode === 'drive' && own.slots === 0 && cargo) {
+    warnings.push(
+      `${own.vehicle} has no cargo slots, so the ${transport.name} carries the supplies alongside it.`,
     )
   }
   if (placed.some((t) => t.kind === 'produce')) {
