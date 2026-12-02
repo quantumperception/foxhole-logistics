@@ -86,7 +86,7 @@ const QUEUE_TO_CATEGORY: Record<string, ItemCategoryId> = {
   uniforms: 'Uniforms',
 }
 
-function pickRecipe(recipes: ReadonlyArray<RecipeRow>): RecipeRow {
+export function pickRecipe(recipes: ReadonlyArray<RecipeRow>): RecipeRow {
   // The recipe a player would normally use: a world structure first, then lowest rank.
   return [...recipes].sort(
     (a, b) =>
@@ -160,10 +160,11 @@ export interface ItemGroup {
   options: Array<ItemOption>
 }
 
-export function categoryCounts(
-  options: ReadonlyArray<ItemOption>,
-): Map<ItemCategoryId, number> {
-  const counts = new Map<ItemCategoryId, number>()
+/** How many options each category holds, for a picker's chips. */
+export function categoryCounts<TCategory extends string>(
+  options: ReadonlyArray<{ category: TCategory }>,
+): Map<TCategory, number> {
+  const counts = new Map<TCategory, number>()
   for (const o of options)
     counts.set(o.category, (counts.get(o.category) ?? 0) + 1)
   return counts

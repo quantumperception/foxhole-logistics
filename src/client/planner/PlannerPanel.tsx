@@ -16,6 +16,7 @@ import { Button, Notice, SectionTitle, inputClass } from '../ui'
 import { plannerDraftStore, usePlannerDraft } from './planner-draft'
 import type { PlannerDraft } from './planner-draft'
 import { ItemDetails, ItemIcon, ItemPicker } from './ItemPicker'
+import { VehicleDetails, VehiclePicker } from './VehiclePicker'
 import { RecommendationBanner, RouteOptions } from './RouteOptions'
 import { RouteTimeline } from './RouteTimeline'
 import type { SavedRun } from '../data/user-data'
@@ -29,6 +30,7 @@ import {
 } from '#/shared/planner/trains'
 import { formatDistance, formatDuration } from '#/shared/planner/timing'
 import { shipOptions } from '#/shared/planner/vessels'
+import { buildVehicleOptions } from '#/shared/planner/vehicle-options'
 import type { PlanResponse } from '#/shared/planner/plan-entry'
 import type { MissingKind, PlanLeg } from '#/shared/planner/plan-run'
 import type { RouteChoice } from '#/shared/planner/route-options'
@@ -92,8 +94,6 @@ interface Props {
   /** Send a leg dragged onto other roads back to the quickest ones. */
   onResetRoads: (leg: PlanLeg) => void
 }
-
-const factionOk = (f: string, faction: Faction) => f === 'BOTH' || f === faction
 
 function Toggle(props: {
   label: string
@@ -507,17 +507,13 @@ export function PlannerPanel(props: Props) {
   const selectedOption = selectedItem
     ? (optionByName.get(selectedItem) ?? null)
     : null
-  const vehicles = useMemo(() => {
-    const buildable = new Set(
-      data.recipes
-        .filter((r) => factionOk(r.faction, faction))
-        .map((r) => r.output),
-    )
-    return data.vehicles
-      .filter((v) => factionOk(v.faction, faction) && buildable.has(v.name))
-      .map((v) => v.name)
-      .sort((a, b) => a.localeCompare(b))
-  }, [data, faction])
+  const vehicleOptions = useMemo(
+    () => buildVehicleOptions(data, props.catalog, faction),
+    [data, props.catalog, faction],
+  )
+  const selectedVehicle = vehicle
+    ? (vehicleOptions.find((v) => v.name === vehicle) ?? null)
+    : null
   const transports = useMemo(
     () => transportOptions(data, faction),
     [data, faction],
@@ -555,8 +551,8 @@ export function PlannerPanel(props: Props) {
 
   const goal: RunGoal | null =
     mode === 'vehicle'
-      ? vehicle
-        ? { kind: 'vehicle', vehicle }
+      ? selectedVehicle
+        ? { kind: 'vehicle', vehicle: selectedVehicle.name }
         : null
       : items.length > 0
         ? { kind: 'supplies', items }
@@ -763,19 +759,24 @@ export function PlannerPanel(props: Props) {
           )}
         </div>
       ) : (
-        <select
-          className={inputClass}
-          aria-label="Vehicle"
-          value={vehicle}
-          onChange={(e) => set({ vehicle: e.target.value })}
-        >
-          <option value="">Choose a vehicle…</option>
-          {vehicles.map((v) => (
-            <option key={v} value={v}>
-              {v}
-            </option>
-          ))}
-        </select>
+        <div className="space-y-2">
+          <VehiclePicker
+            options={vehicleOptions}
+            selected={selectedVehicle?.name ?? null}
+            onSelect={(name) => set({ vehicle: name })}
+            query={draft.vehicleQuery}
+            onQueryChange={(vehicleQuery) => set({ vehicleQuery })}
+            category={draft.vehicleCategory}
+            onCategoryChange={(vehicleCategory) => set({ vehicleCategory })}
+          />
+          {selectedVehicle ? (
+            <VehicleDetails option={selectedVehicle} />
+          ) : (
+            <div className="text-xs text-ink-500">
+              Pick a vehicle above to see what it is and what it costs.
+            </div>
+          )}
+        </div>
       )}
 
       <section className="space-y-1">

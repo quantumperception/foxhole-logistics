@@ -1,19 +1,20 @@
-// Item picker for the run planner: search, filter by category, and recognise items by
-// icon and by what they cost and where they are made.
+// Item and vehicle pickers for the run planner: search, filter by category, and recognise
+// options by icon and by what they cost and where they are made.
 
 import { useMemo } from 'react'
+import type { ReactNode } from 'react'
 import { assetUrl } from '../asset-url'
 import { inputClass } from '../ui'
 import atlasJson from '#/shared/data/item-icon-atlas.json'
 import {
-  ITEM_CATEGORIES,
   categoryCounts,
   categoryLabel,
   itemSummary,
 } from '#/shared/planner/item-options'
-import { buildSearchIndex, searchItems } from '#/shared/planner/item-search'
+import { buildSearchIndex, searchOptions } from '#/shared/planner/item-search'
 import { formatDuration } from '#/shared/planner/timing'
 import type { ItemCategoryId, ItemOption } from '#/shared/planner/item-options'
+import type { SearchIndex, SearchOption } from '#/shared/planner/item-search'
 import type { ItemIconAtlas } from '#/shared/stockpile/types'
 
 const atlas: ItemIconAtlas = atlasJson
@@ -63,7 +64,10 @@ const FACTION_TAG: Record<string, { label: string; className: string }> = {
   },
 }
 
-function Tags(props: { option: ItemOption }) {
+/** Faction and facility tags shown after an option's name. */
+export function Tags(props: {
+  option: { faction: string; needsFacility: boolean }
+}) {
   const { option } = props
   const faction = FACTION_TAG[option.faction] as
     (typeof FACTION_TAG)[string] | undefined
@@ -117,32 +121,53 @@ export function ItemDetails(props: { option: ItemOption }) {
   )
 }
 
-export function ItemPicker(props: {
-  options: ReadonlyArray<ItemOption>
+/** What a picker row shows: a name, an icon and a description for the tooltip. */
+interface PickerOption<
+  TCategory extends string,
+> extends SearchOption<TCategory> {
+  icon: number | null
+  faction: string
+  needsFacility: boolean
+}
+
+/** Search box, category chips and a grouped list, shared by the item and vehicle pickers. */
+export function OptionPicker<
+  T extends PickerOption<TCategory>,
+  TCategory extends string,
+>(props: {
+  options: ReadonlyArray<T>
+  index: SearchIndex<T, TCategory>
+  /** Line under each option's name. */
+  summary: (option: T) => string
+  /** Plural noun for labels: "items", "vehicles". */
+  noun: string
+  placeholder: string
   selected: string | null
   onSelect: (name: string) => void
   /** Search text and category chip; kept by the caller so they survive tab switches. */
   query: string
   onQueryChange: (query: string) => void
-  category: ItemCategoryId | null
-  onCategoryChange: (category: ItemCategoryId | null) => void
+  category: TCategory | null
+  onCategoryChange: (category: TCategory | null) => void
+  /** Extra tags after an option's name. */
+  extraTags?: (option: T) => ReactNode
 }) {
-  const { query, category } = props
+  const { query, category, index, noun } = props
   const setCategory = props.onCategoryChange
+  const Noun = noun.charAt(0).toUpperCase() + noun.slice(1)
 
   const counts = useMemo(() => categoryCounts(props.options), [props.options])
-  const index = useMemo(() => buildSearchIndex(props.options), [props.options])
   const {
     best,
     groups,
     count: shown,
   } = useMemo(
-    () => searchItems(index, query, category),
+    () => searchOptions(index, query, category),
     [index, query, category],
   )
   const first = best ?? groups.at(0)?.options[0] ?? null
 
-  const row = (option: ItemOption, highlight = false) => {
+  const row = (option: T, highlight = false) => {
     const active = option.name === props.selected
     return (
       <button
@@ -167,16 +192,17 @@ export function ItemPicker(props: {
               {option.name}
             </span>
             <Tags option={option} />
+            {props.extraTags?.(option)}
           </span>
           <span className="block truncate text-[11px] text-ink-400">
-            {itemSummary(option)}
+            {props.summary(option)}
           </span>
         </span>
       </button>
     )
   }
 
-  const chip = (id: ItemCategoryId | null, label: string, count: number) => (
+  const chip = (id: TCategory | null, label: string, count: number) => (
     <button
       key={id ?? 'all'}
       type="button"
@@ -197,8 +223,8 @@ export function ItemPicker(props: {
       <input
         className={inputClass}
         type="search"
-        placeholder="Search: bmats, 7.62, rifle, bandages…"
-        aria-label="Search items"
+        placeholder={props.placeholder}
+        aria-label={`Search ${noun}`}
         value={query}
         onChange={(e) => props.onQueryChange(e.target.value)}
         onKeyDown={(e) => {
@@ -206,15 +232,15 @@ export function ItemPicker(props: {
           if (e.key === 'Enter' && first) props.onSelect(first.name)
         }}
       />
-      <div className="flex flex-wrap gap-1" aria-label="Item categories">
+      <div className="flex flex-wrap gap-1" aria-label={`${Noun} categories`}>
         {chip(null, 'All', props.options.length)}
-        {ITEM_CATEGORIES.filter((c) => counts.has(c.id)).map((c) =>
-          chip(c.id, c.label, counts.get(c.id) ?? 0),
-        )}
+        {index.categories
+          .filter((c) => counts.has(c.id))
+          .map((c) => chip(c.id, c.label, counts.get(c.id) ?? 0))}
       </div>
       <div
         role="listbox"
-        aria-label="Items"
+        aria-label={Noun}
         className="max-h-64 overflow-y-auto rounded border border-ink-800 bg-ink-950/40"
       >
         {best && (
@@ -235,10 +261,31 @@ export function ItemPicker(props: {
         ))}
         {shown === 0 && (
           <div className="px-2 py-3 text-xs text-ink-500">
-            No items match. Try fewer words or another category.
+            No {noun} match. Try fewer words or another category.
           </div>
         )}
       </div>
     </div>
+  )
+}
+
+export function ItemPicker(props: {
+  options: ReadonlyArray<ItemOption>
+  selected: string | null
+  onSelect: (name: string) => void
+  query: string
+  onQueryChange: (query: string) => void
+  category: ItemCategoryId | null
+  onCategoryChange: (category: ItemCategoryId | null) => void
+}) {
+  const index = useMemo(() => buildSearchIndex(props.options), [props.options])
+  return (
+    <OptionPicker
+      {...props}
+      index={index}
+      summary={itemSummary}
+      noun="items"
+      placeholder="Search: bmats, 7.62, rifle, bandages…"
+    />
   )
 }

@@ -7,6 +7,7 @@ import { createLocalStore } from '../store/local-store'
 import type { SavedRun } from '../data/user-data'
 import type { ItemCategoryId } from '#/shared/planner/item-options'
 import type { Faction } from '#/shared/planner/requirements'
+import type { VehicleCategoryId } from '#/shared/planner/vehicle-options'
 
 export interface PlannerDraft {
   /** Items differ by faction: a draft made for the other side is not reused. */
@@ -22,6 +23,8 @@ export interface PlannerDraft {
   deadlineInput: string
   query: string
   category: ItemCategoryId | null
+  vehicleQuery: string
+  vehicleCategory: VehicleCategoryId | null
 }
 
 export const EMPTY_DRAFT: PlannerDraft = {
@@ -37,6 +40,8 @@ export const EMPTY_DRAFT: PlannerDraft = {
   deadlineInput: '',
   query: '',
   category: null,
+  vehicleQuery: '',
+  vehicleCategory: null,
 }
 
 const session = typeof window === 'undefined' ? null : window.sessionStorage
